@@ -576,7 +576,7 @@ function rcLines(vv){
 }
 /* 영수증용 원형 시계: 화면 시계와 같은 모양을 캔버스에 직접 그림 (372단위 정사각형) */
 function drawClockC(x,X0,Y0,S){
- const C=186,RO=150,RI=70,F='"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif',d=pd(sel);
+ const C=186,RO=150,RI=70,F='"Pretendard Variable","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif',d=pd(sel);
  const P=(r,m)=>{const a=m/1440*2*Math.PI-Math.PI/2;return[X0+(C+r*Math.cos(a))*S,Y0+(C+r*Math.sin(a))*S]};
  const A=m=>m/1440*2*Math.PI-Math.PI/2;
  x.save();x.lineWidth=1;x.strokeStyle='#000';x.fillStyle='#000';x.textAlign='center';x.textBaseline='middle';
@@ -608,7 +608,7 @@ function drawClockC(x,X0,Y0,S){
 }
 function drawReceipt(W=240,sc=1.6,vv){
  /* W = 논리 폭. 실제 점 수 = W*sc. 58mm 감열(384점)은 240×1.6 → 본문 글씨가 약 2.6mm로 실제 영수증 글씨 크기 */
- const L=rcLines(vv),P=12,F='"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif',TC=44;
+ const L=rcLines(vv),P=12,F='"Pretendard Variable","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif',TC=44;
  const cv=document.createElement('canvas'),x=cv.getContext('2d');
  const fnt=(w,z)=>`${w} ${z}px ${F}`;
  const CS=(W-P*2)/372;
@@ -686,7 +686,9 @@ function showReceipt(){
  $('rcw').innerHTML=cvs.map((c,i)=>`<img src="${c.toDataURL('image/png')}" alt="영수증 이미지 ${i+1}">`).join('');
 }
 $('rsz').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;rcz=b.dataset.z;try{localStorage.setItem('daytl.rcz2',rcz)}catch(_){}showReceipt()});
-document.addEventListener('click',e=>{if(e.target.closest('.rcb')){showReceipt();$('rcSheet').showModal()}});
+/* 영수증은 캔버스라 글꼴이 다 받아진 뒤에 그림 */
+const fontReady=()=>{try{return Promise.all(['400','700','800','900'].map(w=>document.fonts.load(`${w} 16px "Pretendard Variable"`,'가A1'))).catch(()=>{})}catch(_){return Promise.resolve()}};
+document.addEventListener('click',e=>{if(e.target.closest('.rcb')){$('rcSheet').showModal();fontReady().then(showReceipt)}});
 $('rcClose').onclick=()=>$('rcSheet').close();
 /* 백업: 서버 없이 파일로 내보내고 가져오기 */
 let bkData=null;
@@ -698,6 +700,13 @@ const tv=v=>{const [a,b]=(v||'').split(':').map(Number);return isNaN(a)?null:a*6
 $('slpBed').onchange=e=>{const m=tv(e.target.value);if(m!=null){slp.bed=m;saveSlp();render()}};$('slpWake').onchange=e=>{const m=tv(e.target.value);if(m!=null){slp.wake=m;saveSlp();render()}};
 const bkShow=()=>{slpUI();bkInfo();$('bkAsk').hidden=true;$('bkSheet').showModal()};
 $('bkClose').onclick=()=>$('bkSheet').close();
+/* 처음 안내: 처음 열 때 한 번. 관리에서 다시 볼 수 있음 */
+const isApp=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(_){return false}};
+const showIntro=()=>{$('inHome').classList.toggle('ok',isApp());$('introSheet').showModal()};
+$('inGo').onclick=()=>{try{localStorage.setItem('semsem.intro','1')}catch(_){}$('introSheet').close()};
+$('introSheet').addEventListener('close',()=>{try{localStorage.setItem('semsem.intro','1')}catch(_){}});
+$('inAgain').onclick=()=>{$('bkSheet').close();showIntro()};
+try{if(!localStorage.getItem('semsem.intro'))setTimeout(showIntro,300)}catch(_){}
 $('bkOut').onclick=async()=>{
  const d=new Date(),stamp=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
  const body=JSON.stringify({app:'daytl',v:1,exported:d.toISOString(),items,inbox,memos,cats,series,rest},null,1);

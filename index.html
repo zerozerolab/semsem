@@ -113,9 +113,26 @@
 
  <section class="mgs">
   <h3>데이터</h3>
+  <button type="button" class="mgRow" id="inAgain">처음 안내 다시 보기<small>홈 화면 추가 · 저장 방식 · 백업 안내</small></button>
   <button type="button" class="mgRow fil">예시 보기<small>지금 기록을 예시로 바꿔서 둘러봐요</small></button>
   <button type="button" class="mgRow clr danger">모두 지우기<small>일정 · 할 일 · 덤프 · 메모를 전부 지워요</small></button>
  </section>
+</dialog>
+<dialog class="sheet intro" id="introSheet" aria-labelledby="inT">
+ <div class="grab" aria-hidden="true"></div>
+ <h2 id="inT" tabindex="-1" autofocus>semsem 쓰기 전에</h2>
+ <ol class="inl">
+  <li id="inHome"><b>홈 화면에 추가해서 쓰세요</b><span>사파리 공유 버튼 → 홈 화면에 추가. 사파리에서만 열어 쓰면, 7일 동안 안 열었을 때 기록이 지워질 수 있어요.</span></li>
+  <li><b>기록은 이 기기에만 저장돼요</b><span>회원가입도 서버도 없어요. 아무도 내 기록을 볼 수 없고, 다른 기기와 자동으로 맞춰지지 않아요.</span></li>
+  <li><b>가끔 백업해 두세요</b><span>⚙ 관리 → 내보내기. 사파리 데이터를 지우거나 앱을 지우면 기록도 같이 지워져요.</span></li>
+ </ol>
+ <div class="ins"><b>알아두면 좋은 것</b>
+  <span>· 타임라인 빈 곳을 누르면 바로 추가 (왼쪽 일정 · 오른쪽 할 일)</span>
+  <span>· 할 일을 길게 눌러 끌면 원하는 칸으로 옮겨요</span>
+  <span>· 주간·한달에서 날짜를 길게 누르면 DAY OFF 도장</span>
+  <span>· 요약 줄의 영수증으로 뽑아서 다꾸하기</span>
+ </div>
+ <button type="button" class="btn pri" id="inGo"><span class="m">시작하기</span></button>
 </dialog>
 <dialog class="sheet" id="slpSheet" aria-labelledby="slpT2">
  <div class="grab" aria-hidden="true"></div>

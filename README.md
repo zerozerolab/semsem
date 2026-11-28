@@ -13,4 +13,5 @@
 
 ## 라이선스
 
-MIT
+- 앱 코드·디자인·아이콘: © 2026 zerozerolab. All rights reserved. 허락 없이 복제·수정·재배포·판매 금지 (LICENSE)
+- 글꼴: [Pretendard](https://github.com/orioncactus/pretendard) v1.3.9, Copyright (c) 2021 Kil Hyung-jin, SIL Open Font License 1.1 (fonts/Pretendard-LICENSE.txt). 공식 배포 파일을 수정 없이 사용.
