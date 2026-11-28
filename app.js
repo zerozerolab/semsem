@@ -660,8 +660,89 @@ function drawReceipt(W=240,sc=1.6,vv){
  /* 색은 검정·흰색만 사용. 이미지는 고해상도로 만들어 프린터 앱이 줄여도 글자가 매끈함 */
  return cv;
 }
+/* 하루 정리 출력: 시간표 띠 · 일기 카드 (영수증과 같은 비율: 논리 240 = 58mm) */
+const PF='"Pretendard Variable","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif';
+const isSleepEv=i=>i.type==='ev'&&/^(수면|잠|취침|숙면)$|^수면\s/.test(i.title.trim());
+function dayGroups(){
+ const evs=items.filter(i=>i.date===sel&&i.type==='ev'&&!(slp.mode!=='off'&&isSleepEv(i))).sort((a,b)=>a.start-b.start),gs=[];let g=null;
+ evs.forEach(e=>{if(g&&e.start<g.end){g.list.push(e);g.end=Math.max(g.end,e.end)}else{g={start:e.start,end:Math.max(e.end,e.start+15),list:[e]};gs.push(g)}});
+ const tds=items.filter(i=>i.date===sel&&i.type==='td');
+ gs.forEach(g=>{const m=g.list.slice().sort((p,q)=>(q.end-q.start)-(p.end-p.start))[0];g.title=m.title+(g.list.length>1?` 외 ${g.list.length-1}`:'')+(g.list.some(i=>i.star)?' ★':'');
+  const sub=tds.filter(t=>g.list.some(e=>e.id===t.parent));g.n=sub.length;g.d=sub.filter(t=>t.done).length});
+ return{gs,tds};
+}
+function pfCtx(W,H,sc){const cv=document.createElement('canvas');cv.width=Math.round(W*sc);cv.height=Math.ceil(H*sc);const x=cv.getContext('2d');x.scale(sc,sc);x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';x.strokeStyle='#000';x.lineWidth=1;x.textBaseline='alphabetic';
+ const mid={},fnt=(w,z)=>`${w} ${z}px ${PF}`;const off=(w,z)=>{const k=w+'/'+z;if(mid[k]==null){x.font=fnt(w,z);const m=x.measureText('가');mid[k]=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2}return mid[k]};
+ const txt=(t,X,Y,al,w,z)=>{x.font=fnt(w,z);x.textAlign=al;x.fillText(t,X,Y+off(w,z));return x.measureText(t).width};
+ const wrap=(t,max,w,z)=>{x.font=fnt(w,z);const ln=[];let cur='';for(const ch of [...t]){if(cur&&x.measureText(cur+ch).width>max){ln.push(cur.trimEnd());cur=ch.trimStart()}else cur+=ch}if(cur)ln.push(cur);return ln};
+ const hl=(a,b,yy,dash)=>{x.save();if(dash)x.setLineDash(dash);x.beginPath();x.moveTo(a,yy);x.lineTo(b,yy);x.stroke();x.restore()};
+ return{cv,x,txt,wrap,hl,fnt}}
+const sleepTxt=()=>{if(slp.mode==='off')return'';const sd=slpOf(sel),d=(sd.wake-sd.bed+1440)%1440;return`수면 ${Math.floor(d/60)}시간${d%60?` ${d%60}분`:''}`};
+/* 하루 정리 출력 두 가지 (논리 폭 300 = 7.3cm)
+   타임라인: 세로선에 일정을 점으로, 그 밑에 딸린 할 일을 작게 이어 적음
+   한 일 정리: 일정은 두 칸 목록으로, 할 일은 한 일 / 못 한 일 두 단으로 */
+function dayData(){
+ const evs=items.filter(i=>i.date===sel&&i.type==='ev'&&!(slp.mode!=='off'&&isSleepEv(i))).sort((a,b)=>a.start-b.start);
+ const tds=items.filter(i=>i.date===sel&&i.type==='td').sort((a,b)=>a.start-b.start),ids=new Set(evs.map(e=>e.id));
+ return{evs,tds,loose:tds.filter(t=>!t.parent||!ids.has(t.parent))}}
+const nmS=i=>i.title+(i.star?' ★':'');
+function pfHead(o,W,P){const {x,txt,hl}=o,d=pd(sel);let y=P;const dw=txt(`${d.getMonth()+1}.${d.getDate()}`,P,y+10,'left',800,22);txt(`${WD[d.getDay()]}요일`,P+dw+7,y+12,'left',600,11);
+ if(rest[sel]){x.save();x.translate(W-P-14,y+10);x.lineWidth=1.2;x.beginPath();x.arc(0,0,13,0,Math.PI*2);x.stroke();x.lineWidth=.8;x.beginPath();x.arc(0,0,11,0,Math.PI*2);x.stroke();txt('DAY',0,-3.8,'center',900,6);txt('OFF',0,3.8,'center',900,6);x.restore()}
+ y+=27;hl(P,W-P,y);return y}
+function pfFoot(o,W,P,y){const {txt,hl}=o;y+=8;hl(P,W-P,y,[3,3]);y+=13;txt('오늘 한 줄',P,y,'left',700,10.5);for(let i=0;i<2;i++){y+=22;hl(P,W-P,y)}}
+const FOOT=8+13+44+4;
+/* 타임라인 */
+function drawFlow(W,sc){
+ const {evs,tds,loose}=dayData(),P=12,LX=P+5,TX=P+16,NX=P+56,FZ=12.5,SZ=10.5,LH=16,SL=13.5;
+ const m=pfCtx(10,10,1);
+ const subTxt=list=>list.map(t=>({t,s:nmS(t)}));
+ /* 할 일 줄: 이름을 ' · '로 이어 쓰되 폭 넘으면 다음 줄, 한 건 취소선 */
+ const subLines=(list,X)=>{const lines=[];let cur=[],w=0;const max=W-P-X;m.x.font=m.fnt(400,SZ);const sp=m.x.measureText(' · ').width;
+  list.forEach(t=>{const s=nmS(t),tw=m.x.measureText(s).width;if(cur.length&&w+sp+tw>max){lines.push(cur);cur=[];w=0}if(tw>max){m.wrap(s,max,400,SZ).forEach(l=>lines.push([{t,s:l}]));return}cur.push({t,s});w+=(cur.length>1?sp:0)+tw});if(cur.length)lines.push(cur);return lines};
+ const nodes=evs.map(e=>{const ln=m.wrap(nmS(e),W-P-NX,700,FZ),sub=subLines(tds.filter(t=>t.parent===e.id),NX);return{e,ln,sub,h:ln.length*LH+sub.length*SL+7}});
+ const ls=loose.length?subLines(loose,NX):[];
+ const H=P+30+(nodes.length?nodes.reduce((s,n)=>s+n.h,0):18)+(ls.length?LH+ls.length*SL+7:0)+FOOT+P;
+ const o=pfCtx(W,H,sc),{x,txt}=o;let y=pfHead(o,W,P)+8;
+ const drawSub=(lines,yy)=>{lines.forEach((ln,i)=>{let px=NX;const cy=yy+i*SL+SL/2;ln.forEach((c,j)=>{if(j){px+=txt(' · ',px,cy,'left',400,SZ)}const w=txt(c.s,px,cy,'left',400,SZ);if(c.t.done)x.fillRect(px,cy-.4,w,.8);px+=w})})};
+ const y0=y;let lastY=y;const brk=[];
+ if(!nodes.length){txt('적은 일정이 없어요',TX,y+8,'left',500,11);y+=18}
+ nodes.forEach(n=>{brk.push(Math.floor((y-2)*sc));const cy=y+LH/2;x.beginPath();x.arc(LX,cy,3.6,0,Math.PI*2);x.fill();lastY=cy;
+  txt(hm(n.e.start),TX,cy,'left',600,10.5);n.ln.forEach((l,i)=>txt(l,NX,cy+i*LH,'left',700,FZ));drawSub(n.sub,y+n.ln.length*LH);y+=n.h});
+ if(nodes.length>1)x.fillRect(LX-.6,y0+LH/2,1.2,lastY-(y0+LH/2));
+ if(ls.length){brk.push(Math.floor((y-2)*sc));const cy=y+LH/2;x.beginPath();x.arc(LX,cy,3.4,0,Math.PI*2);x.stroke();txt('할 일',TX,cy,'left',700,10.5);drawSub(ls,y+3);y+=Math.max(LH,ls.length*SL+3)+4}
+ brk.push(Math.floor(y*sc));pfFoot(o,W,P,y);o.cv._brk=brk;return o.cv}
+/* 한 일 정리 */
+function drawReview(W,sc){
+ const {evs,tds}=dayData(),P=12,G=10,CW=(W-P*2-G)/2,FZ=11.5,LH=15,TL=14;
+ const m=pfCtx(10,10,1);
+ /* 일정: 두 칸, 시각 + 이름 */
+ /* 일정: 시간 순서대로 왼쪽 단을 위에서 아래로, 이어서 오른쪽 단. 각 단은 점과 세로선으로 흐름을 보여줌 */
+ const ev=evs.map(e=>({e,ln:m.wrap(nmS(e),CW-46,700,FZ)})),half=Math.ceil(ev.length/2),cols=[ev.slice(0,half),ev.slice(half)];
+ const cH=c=>c.reduce((s,q)=>s+q.ln.length*LH+3,0);
+ const done=tds.filter(t=>t.done),todo=tds.filter(t=>!t.done);
+ const col=list=>list.map(t=>({t,ln:m.wrap(nmS(t),CW-14,400,FZ)}));const L=col(done),R=col(todo);
+ const colH=c=>c.reduce((s,q)=>s+q.ln.length*TL+2,0);
+ const evH=ev.length?Math.max(cH(cols[0]),cH(cols[1])):LH,tdH=Math.max(colH(L),colH(R),TL);
+ const H=P+30+8+14+evH+10+14+tdH+FOOT+P;
+ const o=pfCtx(W,H,sc),{x,txt,hl}=o;let y=pfHead(o,W,P)+8;
+ txt(`일정 ${evs.length}`,P,y+5,'left',800,10);y+=14;
+ if(!ev.length){txt('적은 일정이 없어요',P,y+7,'left',500,11);y+=LH}
+ else{cols.forEach((c,j)=>{const X=P+j*(CW+G),DX=X+3.5;let yy=y,first=null,last=null;
+   c.forEach(q=>{const cy=yy+LH/2;x.beginPath();x.arc(DX,cy,3,0,Math.PI*2);x.fill();if(first==null)first=cy;last=cy;
+    txt(hm(q.e.start),X+11,cy,'left',600,9.5);q.ln.forEach((l,i)=>txt(l,X+46,cy+i*LH,'left',700,FZ));yy+=q.ln.length*LH+3});
+   if(c.length>1)x.fillRect(DX-.5,first,1,last-first);
+   /* 왼쪽 단 끝에서 오른쪽 단으로 이어진다는 표시 */
+   if(j===0&&cols[1].length){x.save();x.setLineDash([2,2]);x.beginPath();x.moveTo(DX,last);x.lineTo(DX,last+7);x.stroke();x.restore()}});
+  y+=evH}
+ const brk=[];y+=4;brk.push(Math.floor(y*sc));hl(P,W-P,y);y+=6;
+ const box=(X,Y,on)=>{const b=8.5;x.strokeRect(X+.5,Y-b/2,b,b);if(on){x.fillRect(X+.5,Y-b/2,b,b);x.save();x.strokeStyle='#fff';x.lineWidth=1.3;x.beginPath();x.moveTo(X+2.4,Y);x.lineTo(X+4.2,Y+1.9);x.lineTo(X+7.6,Y-2.2);x.stroke();x.restore()}};
+ txt(`한 일 ${done.length}`,P,y+5,'left',800,10);txt(`못 한 일 ${todo.length}`,P+CW+G,y+5,'left',800,10);y+=14;
+ x.fillRect(P+CW+G/2-.4,y-14,.8,tdH+14);
+ [[L,P,true],[R,P+CW+G,false]].forEach(([c,X,on])=>{let yy=y;if(!c.length)txt('-',X,yy+TL/2,'left',500,FZ);c.forEach(q=>{box(X,yy+TL/2,on);q.ln.forEach((l,i)=>txt(l,X+14,yy+TL/2+i*TL,'left',400,FZ));yy+=q.ln.length*TL+2})});
+ y+=tdH;brk.push(Math.floor(y*sc));pfFoot(o,W,P,y);o.cv._brk=brk;return o.cv}
 /* 출력 규격: 58mm(384점) · 80mm(576점) 감열 / A4는 300dpi에 58mm 폭으로 잘라 여러 단 배치 */
 let rcz='a4';try{rcz=localStorage.getItem('daytl.rcz2')||'a4'}catch(_){}
+let rcf='rc';try{rcf=['flow','review'].includes(localStorage.getItem('daytl.rcf'))?localStorage.getItem('daytl.rcf'):'rc'}catch(_){}
 /* 다이어리 크기: 띠 한 줄의 최대 길이(mm). 페이지 세로(A5 210·B6 182·A6 148)에서 위아래 여백·제본·모서리를 빼고 약 3cm 짧게 */
 const DIARY={a5:{h:180,n:'A5'},b6:{h:155,n:'B6'},a6:{h:120,n:'A6'}};let rdi='a5';try{rdi=DIARY[localStorage.getItem('daytl.rdi')]?localStorage.getItem('daytl.rdi'):'a5'}catch(_){}
 function a4Pages(){
@@ -679,8 +760,31 @@ function a4Pages(){
   pages.push(pg)}
  return pages;
 }
+/* 타임라인·한 일 정리를 A4 가로에 다이어리 높이에 맞춰 배치
+   다이어리보다 길면: 80%까지는 살짝 줄이고, 그보다 길면 일정 경계에서 잘라 옆에 이어 붙임 */
+function a4Fit(c,mmW){const DPI=300/25.4,PW=3508,PH=2480,M=Math.round(12*DPI),G=Math.round(6*DPI),TH=Math.round(DIARY[rdi].h*DPI);
+ const w0=Math.round(mmW*DPI),k=w0/c.width,full=c.height*k;let pieces=[];
+ if(full<=TH)pieces=[{off:0,h:c.height,s:1}];
+ else if(TH/full>=.8)pieces=[{off:0,h:c.height,s:TH/full}];
+ else{const bk=(c._brk||[]).filter(b=>b>0&&b<c.height),lim=TH/k;let off=0;
+  while(off<c.height){let end=Math.min(c.height,off+lim);if(end<c.height){const cut=bk.filter(b=>b>off+lim*.3&&b<=end).pop();if(cut)end=cut}pieces.push({off,h:end-off,s:1});off=end}}
+ const pages=[];let pg=null,x=null,cx=0;
+ const nw=()=>{pg=document.createElement('canvas');pg.width=PW;pg.height=PH;x=pg.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,PW,PH);pages.push(pg);cx=M};
+ pieces.forEach(p=>{const w=Math.round(w0*p.s),h=Math.round(p.h*k*p.s);if(!pg||cx+w>PW-M)nw();x.drawImage(c,0,p.off,c.width,p.h,cx,M,w,h);
+  x.save();x.strokeStyle='#000';x.lineWidth=2;x.setLineDash([14,10]);x.strokeRect(cx-8,M-8,w+16,h+16);x.restore();cx+=w+G+16});
+ pages._n=pieces.length;pages._s=pieces[0].s;return pages}
 function showReceipt(){
+ const dayish=view==='day'||view==='clock',fm=dayish?rcf:'rc';$('rfm').hidden=!dayish;
+ document.querySelectorAll('#rfm button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===fm));
+ $('rcT').textContent=fm==='flow'?'타임라인':fm==='review'?'한 일 정리':'영수증';
  document.querySelectorAll('#rsz button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.z===rcz));
+ if(fm!=='rc'){const MM=58/240;
+  const c=(fm==='flow'?drawFlow:drawReview)(300,rcz==='a4'?300/25.4*MM:4.8);
+  document.querySelectorAll('#rdi button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===rdi));$('rdiW').hidden=rcz!=='a4';
+  const cvs=rcz==='a4'?a4Fit(c,300*MM):[c];
+  const fit=rcz!=='a4'?'':cvs._n>1?`${DIARY[rdi].n}에 맞게 ${cvs._n}조각으로 나눔`:cvs._s<.995?`${DIARY[rdi].n}에 맞게 ${Math.floor(cvs._s*100)}%로 줄임`:`${DIARY[rdi].n}에 들어감`;
+  $('rzHint').textContent=rcz==='a4'?`A4 가로 ${cvs.length}장 · 폭 7.3cm · ${fit} · 점선대로 오려 붙이기`:`${rcz}mm 감열·미니 프린터 · 프린터 폭에 맞춰 출력`;
+  $('rcw').classList.toggle('a4',rcz==='a4');$('rcw').innerHTML=cvs.map((c,i)=>`<img src="${c.toDataURL('image/png')}" alt="${$('rcT').textContent} 이미지 ${i+1}">`).join('');return}
  let cvs;
  document.querySelectorAll('#rdi button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===rdi));$('rdiW').hidden=rcz!=='a4';
  if(rcz==='a4'){cvs=a4Pages();$('rzHint').textContent=`A4 가로 ${cvs.length}장 · 58mm 폭 · ${DIARY[rdi].n} 다이어리에 맞게 ${DIARY[rdi].h/10}cm씩 나눔 · 점선대로 오려 붙이기`}
@@ -688,6 +792,7 @@ function showReceipt(){
  $('rcw').classList.toggle('a4',rcz==='a4');
  $('rcw').innerHTML=cvs.map((c,i)=>`<img src="${c.toDataURL('image/png')}" alt="영수증 이미지 ${i+1}">`).join('');
 }
+$('rfm').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;rcf=b.dataset.f;try{localStorage.setItem('daytl.rcf',rcf)}catch(_){}showReceipt()});
 $('rdi').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;rdi=b.dataset.d;try{localStorage.setItem('daytl.rdi',rdi)}catch(_){}showReceipt()});
 $('rsz').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;rcz=b.dataset.z;try{localStorage.setItem('daytl.rcz2',rcz)}catch(_){}showReceipt()});
 /* 영수증은 캔버스라 글꼴이 다 받아진 뒤에 그림 */
