@@ -71,13 +71,14 @@
 <dialog class="sheet rcs" id="rcSheet" aria-labelledby="rcT">
  <div class="grab" aria-hidden="true"></div>
  <div class="sh-head"><h2 id="rcT" tabindex="-1" autofocus>영수증</h2><button type="button" class="lk" id="rcClose">닫기</button></div>
- <p class="hint2" id="rcHint">인쇄 창이 안 뜨면 이미지를 길게 눌러 저장한 뒤 사진 앱에서 인쇄하세요</p>
- <div class="rsz" id="rfm" role="group" aria-label="모양"><button data-f="rc">영수증</button><button data-f="flow">타임라인</button><button data-f="review">한 일 정리</button></div>
- <div class="rsz" id="rsz" role="group" aria-label="출력 규격"><button data-z="a4">A4 프린터</button><button data-z="58">감열 58mm</button><button data-z="80">감열 80mm</button></div>
- <div class="rdi" id="rdiW"><span>다이어리 크기</span><div class="rsz" id="rdi" role="group" aria-label="다이어리 크기"><button data-d="a5">A5</button><button data-d="b6">B6</button><button data-d="a6">A6</button></div></div>
- <button type="button" class="btn pri" id="rcPrint" style="margin-top:10px;min-height:44px"><span class="m" style="font-size:15px">인쇄하기</span></button>
- <p class="hint2" id="rzHint"></p>
+ <div class="rrow" id="rfmW"><span>모양</span><div class="rsz" id="rfm" role="group" aria-label="모양"><button data-f="rc">영수증</button><button data-f="flow">타임라인</button><button data-f="review">한 일 정리</button></div></div>
+ <div class="rrow" id="rdnW"><span>며칠</span><div class="rsz" id="rdn" role="group" aria-label="며칠치"><button data-n="1">하루</button><button data-n="2">이틀</button><button data-n="3">3일</button></div></div>
+ <div class="rrow"><span>용지</span><div class="rsz" id="rsz" role="group" aria-label="용지"><button data-z="a4">A4</button><button data-z="58">감열 58</button><button data-z="80">감열 80</button></div></div>
+ <div class="rrow" id="rdiW"><span>다이어리</span><div class="rsz" id="rdi" role="group" aria-label="다이어리 크기"><button data-d="a5">A5</button><button data-d="b6">B6</button><button data-d="a6">A6</button></div></div>
+ <div class="rinfo"><span id="rzHint"></span><b id="rzOri" hidden></b></div>
+ <button type="button" class="btn pri" id="rcPrint"><span class="m">인쇄하기</span></button>
  <div class="rcw" id="rcw"></div>
+ <p class="rtip">인쇄 창이 안 뜨면 이미지를 길게 눌러 저장해서 사진 앱에서 인쇄하세요</p>
 </dialog>
 <dialog class="sheet" id="catSheet" aria-labelledby="catT">
  <div class="grab" aria-hidden="true"></div>

@@ -311,7 +311,7 @@ h2[tabindex]:focus{outline:none}
 .rsz button[aria-pressed=true]{background:var(--ink);color:var(--on)}
 .rcw{flex-direction:column;align-items:center;gap:12px}
 .rcw.a4 img{width:100%;max-width:560px}
-.rdi{display:flex;align-items:center;gap:10px;margin-top:8px}.rdi>span{flex:none;font-size:12px;font-weight:700}.rdi .rsz{flex:1;margin-top:0;height:32px}.rdi[hidden]{display:none}
+
 .tl .td{gap:6px}.tl .td .t{font-size:11.5px;line-height:var(--R)}.tl .ck{width:13px;height:13px;border-radius:4px!important}.tl .ck svg{width:8px;height:8px}.tl .ck::after{inset:-5px}.tl .hr span{font-size:10px;top:-9px}
 .dump{margin:-2px 0 10px}
 .dump .dh{display:flex;align-items:baseline;gap:8px;font-size:11px;font-weight:700;margin-bottom:6px}.dump .dh small{font-size:10px;font-weight:500}
@@ -389,4 +389,11 @@ body.ibdrag .dock{opacity:0;pointer-events:none;transition:opacity .12s}
 .inl li.ok b::after{content:"  ✓ 지금 홈 화면 앱이에요";font-size:11.5px;font-weight:600}
 .ins{display:flex;flex-direction:column;gap:2px;font-size:12.5px;line-height:1.6;margin:14px 0 16px}.ins b{font-size:13px;margin-bottom:2px}
 .intro .btn{width:100%}
-#rfm{margin-top:10px}#rfm[hidden]{display:none}
+/* 영수증 창: 왼쪽 이름 + 오른쪽 선택, 한 줄 요약, 인쇄 버튼, 미리보기 */
+.rcs .rrow{display:flex;align-items:center;gap:10px;margin-top:8px}.rcs .rrow:first-of-type{margin-top:12px}
+.rcs .rrow>span{width:52px;flex:none;font-size:12.5px;font-weight:800}
+.rcs .rrow .rsz{flex:1;margin:0;height:36px}.rcs .rrow[hidden]{display:none}
+.rinfo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 8px;font-size:12px;font-variant-numeric:tabular-nums}
+.rinfo b{flex:none;font-size:12px;font-weight:800;border:1.5px solid var(--ink);border-radius:6px;padding:3px 8px}.rinfo b[hidden]{display:none}
+#rcPrint{min-height:46px}#rcPrint .m{font-size:15px}
+.rtip{font-size:11.5px;text-align:center;margin:0 0 4px;opacity:.7}
