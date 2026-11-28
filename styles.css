@@ -395,5 +395,5 @@ body.ibdrag .dock{opacity:0;pointer-events:none;transition:opacity .12s}
 .rcs .rrow .rsz{flex:1;margin:0;height:36px}.rcs .rrow[hidden]{display:none}
 .rinfo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 8px;font-size:12px;font-variant-numeric:tabular-nums}
 .rinfo b{flex:none;font-size:12px;font-weight:800;border:1.5px solid var(--ink);border-radius:6px;padding:3px 8px}.rinfo b[hidden]{display:none}
-#rcPrint{min-height:46px}#rcPrint .m{font-size:15px}
+.rbtns{display:grid;grid-template-columns:2fr 1fr;gap:8px}.rbtns .btn{min-height:46px;margin:0}.rbtns .m{font-size:15px}
 .rtip{font-size:11.5px;text-align:center;margin:0 0 4px;opacity:.7}
