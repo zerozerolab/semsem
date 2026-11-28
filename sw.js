@@ -1,0 +1,39 @@
+'use strict';
+// semsem 오프라인용 캐시.
+// 올릴 때마다 CACHE 숫자를 하나 올리면 친구들 폰에도 새 버전이 바로 반영됨.
+// 같은 계정의 다른 앱(kirok 등) 캐시는 건드리지 않음: semsem- 으로 시작하는 캐시만 정리.
+var CACHE = 'semsem-v1';
+var FILES = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/maskable-512.png', 'icons/favicon-32.png'];
+
+self.addEventListener('install', function (e) {
+  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
+});
+
+self.addEventListener('activate', function (e) {
+  e.waitUntil(
+    caches.keys().then(function (keys) {
+      return Promise.all(keys.filter(function (k) { return k.indexOf('semsem-') === 0 && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+    }).then(function () { return self.clients.claim(); })
+  );
+});
+
+// 네트워크 우선: 인터넷이 되면 항상 최신 파일, 안 되면 저장해 둔 파일.
+self.addEventListener('fetch', function (e) {
+  var req = e.request;
+  if (req.method !== 'GET') return;
+  if (new URL(req.url).origin !== self.location.origin) return;
+  e.respondWith(
+    fetch(req).then(function (res) {
+      if (res && res.ok) {
+        var copy = res.clone();
+        caches.open(CACHE).then(function (c) { c.put(req, copy); });
+      }
+      return res;
+    }).catch(function () {
+      return caches.open(CACHE).then(function (c) {
+        return c.match(req).then(function (hit) { return hit || c.match('index.html'); });
+      });
+    })
+  );
+});

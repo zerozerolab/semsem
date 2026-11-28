@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>semsem</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="semsem">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+ <div class="hd">
+ <div class="wk">
+  <h1 id="mon"></h1>
+  <div class="nav">
+   <button class="nb txt" id="goT">오늘</button>
+   <button class="nb ic" id="mgOpen" aria-label="관리"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M16.27 8.73 L18.24 9.01 L18.24 10.99 L16.27 11.27 L15.33 13.54 L16.53 15.12 L15.12 16.53 L13.54 15.33 L11.27 16.27 L10.99 18.24 L9.01 18.24 L8.73 16.27 L6.46 15.33 L4.88 16.53 L3.47 15.12 L4.67 13.54 L3.73 11.27 L1.76 10.99 L1.76 9.01 L3.73 8.73 L4.67 6.46 L3.47 4.88 L4.88 3.47 L6.46 4.67 L8.73 3.73 L9.01 1.76 L10.99 1.76 L11.27 3.73 L13.54 4.67 L15.12 3.47 L16.53 4.88 L15.33 6.46Z"/><circle cx="10" cy="10" r="2.6"/></svg></button>
+  </div>
+ </div>
+ <div class="tabs" id="tabs"><button data-v="day">하루</button><button data-v="clock">시계</button><button data-v="week">주간</button><button data-v="month">한달</button></div>
+ <div class="wkr"><button class="nb ar" id="prev" aria-label="이전 주"><svg width="18" height="18" viewBox="0 0 20 20"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><div class="week" id="week"></div><div class="wkn" id="wkn" hidden></div><button class="nb ar" id="next" aria-label="다음 주"><svg width="18" height="18" viewBox="0 0 20 20"><path d="m7.5 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+ </div>
+ <section id="vDay">
+  <div id="dsum"></div>
+  <div class="tl" id="tl"></div>
+ </section>
+ <section id="vClock" hidden></section>
+ <section id="vWeek" hidden></section>
+ <section id="vMonth" hidden></section>
+</div>
+
+<div class="dock"><div class="dump" id="dump" hidden></div><button class="btn pri" id="add"><span class="m">추가하기</span><span class="sub">일정 · 할 일</span></button></div>
+
+<dialog class="sheet" id="sheet" aria-labelledby="shT">
+ <form id="form" method="dialog">
+  <div class="grab" aria-hidden="true"></div>
+  <div class="sh-head"><h2 id="shT" tabindex="-1" autofocus>추가</h2><button type="button" class="lk" id="cc">닫기</button></div>
+  <span class="lbl">종류</span>
+  <div class="seg" id="kind"><button type="button" class="chip" data-k="ev">일정</button><button type="button" class="chip" data-k="td">할 일</button></div>
+  <label class="lbl" for="fT">제목</label>
+  <div class="trow"><input class="fld" id="fT" autocomplete="off" placeholder="무엇을 할까요?"><button type="button" class="stb" id="fStar" aria-pressed="false" aria-label="중요 표시">★ 중요</button></div>
+  <span class="lbl" id="lT">날짜 · 시작 · 종료</span>
+  <div class="tm3">
+   <input class="fld" id="fD" type="date" aria-label="날짜">
+   <div class="fld tin" id="fS" role="group" aria-label="시작 시각"><input inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="00" aria-label="시작 시"><span>:</span><input inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="00" aria-label="시작 분"></div>
+   <div class="fld tin" id="fE" role="group" aria-label="종료 시각"><input inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="00" aria-label="종료 시"><span>:</span><input inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="00" aria-label="종료 분"></div>
+  </div>
+  <span class="lbl">반복</span>
+  <div class="seg rep" id="rep"><button type="button" class="chip" data-r="">안 함</button><button type="button" class="chip" data-r="d">매일</button><button type="button" class="chip" data-r="wd">평일</button><button type="button" class="chip" data-r="we">주말</button><button type="button" class="chip" data-r="w">매주</button></div>
+  <span class="lbl" hidden>카테고리</span>
+  <div class="cats" id="cats" hidden></div>
+  <div id="parW"><span class="lbl">어느 일정 안의 할 일?</span><div class="pars" id="pars"></div></div>
+  <div id="subW"><span class="lbl">이 일정의 세부 할 일</span><ul class="wl" id="subs"></ul>
+   <div class="ib"><input class="fld" id="subI" placeholder="세부 할 일 추가" autocomplete="off"><button type="button" class="btn" id="subB">추가</button></div></div>
+  <p class="err" id="err" role="alert" hidden></p>
+  <button type="button" class="lk endrep" id="endRep" hidden>이날부터 반복 끝내기</button>
+  <div class="acts"><button type="button" class="btn del" id="del">삭제</button><button type="submit" class="btn pri"><span class="m">저장</span></button></div>
+ </form>
+</dialog>
+
+<dialog class="sheet rcs" id="rcSheet" aria-labelledby="rcT">
+ <div class="grab" aria-hidden="true"></div>
+ <div class="sh-head"><h2 id="rcT" tabindex="-1" autofocus>영수증</h2><button type="button" class="lk" id="rcClose">닫기</button></div>
+ <p class="hint2" id="rcHint">인쇄 창이 안 뜨면 이미지를 길게 눌러 저장한 뒤 사진 앱에서 인쇄하세요</p>
+ <div class="rsz" id="rsz" role="group" aria-label="출력 규격"><button data-z="a4">A4 프린터</button><button data-z="58">감열 58mm</button><button data-z="80">감열 80mm</button></div>
+ <button type="button" class="btn pri" id="rcPrint" style="margin-top:10px;min-height:44px"><span class="m" style="font-size:15px">인쇄하기</span></button>
+ <p class="hint2" id="rzHint"></p>
+ <div class="rcw" id="rcw"></div>
+</dialog>
+<dialog class="sheet" id="catSheet" aria-labelledby="catT">
+ <div class="grab" aria-hidden="true"></div>
+ <div class="sh-head"><h2 id="catT" tabindex="-1" autofocus>카테고리</h2><button type="button" class="lk" id="catClose">완료</button></div>
+ <p class="hint2">이름은 바로 고치고, 왼쪽 무늬를 누르면 무늬가 바뀌어요</p>
+ <ul class="cl" id="catList"></ul>
+ <button type="button" class="btn" id="catAdd" style="width:100%;margin-top:10px">+ 카테고리 추가</button>
+</dialog>
+<dialog class="sheet mgsh" id="bkSheet" aria-labelledby="bkT">
+ <div class="grab" aria-hidden="true"></div>
+ <div class="sh-head"><h2 id="bkT" tabindex="-1" autofocus>관리</h2><button type="button" class="lk" id="bkClose">닫기</button></div>
+
+ <section class="mgs">
+  <h3>수면</h3>
+  <div class="mgr"><span>수면 띠</span><div class="slpMode" id="slpMode"><button data-sm="fold">표시</button><button data-sm="off">끄기</button></div></div>
+  <div class="mgr"><label for="slpBed">취침</label><input type="time" id="slpBed" step="900"></div>
+  <div class="mgr"><label for="slpWake">기상</label><input type="time" id="slpWake" step="900"></div>
+ </section>
+
+ <section class="mgs">
+  <h3>백업 · 맥북 연결</h3>
+  <p class="mgd">기록은 이 기기에만 저장돼요. 파일로 내보내 두면 폰을 바꾸거나 지워도 살릴 수 있어요.</p>
+  <div class="mg2"><button type="button" class="btn pri" id="bkOut"><span class="m">내보내기</span></button><label class="btn" id="bkInL">가져오기<input type="file" id="bkFile" accept=".json,application/json" hidden></label></div>
+  <p class="mgd" id="bkInfo"></p>
+  <div id="bkAsk" hidden class="mgask">
+   <p class="mgd" id="bkAskT"></p>
+   <div class="mg2"><button type="button" class="btn pri" id="bkMerge"><span class="m">합치기</span></button><button type="button" class="btn" id="bkReplace">바꾸기</button></div>
+   <p class="mgd">합치기는 지금 기록에 없는 것만 더하고, 바꾸기는 지금 기록을 지우고 파일로 바꿔요.</p>
+  </div>
+  <details class="mgx"><summary>폰 ↔ 맥북 옮기는 법</summary>
+   <ol><li>보내는 기기에서 <b>내보내기</b> → 에어드롭</li><li>받는 기기에서 <b>가져오기</b> → <b>합치기</b></li></ol>
+   <p>서버를 쓰지 않아서 자동으로 맞춰지지는 않아요.</p>
+  </details>
+ </section>
+
+ <section class="mgs">
+  <h3>데이터</h3>
+  <button type="button" class="mgRow fil">예시 보기<small>지금 기록을 예시로 바꿔서 둘러봐요</small></button>
+  <button type="button" class="mgRow clr danger">모두 지우기<small>일정 · 할 일 · 덤프 · 메모를 전부 지워요</small></button>
+ </section>
+</dialog>
+<dialog class="sheet" id="slpSheet" aria-labelledby="slpT2">
+ <div class="grab" aria-hidden="true"></div>
+ <div class="sh-head"><h2 id="slpT2" tabindex="-1" autofocus>수면 시간</h2><button type="button" class="lk" id="slpClose">닫기</button></div>
+ <p class="hint2" id="slpDayT"></p>
+ <div class="slpMode" id="slpScope" style="margin:12px 0 4px"><button data-sc="day">이날만</button><button data-sc="all">매일</button></div>
+ <div class="mgsh" style="margin-bottom:16px"><div class="mgr"><label for="slpBed2">취침</label><input type="time" id="slpBed2" step="900"></div><div class="mgr"><label for="slpWake2">기상</label><input type="time" id="slpWake2" step="900"></div></div>
+ <button type="button" class="btn pri" id="slpSave" style="width:100%;min-height:46px"><span class="m" style="font-size:15px">저장</span></button>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
