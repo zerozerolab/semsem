@@ -717,7 +717,8 @@ function drawReview(W,sc){
  const m=pfCtx(10,10,1);
  /* 일정: 두 칸, 시각 + 이름 */
  /* 일정: 시간 순서대로 왼쪽 단을 위에서 아래로, 이어서 오른쪽 단. 각 단은 점과 세로선으로 흐름을 보여줌 */
- const ev=evs.map(e=>({e,ln:m.wrap(nmS(e),CW-46,700,FZ)})),half=Math.ceil(ev.length/2),cols=[ev.slice(0,half),ev.slice(half)];
+ /* 좁은 감열지(58mm)에서는 일정을 한 단으로 */
+ const one=W<280,SW=one?W-P*2:CW,ev=evs.map(e=>({e,ln:m.wrap(nmS(e),SW-46,700,FZ)})),half=one?ev.length:Math.ceil(ev.length/2),cols=[ev.slice(0,half),ev.slice(half)];
  const cH=c=>c.reduce((s,q)=>s+q.ln.length*LH+3,0);
  const done=tds.filter(t=>t.done),todo=tds.filter(t=>!t.done);
  const col=list=>list.map(t=>({t,ln:m.wrap(nmS(t),CW-14,400,FZ)}));const L=col(done),R=col(todo);
@@ -779,7 +780,8 @@ function showReceipt(){
  $('rcT').textContent=fm==='flow'?'타임라인':fm==='review'?'한 일 정리':'영수증';
  document.querySelectorAll('#rsz button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.z===rcz));
  if(fm!=='rc'){const MM=58/240;
-  const c=(fm==='flow'?drawFlow:drawReview)(300,rcz==='a4'?300/25.4*MM:4.8);
+  /* 실제 인쇄 크기: A4는 폭 7.3cm(논리 300, 300dpi). 감열은 인쇄 가능 폭(58mm→48mm, 80mm→72mm)에 맞춰 논리 폭을 바꿔 글자가 작아지지 않게 */
+  const PW=rcz==='a4'?300:rcz==='80'?360:240,c=(fm==='flow'?drawFlow:drawReview)(PW,rcz==='a4'?300/25.4*MM:4.8);
   document.querySelectorAll('#rdi button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===rdi));$('rdiW').hidden=rcz!=='a4';
   const cvs=rcz==='a4'?a4Fit(c,300*MM):[c];
   const fit=rcz!=='a4'?'':cvs._n>1?`${DIARY[rdi].n}에 맞게 ${cvs._n}조각으로 나눔`:cvs._s<.995?`${DIARY[rdi].n}에 맞게 ${Math.floor(cvs._s*100)}%로 줄임`:`${DIARY[rdi].n}에 들어감`;
