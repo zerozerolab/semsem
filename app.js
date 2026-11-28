@@ -662,10 +662,12 @@ function drawReceipt(W=240,sc=1.6,vv){
 }
 /* 출력 규격: 58mm(384점) · 80mm(576점) 감열 / A4는 300dpi에 58mm 폭으로 잘라 여러 단 배치 */
 let rcz='a4';try{rcz=localStorage.getItem('daytl.rcz2')||'a4'}catch(_){}
+/* 다이어리 크기: 띠 한 줄의 최대 길이(mm). 페이지 세로(A5 210·B6 182·A6 148)에서 위아래 여백·제본·모서리를 빼고 약 3cm 짧게 */
+const DIARY={a5:{h:180,n:'A5'},b6:{h:155,n:'B6'},a6:{h:120,n:'A6'}};let rdi='a5';try{rdi=DIARY[localStorage.getItem('daytl.rdi')]?localStorage.getItem('daytl.rdi'):'a5'}catch(_){}
 function a4Pages(){
  const DPI=300/25.4,colW=Math.round(58*DPI),sc=colW/240,srcs=[drawReceipt(240,sc)];
- const PW=2480,PH=3508,M=Math.round(10*DPI),G=Math.round(5*DPI),cols=Math.floor((PW-2*M+G)/(colW+G)),CH=PH-2*M;
- /* 지금 보는 화면의 영수증만, 길면 다음 단으로 이어짐 */
+ const PW=3508,PH=2480,M=Math.round(10*DPI),G=Math.round(5*DPI),cols=Math.floor((PW-2*M+G)/(colW+G)),CH=Math.min(PH-2*M,Math.round(DIARY[rdi].h*DPI));
+ /* A4 가로. 띠 길이는 고른 다이어리 높이에 맞춤, 길면 옆 단으로 이어짐 */
  /* 자를 때는 줄 사이(일정·구역 시작 위치)에서만 */
  const strips=[];srcs.forEach(src=>{const bk=src._brk||[];let off=0;while(off<src.height){let end=Math.min(src.height,off+CH);if(end<src.height){const c=bk.filter(b=>b>off+CH*.3&&b<=end).pop();if(c)end=c}strips.push({src,off,h:end-off});off=end}});
  const pages=[];let si=0;
@@ -680,11 +682,13 @@ function a4Pages(){
 function showReceipt(){
  document.querySelectorAll('#rsz button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.z===rcz));
  let cvs;
- if(rcz==='a4'){cvs=a4Pages();$('rzHint').textContent=`A4 ${cvs.length}장 · 58mm 폭 · 길면 옆 단으로 이어짐 · 점선대로 오려 붙이기`}
+ document.querySelectorAll('#rdi button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===rdi));$('rdiW').hidden=rcz!=='a4';
+ if(rcz==='a4'){cvs=a4Pages();$('rzHint').textContent=`A4 가로 ${cvs.length}장 · 58mm 폭 · ${DIARY[rdi].n} 다이어리에 맞게 ${DIARY[rdi].h/10}cm씩 나눔 · 점선대로 오려 붙이기`}
  else{const W=rcz==='80'?360:240;cvs=[drawReceipt(W,4.8)];$('rzHint').textContent=rcz==='80'?'80mm 감열 프린터 폭 (576점)':'58mm 감열·미니 프린터 폭 (384점)'}
  $('rcw').classList.toggle('a4',rcz==='a4');
  $('rcw').innerHTML=cvs.map((c,i)=>`<img src="${c.toDataURL('image/png')}" alt="영수증 이미지 ${i+1}">`).join('');
 }
+$('rdi').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;rdi=b.dataset.d;try{localStorage.setItem('daytl.rdi',rdi)}catch(_){}showReceipt()});
 $('rsz').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;rcz=b.dataset.z;try{localStorage.setItem('daytl.rcz2',rcz)}catch(_){}showReceipt()});
 /* 영수증은 캔버스라 글꼴이 다 받아진 뒤에 그림 */
 const fontReady=()=>{try{return Promise.all(['400','700','800','900'].map(w=>document.fonts.load(`${w} 16px "Pretendard Variable"`,'가A1'))).catch(()=>{})}catch(_){return Promise.resolve()}};
@@ -728,6 +732,7 @@ $('bkMerge').onclick=()=>bkApply(true);
 $('bkReplace').onclick=e=>{if(arm(e.currentTarget,'한 번 더 누르면 바꿔요'))bkApply(false)};
 /* 인쇄: 지금 고른 규격의 이미지를 인쇄 전용 영역에 넣고 브라우저 인쇄 창을 엶 */
 $('rcPrint').onclick=()=>{let p=$('prt');if(!p){p=document.createElement('div');p.id='prt';document.body.appendChild(p)}
+ let ps=$('pgsz');if(!ps){ps=document.createElement('style');ps.id='pgsz';document.head.appendChild(ps)}ps.textContent=`@page{size:A4 ${rcz==='a4'?'landscape':'portrait'};margin:0}`;
  p.className=rcz==='a4'?'':'roll';p.innerHTML=$('rcw').innerHTML;
  try{window.print()}catch(_){}};
 $('rcSheet').addEventListener('click',e=>{if(e.target===$('rcSheet'))$('rcSheet').close()});
