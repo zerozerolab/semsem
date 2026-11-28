@@ -729,7 +729,8 @@ function drawReview(W,sc){
 let rcz='a4';try{rcz=localStorage.getItem('daytl.rcz2')||'a4'}catch(_){}
 let rcf='rc';try{rcf=['flow','review'].includes(localStorage.getItem('daytl.rcf'))?localStorage.getItem('daytl.rcf'):'rc'}catch(_){}
 /* 다이어리 크기: 띠 한 줄의 최대 길이(mm). 페이지 세로(A5 210·B6 182·A6 148)에서 위아래 여백·제본·모서리를 빼고 약 3cm 짧게 */
-const DIARY={a5:{h:180,n:'A5'},b6:{h:155,n:'B6'},a6:{h:120,n:'A6'}};let rdi='a5';try{rdi=DIARY[localStorage.getItem('daytl.rdi')]?localStorage.getItem('daytl.rdi'):'a5'}catch(_){}
+/* w: 띠 폭(mm). 페이지 가로(A5 148·B6 128·A6 105)에 비례. 글씨 크기는 그대로, 폭만 좁아져 줄바꿈이 늘어남 */
+const DIARY={a5:{h:180,w:58,n:'A5'},b6:{h:155,w:52,n:'B6'},a6:{h:120,w:46,n:'A6'}};let rdi='a5';try{rdi=DIARY[localStorage.getItem('daytl.rdi')]?localStorage.getItem('daytl.rdi'):'a5'}catch(_){}
 /* 인쇄 글씨 크기: 실제 종이 폭은 그대로 두고 논리 폭을 넓혀 그려서 글씨·간격을 PRINT_SCALE 배로 */
 const PRINT_SCALE=.96; /* 인쇄 글씨 배율(1 = 원래 크기). 나중에 크기 조절 기능 붙일 자리 */
 const RW58=Math.round(240/PRINT_SCALE),RW80=Math.round(360/PRINT_SCALE);
@@ -755,7 +756,7 @@ let rdn=1;try{const v=+localStorage.getItem('daytl.rdn');rdn=[1,2,3].includes(v)
 const forDays=(n,fn)=>{const keep=sel,out=[];try{for(let i=n-1;i>=0;i--){const d=pd(keep);d.setDate(d.getDate()-i);sel=ymd(d);out.push(fn())}}finally{sel=keep}return out};
 /* 영수증 띠: 다이어리 높이에 맞춰 줄 사이에서 자름 */
 function a4Pages(srcs){
- const DPI=300/25.4,colW=Math.round(58*DPI),M=Math.round(10*DPI),G=Math.round(6*DPI),CH=Math.round(DIARY[rdi].h*DPI),pieces=[];
+ const DPI=300/25.4,colW=Math.round(DIARY[rdi].w*DPI),M=Math.round(10*DPI),G=Math.round(6*DPI),CH=Math.round(DIARY[rdi].h*DPI),pieces=[];
  srcs.forEach(src=>{const bk=src._brk||[];let off=0;
   while(off<src.height){let end=Math.min(src.height,off+CH);if(end<src.height){const c=bk.filter(b=>b>off+CH*.3&&b<=end).pop();if(c)end=c}pieces.push({src,off,h:end-off,w:colW,ho:end-off});off=end}});
  const pages=packA4(pieces,M,G);pages._n=pieces.length;return pages}
@@ -778,12 +779,12 @@ function showReceipt(){
  const days=n>1?`${n}일 · `:'';let cvs;
  if(fm!=='rc'){
   /* 실제 인쇄 폭: A4는 영수증과 같은 5.8cm(300dpi), 감열 58→1152px, 80→1728px. 글씨는 PRINT_SCALE 배 */
-  const PW=Math.round((rcz==='80'?360:240)/PRINT_SCALE),OUT=a4?Math.round(58*300/25.4):rcz==='80'?1728:1152;
+  const dw=DIARY[rdi].w,PW=Math.round((rcz==='80'?360:a4?240*dw/58:240)/PRINT_SCALE),OUT=a4?Math.round(dw*300/25.4):rcz==='80'?1728:1152;
   const cs=forDays(n,()=>(fm==='flow'?drawFlow:drawReview)(PW,OUT/PW));
-  if(a4){cvs=a4Fit(cs,58);a4Orient=cvs._o;const fit=cvs._split?'긴 날은 나눔':cvs._s<.995?`${Math.floor(cvs._s*100)}%까지 줄임`:'그대로';
+  if(a4){cvs=a4Fit(cs,dw);a4Orient=cvs._o;const fit=cvs._split?'긴 날은 나눔':cvs._s<.995?`${Math.floor(cvs._s*100)}%까지 줄임`:'그대로';
    $('rzHint').textContent=`${days}${cvs.length}장 · ${fit} · 점선대로 오리기`}
   else{cvs=cs;$('rzHint').textContent=`${days}${rcz}mm 용지 폭에 맞춤`}}
- else{const W=a4?RW58:rcz==='80'?RW80:RW58,sc=a4?Math.round(58*300/25.4)/RW58:(rcz==='80'?1728:1152)/W;
+ else{const dw=DIARY[rdi].w,W=a4?Math.round(RW58*dw/58):rcz==='80'?RW80:RW58,sc=a4?Math.round(dw*300/25.4)/W:(rcz==='80'?1728:1152)/W;
   const cs=forDays(n,()=>drawReceipt(W,sc));
   if(a4){cvs=a4Pages(cs);a4Orient=cvs._o;$('rzHint').textContent=`${days}${cvs.length}장 · ${DIARY[rdi].h/10}cm씩 나눔 · 점선대로 오리기`}
   else{cvs=cs;$('rzHint').textContent=`${days}${rcz}mm 용지 폭에 맞춤`}}
