@@ -32,8 +32,7 @@ with sync_playwright() as p:
             if v in('day','clock'):pg.click(f'#rfm [data-f="{f}"]')
             for z in ['a4','58','80']:
                 pg.click(f'#rsz [data-z="{z}"]')
-                for n in (['1','3'] if v in('day','clock') else ['1']):
-                    if v in('day','clock'):pg.click(f'#rdn [data-n="{n}"]')
+                for n in ['1']:  # 며칠 고르기는 숨김(늘 하루치)
                     for d in (['a5','b6','a6'] if z=='a4' else ['a5']):
                         if z=='a4':pg.click(f'#rdi [data-d="{d}"]')
                         pg.wait_for_timeout(120)

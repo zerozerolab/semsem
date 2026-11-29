@@ -382,7 +382,7 @@ body.ibdrag .dock{opacity:0;pointer-events:none;transition:opacity .12s}
 .inl li{counter-increment:n;position:relative;padding:12px 0 12px 32px;border-bottom:1px solid var(--ink);display:flex;flex-direction:column;gap:3px}
 .inl li::before{content:counter(n);position:absolute;left:0;top:12px;width:20px;height:20px;border-radius:50%;background:var(--ink);color:var(--on);font-size:11.5px;font-weight:800;display:grid;place-items:center}
 .inl b{font-size:15px;font-weight:800}.inl span{font-size:12.5px;line-height:1.55}
-.inl li.ok b::after{content:"  ✓ 지금 홈 화면 앱이에요";font-size:11.5px;font-weight:600}
+.inl li.ok b::after{content:"✓ " attr(data-ok);display:block;font-size:11.5px;font-weight:600;margin-top:2px}
 .ins{display:flex;flex-direction:column;gap:2px;font-size:12.5px;line-height:1.6;margin:14px 0 16px}.ins b{font-size:13px;margin-bottom:2px}
 .intro .btn{width:100%}
 /* 영수증 창: 왼쪽 이름 + 오른쪽 선택, 한 줄 요약, 인쇄 버튼, 미리보기 */
@@ -418,3 +418,4 @@ body.ibdrag .dock{opacity:0;pointer-events:none;transition:opacity .12s}
 #slpWakeR[hidden]{display:none}
 #howTips{margin-top:14px}
 .inl .ln{display:block}
+.intro .rbtns{margin-top:16px}

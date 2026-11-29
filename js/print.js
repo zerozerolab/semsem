@@ -233,7 +233,8 @@ function packA4(pieces,M,G){
    x.save();x.strokeStyle='#000';x.lineWidth=2;x.setLineDash([14,10]);x.strokeRect(X+dx-6,Y-6,p.w+12,p.ho+12);x.restore()});return pg});
  out._o=port?'portrait':'landscape';return out}
 /* 며칠치: 고른 날에서 거꾸로 n일(예: 29일·이틀 → 28, 29일). 그리는 동안만 sel을 바꿨다 되돌림 */
-let printDays=1;try{const v=+localStorage.getItem('daytl.rdn');printDays=[1,2,3].includes(v)?v:1}catch(_){}
+/* 며칠 고르기는 잠시 숨김: 늘 하루치. 되살리려면 저장값 읽기와 rdnW 표시를 되돌림 */
+let printDays=1;
 const forDays=(n,fn)=>{const keep=sel,out=[];try{for(let i=n-1;i>=0;i--){sel=addD(keep,-i);out.push(fn())}}finally{sel=keep}return out};
 /* 영수증 띠: 다이어리 높이에 맞춰 줄 사이에서 자름 */
 function a4Pages(srcs){
@@ -253,7 +254,7 @@ function a4Fit(cs,mmW){const DPI=300/25.4,M=Math.round(12*DPI),G=Math.round(8*DP
 const oriNote=()=>{const o=$('rzOri');o.title=_t('인쇄 창에서 이 방향을 고르세요');o.hidden=!isSheet();if(isSheet())o.textContent=_t(a4Orient==='portrait'?'세로로 인쇄':'가로로 인쇄')};
 function showReceipt(){
  const dayish=view==='day'||view==='clock',fm=dayish?printForm:'rc',n=dayish?printDays:1,a4=isSheet();
- $('rfmW').hidden=!dayish;$('rdnW').hidden=!dayish;$('rdiW').hidden=!a4;
+ $('rfmW').hidden=!dayish;$('rdnW').hidden=true;$('rdiW').hidden=!a4;
  const pr=(id,k,v)=>document.querySelectorAll(`#${id} button`).forEach(b=>b.setAttribute('aria-pressed',b.dataset[k]===String(v)));
  pr('rfm','f',fm);pr('rdn','n',n);pr('rsz','z',paper);pr('rdi','d',diary);
  $('rcT').textContent=_t(fm==='flow'?'타임라인':fm==='review'?'한 일 정리':'영수증');

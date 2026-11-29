@@ -13,7 +13,7 @@ const bkShow=()=>{slpUI();bkInfo();$('bkAsk').hidden=true;$('bkSheet').showModal
 $('bkClose').onclick=()=>$('bkSheet').close();
 /* 처음 안내: 처음 열 때 한 번. 관리에서 다시 볼 수 있음 */
 const isApp=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(_){return false}};
-const showIntro=()=>{$('inHome').classList.toggle('ok',isApp());$('introSheet').showModal()};
+const showIntro=()=>{$('inHome').classList.toggle('ok',isApp());$('inHome').querySelector('b').dataset.ok=_t('지금 홈 화면 앱이에요');$('introSheet').showModal()};
 $('inGo').onclick=()=>{try{localStorage.setItem('semsem.intro','1')}catch(_){}$('introSheet').close()};
 $('introSheet').addEventListener('close',()=>{try{localStorage.setItem('semsem.intro','1')}catch(_){}});
 $('inAgain').onclick=()=>{$('bkSheet').close();showIntro()};
@@ -37,7 +37,13 @@ const bkApply=merge=>{if(!bkData)return;const o=cleanAll(bkData);
 $('bkMerge').onclick=()=>bkApply(true);
 $('bkReplace').onclick=e=>{if(arm(e.currentTarget,_t('한 번 더 누르면 바꿔요')))bkApply(false)};
 /* 인쇄: 지금 고른 규격의 이미지를 인쇄 전용 영역에 넣고 브라우저 인쇄 창을 엶 */
-$('rcPrint').onclick=()=>{let p=$('prt');if(!p){p=document.createElement('div');p.id='prt';document.body.appendChild(p)}
+const isIOS=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+/* 영수증 이미지(data URL)를 PNG 파일로. fetch(data:)는 CSP connect-src에 막히고 사용자 동작도 끊기므로 바로 변환 */
+const rcFiles=imgs=>imgs.map((im,i)=>{const b=atob(im.src.split(',')[1]),u=new Uint8Array(b.length);for(let j=0;j<b.length;j++)u[j]=b.charCodeAt(j);return new File([u],`semsem-${sel}${imgs.length>1?'-'+(i+1):''}.png`,{type:'image/png'})});
+$('rcPrint').onclick=async()=>{
+ /* 아이폰·아이패드: window.print()가 반응 없는 경우가 있어 공유 시트(프린트 포함)로 넘김 */
+ if(isIOS()){const imgs=[...document.querySelectorAll('#rcw img')];if(imgs.length){try{const files=rcFiles(imgs);if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files});return}}catch(e){if(e&&e.name==='AbortError')return}}}
+ let p=$('prt');if(!p){p=document.createElement('div');p.id='prt';document.body.appendChild(p)}
  let ps=$('pgsz');if(!ps){ps=document.createElement('style');ps.id='pgsz';document.head.appendChild(ps)}p.className=isSheet()?'':'roll';p.innerHTML=$('rcw').innerHTML;
  if(isSheet()){const land=a4Orient==='landscape',[w,h]=paper==='letter'?[215.9,279.4]:[210,297];ps.textContent=`@page{size:${paper==='letter'?'letter':'A4'} ${land?'landscape':'portrait'};margin:0}@media print{#prt img{width:${land?h:w}mm;height:${land?w:h}mm}}`}
  else{/* 감열: 용지 폭(58/80mm) 페이지, 그림은 실제 찍히는 폭(48/72mm)으로 가운데 */
@@ -48,7 +54,7 @@ $('rcSheet').addEventListener('click',e=>{if(e.target===$('rcSheet'))$('rcSheet'
 /* 이미지 저장: 공유 시트(사진에 저장·프린트)가 되면 그걸로, 안 되면 파일로 내려받기 */
 $('rcSave').onclick=async()=>{const imgs=[...document.querySelectorAll('#rcw img')];if(!imgs.length)return;
  const name=(i)=>`semsem-${sel}${imgs.length>1?'-'+(i+1):''}.png`;
- try{const files=await Promise.all(imgs.map(async(im,i)=>{const b=await (await fetch(im.src)).blob();return new File([b],name(i),{type:'image/png'})}));
+ try{const files=rcFiles(imgs);
   if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files});return}
   files.forEach(f=>{const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)})}
  catch(e){if(e&&e.name==='AbortError')return;imgs.forEach((im,i)=>{const a=document.createElement('a');a.href=im.src;a.download=name(i);document.body.appendChild(a);a.click();a.remove()})}};
