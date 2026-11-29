@@ -1,0 +1,116 @@
+/* =========================================================
+   semsem — 데이터 · 저장 · 반복 · 공통 도구
+   저장: 이 기기 브라우저(localStorage)에만. 서버·외부 연결 없음.
+     daytl.v8   일정·할 일·덤프·메모·반복·도장   daytl.slp  수면 설정
+     daytl.rcz2 용지  daytl.rcf 모양  daytl.rdn 며칠  daytl.rdi 다이어리 크기  semsem.intro 처음 안내 봤음  semsem.lang 언어
+
+   파일 지도 (index.html이 이 순서로 불러옴, 모두 같은 전역 공간)
+     js/i18n.js    언어(한·영·일): 번역표, 날짜 글씨, 글꼴
+     js/core.js    데이터·저장·반복·예시·불러오기 검사·공통 도구
+     js/views.js   네 화면 그리기: 요약 줄, 하루 시간표(수면 띠), 시계, 주간, 한달·트래커
+     js/edit.js    입력 창(시트), 끌어서 옮기기, 카테고리 편집
+     js/print.js   인쇄: 영수증, 타임라인, 한 일 정리, A4 배치, 영수증 창
+     js/manage.js  관리 창·백업·처음 안내·인쇄/저장 버튼·DAY OFF 도장·수면 창
+     js/main.js    시작(처음 그리기, 1분 타이머, 오프라인 캐시 등록)
+   테스트: tests/run_all.sh (기능 테스트 + 화면·인쇄 결과 비교)
+   ========================================================= */
+let H=60;const KEY='daytl.v8',WD=WDS;
+const PATS=['line','dash','hatch','fill','double','dots','cross'];
+let cats=[{id:'c1',name:_t('기본'),p:'line'}];
+const $=id=>document.getElementById(id);
+const nm=i=>i.title+(i.star?' ★':'');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const pd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
+/* 수면 일정 이름 규칙(이 이름의 일정은 수면 띠로 합침) · 시간 길이 글씨 — 여러 곳에서 같이 씀 */
+const SLEEP_RE=/^(수면|잠|취침|숙면|sleep|bed|bedtime|睡眠|就寝|寝る)$|^(수면|sleep|睡眠)\s/i,isSleepEv=i=>i.type==='ev'&&SLEEP_RE.test(i.title.trim());
+const durTxt=m=>{m=(m%1440+1440)%1440;return D_.dur(Math.floor(m/60),m%60)};
+/* 반복: 규칙(series)으로 앞으로 90일치를 실제 항목으로 만들어 둠. 이미 있거나 지운 날은 건너뜀 */
+const repOk=(r,date,from)=>{const w=pd(date).getDay();return r==='d'||(r==='wd'&&w>0&&w<6)||(r==='we'&&(w===0||w===6))||(r==='w'&&w===pd(from).getDay())};
+function genSeries(){if(!series.length)return false;const T0=ymd(new Date()),end=addD(T0,90),have=new Set(items.filter(i=>i.sid).map(i=>i.sid+'|'+i.date));let ch=false;
+ series.forEach(sr=>{let d=sr.from,n=0;while(d<=end&&n<500){n++;if((!sr.until||d<=sr.until)&&repOk(sr.r,d,sr.from)&&!have.has(sr.sid+'|'+d)&&!(sr.skip||[]).includes(d)){items.push({id:Math.random().toString(36).slice(2,10)+Date.now().toString(36),sid:sr.sid,type:sr.type,title:sr.title,date:d,start:sr.start,end:sr.end,cat:sr.cat,star:sr.star,done:false,parent:null});have.add(sr.sid+'|'+d);ch=true}d=addD(d,1)}});return ch}
+const p2=n=>String(n).padStart(2,'0');
+const hm=m=>`${p2(Math.floor(m/60)%24)}:${p2(m%60)}`;
+const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const catOf=c=>cats.find(x=>x.id===c)||cats[0];const okCat=c=>catOf(c).id;
+let T=ymd(new Date());
+
+let items=[],sample=false,series=[],rest={};
+function fillSample(){items=seed();series=[];rest={};{const s0=weekStart(T);const sat=new Date(s0);sat.setDate(s0.getDate()+5);if(ymd(sat)!==T)rest[ymd(sat)]=true}
+ inbox=['우표 사기','겨울 이불 꺼내기','달력 주문'].map(x=>({id:uid(),title:_t(x),done:false}));memos={}}
+/* 예시 데이터: 화면에서는 안 쓰고 테스트·홍보 이미지용으로만 씀(fillSample). 만든 예시일 뿐, 실제 사람의 기록이 아님 */
+function seed(){
+ sample=true;const L=[];
+ const td0=pd(T),mon=new Date(td0);mon.setDate(td0.getDate()-(td0.getDay()+6)%7);
+ const dOff=n=>{const x=new Date(mon);x.setDate(mon.getDate()+n);return ymd(x)};
+ const past=k=>k<T;let seq=0;
+ const ev=(date,t,st,en,subs,star)=>{const id=uid();L.push({id,type:'ev',date,start:st,end:en,title:t,cat:'c1',done:false,...(star?{star:true}:{})});
+  (subs||[]).forEach(([x,d])=>L.push({id:uid(),type:'td',date,start:st,end:st,title:x,cat:'c1',done:d===undefined?(past(date)&&(seq++%4!==3)):!!d,parent:id}))};
+ const one=(date,t,st,d)=>L.push({id:uid(),type:'td',date,start:st,end:st,title:t,cat:'c1',done:d,parent:null});
+ /* 이번 주 (오늘이 아닌 날) */
+ const W=[
+  [['출근 준비',480,510,[['도시락 싸기']]],['회의',600,660,[['자료 출력']]],['요가',1170,1230]],
+  [['병원 예약',600,630],['도서관',1080,1170,[['책 반납'],['새 책 빌리기']]]],
+  [['미용실',660,750],['친구 생일',1140,1260,[['케이크 픽업'],['카드 쓰기']]]],
+  [['회의',600,660,[['메모 정리']]],['요가',1170,1230]],
+  [['외근',780,960,[['서류 제출'],['커피 사기']]],['동네 산책',1110,1140]],
+  [['브런치',660,750],['전시 보기',900,1020]],
+  [['장 보기',660,720,[['두부 사기']]],['주간 정리',1200,1260,[['다음 주 보기']]]]
+ ];
+ const WT=[['장갑 찾기','답장하기'],['세탁','화분 물'],['선물 포장','사진 인화'],['분리배출','펜 리필'],['이불 빨래','책상 정리'],['방 청소'],['우산 챙기기']];
+ W.forEach((day,i)=>{const k=dOff(i);if(k===T){
+   ev(T,'아침 산책',450,480,[['햇볕 쬐기',1]]);
+   ev(T,'카페 작업',540,630,[['메일 답장',1],['사진 고르기',1],['일정 정리']]);
+   ev(T,'꽃시장',660,720,[['유칼립투스 사기']]);
+   ev(T,'점심 약속',750,810,[['예약 확인',1]],1);
+   ev(T,'다이어리 꾸미기',840,960,[['스티커 정리'],['마테 고르기'],['영수증 붙이기']]);
+   ev(T,'우체국',990,1020,[['엽서 부치기']]);
+   ev(T,'저녁',1080,1140,[['두부 사기']]);
+   ev(T,'영화 보기',1170,1260);
+   ev(T,'내일 준비',1290,1320,[['가방 챙기기'],['알람 맞추기']]);
+   one(T,'비타민',480,true);
+  }else{(day||[]).forEach(([t,a,b,sub])=>ev(k,t,a,b,sub));(WT[i]||[]).forEach((t,j)=>one(k,t,540+j*60,past(k)&&(i+j)%3!==2))}});
+ /* 이번 달 반복 할 일 (트래커용) */
+ const y=td0.getFullYear(),m=td0.getMonth(),nd=new Date(y,m+1,0).getDate();
+ for(let dd=1;dd<=nd;dd++){const k=`${y}-${p2(m+1)}-${p2(dd)}`,ps=k<T,isT=k===T;
+  one(k,'물 마시기',600,ps?dd%4!==1:isT);
+  one(k,'일기 쓰기',1350,ps?dd%3!==0:false);
+  if(new Date(y,m,dd).getDay()%6)one(k,'영어 단어',420,ps?dd%5!==2:false);
+ }
+ L.forEach(i=>{i.title=_t(i.title)});
+ return L;
+}
+/* 불러온 데이터 정리: 백업 파일이나 저장소에서 읽은 값을 정해진 모양으로만 받음(이상한 값이 화면 코드에 들어가지 않게) */
+const DRE=/^\d{4}-\d\d-\d\d$/,S=(v,n=200)=>typeof v==='string'?v.slice(0,n):'',M=v=>{v=+v;return Number.isFinite(v)?Math.max(0,Math.min(1440,Math.round(v))):0};
+const cleanItem=i=>{if(!i||typeof i!=='object'||!S(i.id)||!DRE.test(i.date)||(i.type!=='ev'&&i.type!=='td'))return null;
+ const o={id:S(i.id,40),type:i.type,date:i.date,start:M(i.start),end:M(i.end),title:S(i.title),cat:S(i.cat,20)||'c1',done:!!i.done,parent:i.parent?S(i.parent,40):null};
+ if(o.end<o.start)o.end=o.start;if(i.star)o.star=true;if(i.sid)o.sid=S(i.sid,40);if(Number.isFinite(+i.row)&&i.row!=null)o.row=Math.max(0,Math.min(50,Math.round(+i.row)));return o};
+const cleanAll=o=>{o=o&&typeof o==='object'?o:{};const arr=a=>Array.isArray(a)?a:[];
+ const R=['d','wd','we','w'];
+ return{items:arr(o.items).map(cleanItem).filter(Boolean),
+  inbox:arr(o.inbox).filter(x=>x&&S(x.id)).map(x=>({id:S(x.id,40),title:S(x.title),done:!!x.done})),
+  memos:Object.fromEntries(Object.entries(o.memos&&typeof o.memos==='object'?o.memos:{}).filter(([k])=>DRE.test(k)).map(([k,v])=>[k,S(v,80)])),
+  cats:arr(o.cats).filter(c=>c&&S(c.id)).map(c=>({id:S(c.id,20),name:S(c.name,10)||_t('분류'),p:PATS.includes(c.p)?c.p:'line'})),
+  series:arr(o.series).filter(x=>x&&S(x.sid)&&DRE.test(x.from)&&R.includes(x.r)&&(x.type==='ev'||x.type==='td')).map(x=>({sid:S(x.sid,40),type:x.type,title:S(x.title),start:M(x.start),end:M(x.end),cat:S(x.cat,20)||'c1',star:!!x.star,r:x.r,from:x.from,until:DRE.test(x.until)?x.until:undefined,skip:arr(x.skip).filter(d=>DRE.test(d))})),
+  rest:Object.fromEntries(Object.keys(o.rest&&typeof o.rest==='object'?o.rest:{}).filter(k=>DRE.test(k)&&o.rest[k]).map(k=>[k,true]))}};
+let inbox=[],memos={},view='day',dumpOpen=false;
+let slp={mode:'fold',bed:1410,wake:420};try{const o=JSON.parse(localStorage.getItem('daytl.slp')||'null');if(o)slp={...slp,...o}}catch(_){}if(slp.mode==='shade')slp.mode='fold';
+const slpOf=d=>{const o=(slp.days||{})[d];return{bed:o&&o.bed!=null?o.bed:slp.bed,wake:o&&o.wake!=null?o.wake:slp.wake,own:!!o}};
+const saveSlp=()=>{try{localStorage.setItem('daytl.slp',JSON.stringify(slp))}catch(_){}};
+try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw),c=cleanAll(o);items=c.items;series=c.series;rest=c.rest;sample=!!o.sample;inbox=c.inbox;memos=c.memos;if(c.cats.length)cats=c.cats;view=['day','clock','week','month'].includes(o.view)?o.view:'day'}}catch(_){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({items,sample,inbox,memos,view,cats,series,rest}))}catch(_){}};
+let sel=T;
+const weekStart=s=>{const d=pd(s);d.setDate(d.getDate()-(d.getDay()+6)%7);return d};
+
+
+function renderTop(){}
+function renderWeek(){
+ const d=pd(sel),st=weekStart(sel);
+ $('mon').textContent=D_.full(d);
+ const has=new Set(items.map(i=>i.date));let h='';
+ for(let i=0;i<7;i++){const x=new Date(st);x.setDate(st.getDate()+i);const k=ymd(x);
+  h+=`<button class="day${k===sel?' on':''}${k===T?' today':''}${has.has(k)?' has':''}" data-d="${k}" aria-label="${D_.md(x.getMonth(),x.getDate())}" aria-pressed="${k===sel}"><small>${WD[x.getDay()]}</small><b>${x.getDate()}</b><i></i></button>`}
+ $('week').innerHTML=h;
+}

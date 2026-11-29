@@ -2,10 +2,14 @@
 // semsem 오프라인용 캐시.
 // 올릴 때마다 CACHE 숫자를 하나 올리면 친구들 폰에도 새 버전이 바로 반영됨.
 // 같은 계정의 다른 앱(kirok 등) 캐시는 건드리지 않음: semsem- 으로 시작하는 캐시만 정리.
-var CACHE = 'semsem-v9';
-var FILES = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
+var CACHE = 'semsem-v15';
+var FILES = ['./', 'index.html', 'styles.css',
+  'js/i18n.js', 'js/core.js', 'js/views.js', 'js/edit.js', 'js/print.js', 'js/manage.js', 'js/main.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/maskable-512.png', 'icons/favicon-32.png',
-  'fonts/PretendardVariable.woff2'];
+  'fonts/PretendardVariable.woff2',
+  'howto/ko-1.webp', 'howto/ko-2.webp', 'howto/ko-3.webp', 'howto/ko-4.webp',
+  'howto/en-1.webp', 'howto/en-2.webp', 'howto/en-3.webp', 'howto/en-4.webp',
+  'howto/ja-1.webp', 'howto/ja-2.webp', 'howto/ja-3.webp', 'howto/ja-4.webp'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));

@@ -1,0 +1,212 @@
+/* semsem — 네 화면 그리기
+   들어 있는 것: 요약 줄, 하루 시간표(renderTL·수면 띠), 시계(renderClock), 주간(renderWeekView), 한달·트래커(renderMonth), render
+   (js/ 파일들은 index.html에서 core → views → edit → print → manage → main 순서로 불러옴. 같은 전역 공간을 같이 씀) */
+/* 네 화면 공통 요약 줄: 왼쪽 '항목 값 · 항목 값', 오른쪽 끝 예시 비우기 */
+function sumBar(parts,lead){return `<div class="sbar"><span class="sv">${lead?`<span>${lead}</span>`:''}${parts.map(([k,v])=>`<span>${k} <strong>${v}</strong></span>`).join('')}</span><span class="sact"><button class="rcb">${_t('영수증')}</button></span></div>`}
+const STAMP=(cls="")=>`<span class="stamp ${cls}" aria-label="${_t('쉬는 날')}"><i>DAY<br>OFF</i></span>`;
+function renderSum(){
+ const d=pd(sel),day=items.filter(i=>i.date===sel),td=day.filter(i=>i.type==='td'),ev=day.length-td.length;
+ $('dsum').innerHTML=sumBar([[_t('일정'),ev],[_t('할 일'),`${td.filter(i=>i.done).length}/${td.length}`]])+(rest[sel]?STAMP('sday'):'');
+}
+function layoutEv(evs){
+ evs.sort((a,b)=>a.start-b.start||b.end-a.end);
+ let grp=[],gEnd=-1;const out=[];
+ const flush=()=>{const cols=[];grp.forEach(e=>{let c=cols.findIndex(en=>en<=e.start);if(c<0){c=cols.length;cols.push(0)}cols[c]=e.end;e._c=c});grp.forEach(e=>e._n=cols.length);out.push(...grp);grp=[]};
+ evs.forEach(e=>{if(grp.length&&e.start>=gEnd)flush();grp.push(e);gEnd=Math.max(gEnd,e.end)});
+ if(grp.length)flush();return out;
+}
+const CHK='<svg viewBox="0 0 14 14"><path d="M2.5 7.2 5.6 10 11.5 3.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function fitH(){
+ const tl=$('tl'),top=tl.getBoundingClientRect().top+scrollY,dock=document.querySelector('.dock').offsetHeight;
+ H=44;
+}
+let slotY=[];
+const yAt=m=>{m=Math.max(0,Math.min(1440,m));const sl=Math.min(47,Math.floor(m/30));return slotY[sl]+(m-sl*30)/30*(slotY[sl+1]-slotY[sl])};
+const mAt=y=>{let sl=0;while(sl<47&&slotY[sl+1]<=y)sl++;return sl*30+Math.min(1,Math.max(0,(y-slotY[sl])/(slotY[sl+1]-slotY[sl])))*30};
+function renderTL(){
+ /* '수면·잠·취침'으로 적은 일정은 수면 띠와 합침 */
+ const dayAll=items.filter(i=>i.date===sel),isSl=isSleepEv;
+ const slE=slp.mode==='off'?[]:dayAll.filter(isSl);const sd=slpOf(sel);let B0=sd.bed,W0=sd.wake;
+ slE.forEach(e=>{if(e.start>=720)B0=Math.min(B0,e.start);else W0=Math.max(W0,Math.min(e.end,720))});
+ const day=dayAll.filter(i=>!slE.includes(i));let h='';
+ const R=H/2;
+ $('tl').style.setProperty('--R',R+'px');
+ /* 한 줄 = 30분 칸. 일정 하나 = [일정 이름 | 세부 할 일들] 묶음. 넘치면 그 칸만 늘어남 */
+ const evs=layoutEv(day.filter(i=>i.type==='ev')),em=Object.fromEntries(evs.map(e=>[e.id,e]));
+ const groups=[];
+ evs.forEach(e=>groups.push({a:Math.min(47,Math.floor(e.start/30)),e,list:[]}));
+ const gm=Object.fromEntries(groups.map(g=>[g.e.id,g])),loose={};
+ day.filter(i=>i.type==='td').forEach(t=>{const hid=t.parent&&gm[t.parent]?t.parent:hostAt(sel,t.start);const p=hid&&gm[hid];if(p)p.list.push(t);else{const a=Math.min(47,Math.floor(t.start/30));(loose[a]=loose[a]||{a,e:null,list:[]}).list.push(t)}});
+ groups.push(...Object.values(loose));
+ /* 같은 칸 안에서는 실제 시각 순서대로 */
+ const gt=g=>g.e?g.e.start:Math.min(...g.list.map(t=>t.start));
+ groups.sort((x,y)=>x.a-y.a||gt(x)-gt(y)||(x.e?0:1)-(y.e?0:1));
+ /* 일정 안 할 일은 자기 시각에 맞는 줄에 (놓은 자리 그대로) */
+ groups.forEach(g=>{g.list.sort((p,q)=>p.start-q.start);let k=0;g.pos=g.list.map(t=>{const want=g.e?(t.row!=null?t.row:Math.max(0,Math.floor((t.start-g.e.start)/30))):0;const v=Math.max(k,want);k=v+1;return v});g.rn=g.list.length?g.pos[g.pos.length-1]+1:0});
+ const slotH=Array(48).fill(R);const calcSlotY=()=>{slotY=[0];for(let i=0;i<48;i++)slotY.push(slotY[i]+slotH[i])};calcSlotY();
+ const foldH=22,ws=Math.floor(W0/30),bs=Math.ceil(B0/30),firstA=groups.length?Math.min(...groups.map(g=>g.a)):48,lastA=groups.length?Math.max(...groups.map(g=>g.e?Math.ceil(g.e.end/30)-1:g.a)):-1;
+ const bedLineH=24,fm=slp.mode==='fold',foldTop=fm?Math.min(ws,firstA):0,foldEnd=fm?Math.max(bs,lastA+1):48;
+ if(fm){if(foldTop>0){for(let i=0;i<foldTop;i++)slotH[i]=0;slotH[0]=foldH}if(foldEnd<48){for(let i=foldEnd+1;i<48;i++)slotH[i]=0;slotH[foldEnd]=bedLineH}calcSlotY()}
+ let last=fm&&foldTop>0?foldH:0;const rows=[];
+ groups.forEach((g,gi)=>{
+  const nextA=gi+1<groups.length?groups[gi+1].a:48,n=Math.max(g.e?2:1,g.rn);
+  let u=g.e?Math.ceil(g.e.end/30):g.a-g.a%2+2;u=Math.min(48,Math.max(g.a+1,Math.min(u,Math.max(nextA,g.a+1))));
+  const top=Math.max(slotY[g.a],last);if(top+n*R>slotY[u]){slotH[u-1]+=top+n*R-slotY[u];calcSlotY()}
+  rows.push({g,top});last=top+n*R;
+ });
+ /* 수면: 접기 = 빈 새벽·밤 칸을 띠 하나로, 흐리게 = 칸은 두고 색만 */
+ for(let i=0;i<=24;i++){const a=i*2;if(fm&&((a>0&&a<foldTop)||(a>foldEnd&&a<48)))continue;h+=`<div class="hr" style="top:${slotY[a]}px"><span>${i<24&&!(fm&&((a===0&&foldTop>0)||(a===foldEnd&&foldEnd<48)))?p2(i):''}</span></div>`;if(i<24&&!(fm&&(a+1<foldTop||a+1>=foldEnd)))h+=`<div class="hr half" style="top:${slotY[a+1]}px"></div>`}
+ const ZZ=`<span class="zz"><i>z</i><i>z</i><i>Z</i></span>`;
+ /* 수면: 잠은 일어난 날에 한 번만. 맨 위 = 어젯밤 잠 전체(잔 시간 계산), 맨 아래 = 오늘 밤 취침 시각만 얇은 줄로 */
+ const pBed=slpOf(addD(sel,-1)).bed,dur=durTxt;
+ const slTop=w=>_t('수면 · {0}–{1} · {2}',pBed>=720?hm(pBed):pBed>0?hm(pBed):'00:00',hm(w),dur(w-pBed));
+ const slBot=b=>_t('취침 · {0}',hm(b));
+ if(fm){if(foldTop>0)h+=`<div class="slpb" data-slp="top" style="top:${slotY[0]}px;height:${foldH-1}px"><span class="slt">${slTop(foldTop*30)}</span>${ZZ}</div>`;if(foldEnd<48)h+=`<div class="slpb end" data-slp="bot" style="top:${slotY[foldEnd]}px;height:${bedLineH-1}px"><span class="slt">${slBot(foldEnd*30)}</span></div>`}
+ /* 실제로 잔 구간 = 설정한 수면 시간 중 그날 기록이 없는 부분 */
+ const TOT=slotY[48],lanes=evs.reduce((m,e)=>Math.max(m,e._c+1),1),LW=3,TX=30+LW+8;
+ $('tl').style.setProperty('--tx',TX+'px');
+ /* 세로 막대 = 일정 시간 범위. 겹치면 막대가 옆 칸으로 */
+ /* 선은 일정 이름이 놓인 줄에서 시작 — 칸이 늘어나도 이름과 어긋나지 않게 */
+ const rt={};rows.forEach(({g,top})=>{if(g.e)rt[g.e.id]=[top,top+Math.max(2,g.rn)*R]});
+ h+=`<i class="spine" style="top:0;height:${slotY[48]}px"></i>`;
+ evs.forEach(e=>{const [t0,t1]=rt[e.id]||[yAt(e.start),yAt(e.end)],bot=Math.max(yAt(e.end),t1);h+=`<i class="lane" style="left:30px;top:${t0+2}px;height:${Math.max(bot-t0-4,6)}px"></i>`});
+ /* 끌어다 놓을 때 '보이는 자리'로 소속 일정을 정하려고 줄 위치 기억 */
+ hitRows=rows.map(({g,top},ri)=>{if(!g.e)return null;const nx=ri+1<rows.length?rows[ri+1].top:TOT;return{id:g.e.id,top,bot:Math.max(top+Math.max(2,g.rn)*R,Math.min(nx,yAt(g.e.end)))}}).filter(Boolean);
+ rows.forEach(({g,top},ri)=>{
+  if(g.e){const nx=ri+1<rows.length?rows[ri+1].top:TOT,two=true,eh=Math.max(2*R,Math.min(nx,Math.max(yAt(g.e.end),top+Math.max(2,g.rn)*R))-top);
+   h+=`<button class="et${two?' two':''}" data-id="${esc(g.e.id)}" style="top:${top}px;height:${eh}px"><b>${esc(nm(g.e))}</b><small>${hm(g.e.start)}–${hm(g.e.end)}</small></button>`}
+  g.list.forEach((t,i)=>{h+=`<div class="td${t.done?' done':''}${g.e?'':' loose'}" style="top:${top+g.pos[i]*R}px"><button class="ck" data-ck="${esc(t.id)}" aria-label="${t.done?T_UNDO:T_DONE}">${CHK}</button><button class="t" data-id="${esc(t.id)}">${esc(nm(t))}</button>${g.e?'':`<span class="ltm2">${hm(t.start)}</span>`}</div>`});
+ });
+ if(sel===T)h+=`<div class="nowl" id="nowl" style="top:${yAt(nowMin())}px"><b>${hm(nowMin())}</b></div>`;
+ /* 빈 날 안내: 지금 시각 아래, 자기 전이 가까우면 아침 쪽에 (수면 띠와 겹치지 않게) */
+ $('tl').innerHTML=h;$('tl').style.height=TOT+'px';
+}
+/* 시계 */
+const C=180,RO=150,RI=70;
+const ang=m=>m/1440*2*Math.PI-Math.PI/2;
+const pt=(r,m)=>[(C+r*Math.cos(ang(m))).toFixed(2),(C+r*Math.sin(ang(m))).toFixed(2)];
+function seg(s,e,ro,ri){const L=e-s>720?1:0,[a,b]=pt(ro,s),[c,d]=pt(ro,e),[f,g]=pt(ri,e),[h,k]=pt(ri,s);
+ return `M${a} ${b}A${ro} ${ro} 0 ${L} 1 ${c} ${d}L${f} ${g}A${ri} ${ri} 0 ${L} 0 ${h} ${k}Z`}
+function renderClock(){
+ const day=items.filter(i=>i.date===sel),evs=layoutEv(day.filter(i=>i.type==='ev')),tds=day.filter(i=>i.type==='td').sort((a,b)=>a.start-b.start),d=pd(sel);
+ const ctd=tds.length,cdn=tds.filter(t=>t.done).length;
+ let bar=sumBar([[_t('일정'),evs.length],[_t('할 일'),`${cdn}/${ctd}`]]);
+ let s=bar+`<svg class="clk" viewBox="-6 -6 372 372" role="img" aria-label="${_t('24시간 원형 일정')}">`;
+ const boxes=[],late=[];
+ /* 겹치면 칸을 쪼개지 않고 긴 일정 위에 짧은 일정을 겹쳐 그림 */
+ /* 겹치는 일정은 시계에서 한 칸으로 묶음: 가장 긴 일정 이름 + '외 n' */
+ const order=[];{const so=evs.slice().sort((p,q)=>p.start-q.start);let g=null;
+  so.forEach(e=>{if(g&&e.start<g.end){g.list.push(e);g.end=Math.max(g.end,e.end)}else{g={start:e.start,end:e.end,list:[e]};order.push(g)}});
+  order.forEach(g=>{const m=g.list.slice().sort((p,q)=>(q.end-q.start)-(p.end-p.start))[0];g.id=m.id;g.title=(g.list.length>1?_t('{0} 외\u00A0{1}',m.title,g.list.length-1):m.title)+(g.list.some(i=>i.star)?' ★':'')})}
+ s+=`<circle cx="${C}" cy="${C}" r="${RO}" fill="none" stroke="#000" stroke-width="1"/><circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="#000" stroke-width="1"/>`;
+ for(let h=0;h<24;h++){const m=h*60,big=h%6===0,[x1,y1]=pt(RO,m),[x2,y2]=pt(RO+(big?8:4),m),[tx,ty]=pt(RO+20,m);
+  s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#000" stroke-width="1"/><text x="${tx}" y="${ty}" font-size="${big?13:10.5}" font-weight="${big?800:500}" text-anchor="middle" dominant-baseline="central">${h}</text>`}
+ const deg=m=>m/1440*360-90;
+ order.forEach((e,oi)=>{const ro=RO,ri=RI;e._n=1;
+  s+=`<path class="arc a-line" data-id="${esc(e.id)}" d="${seg(e.start,Math.max(e.end,e.start+5),ro,ri)}"><title>${esc(e.title)}</title></path>`;
+  {/* 겹치면 다른 일정과 안 겹치는 구간 가운데에 이름 */
+   let sa=e.start,sb=e.end;{const oth=[].sort((p,q)=>p.start-q.start);let cur=e.start,best=[0,0];
+    oth.forEach(o=>{if(o.start>cur&&o.start-cur>best[1]-best[0])best=[cur,Math.min(o.start,e.end)];cur=Math.max(cur,o.end)});if(e.end-cur>best[1]-best[0])best=[cur,e.end];if(oth.length){sa=best[0];sb=best[1]}}
+   const mm=(sa+sb)/2,rm0=(ro+ri)/2,rm=rm0,[x,y]=pt(rm,mm),th=ang(mm),band=ro-ri,len=rm0*(sb-sa)/1440*2*Math.PI;
+   const ca=Math.max(.05,Math.abs(Math.cos(th))),sa2=Math.max(.05,Math.abs(Math.sin(th)));
+   const hA=Math.min(band/ca,len/sa2)-6,vA=Math.min(band/sa2,len/ca)-4;
+   const wrap=n=>{const ln=[];e.title.split(/ +/).filter(Boolean).forEach(w=>{while(w.length>n){ln.push(w.slice(0,n));w=w.slice(n)}const l=ln.length?ln[ln.length-1]:null;if(l!==null&&(l+' '+w).length<=n)ln[ln.length-1]=l+' '+w;else ln.push(w)});return ln};
+   /* 글자 상자의 테두리 점들이 모두 칸(부채꼴) 안에 들어오는 가장 큰 글자 크기·줄바꿈을 고름 */
+   const inside=(px,py)=>{const dx=px-C,dy=py-C,r=Math.hypot(dx,dy);if(r<ri+2.5||r>ro-2.5)return false;let m=(Math.atan2(dy,dx)+Math.PI/2)/(2*Math.PI)*1440;if(m<0)m+=1440;const pad=1.5/(r*2*Math.PI)*1440;return m>=e.start+pad&&m<=e.end-pad};
+   const ok=(w,hh)=>{const x0=+x-w/2,y0=+y-hh/2;for(let i=0;i<=4;i++)for(let j=0;j<=2;j++){if((j===1)&&(i>0&&i<4))continue;if(!inside(x0+w*i/4,y0+hh*j/2))return false}return true};
+   let fit=null;
+   outer:for(const fs of [9.5]){const LH=fs*1.2,cw=fs*1.05;for(let n=Math.max(...e.title.split(/ +/).map(w=>w.length),e.title.length);n>=2;n--){const ln=wrap(n),w=Math.max(...ln.map(l=>l.length))*cw,hh=ln.length*LH;if(ok(w,hh)){fit={fs,LH,ln,w,h:hh};break outer}}}
+   if(fit){const bx=[+x-fit.w/2,+y-fit.h/2,+x+fit.w/2,+y+fit.h/2];
+    if(!boxes.some(b=>bx[0]<b[2]&&bx[2]>b[0]&&bx[1]<b[3]&&bx[3]>b[1])){boxes.push(bx);
+     s+=`<text class="el" data-id="${esc(e.id)}" x="${x}" y="${y-(fit.ln.length-1)*fit.LH/2}" font-size="${fit.fs}" text-anchor="middle" dominant-baseline="central">${fit.ln.map((l,i)=>`<tspan x="${x}" dy="${i?fit.LH:0}">${esc(l)}</tspan>`).join('')}</text>`;fit.ok=1}}
+   if(!fit||!fit.ok){/* 가로로 안 들어가는 얇은 칸: 칸 방향(반지름)으로 눕혀 가운데 */
+    const arcW=len-3;for(const fs of [9.5,8.5,7.5]){const w=e.title.length*fs*1.05;if(w<=band-8&&fs*1.15<=arcW){let a=deg(mm);const rot=(a>90&&a<270)?a-180:a;
+     s+=`<text class="el" data-id="${esc(e.id)}" x="${x}" y="${y}" font-size="${fs}" transform="rotate(${rot.toFixed(1)} ${x} ${y})" text-anchor="middle" dominant-baseline="central">${esc(e.title)}</text>`;break}}}}});
+ const nums={};
+ s+=`<text x="${C}" y="${C-4}" font-size="20" font-weight="800" text-anchor="middle">${d.getMonth()+1}.${d.getDate()}</text><text x="${C}" y="${C+14}" font-size="11" font-weight="600" text-anchor="middle">${D_.wdl(d)}${sel===T?_t(' · 오늘'):''}</text>`;
+ if(sel===T){const n=nowMin(),[x0,y0]=pt(RI,n),[x,y]=pt(RO+4,n);s+=`<line x1="${x0}" y1="${y0}" x2="${x}" y2="${y}" stroke="#000" stroke-width="1" stroke-dasharray="2 3"/><circle cx="${x}" cy="${y}" r="6" fill="#000" stroke="#fff" stroke-width="2.5"/>`}
+ s+=`</svg>`;
+ /* 아래 목록: 일정마다 그 할 일을 칩으로 묶음 */
+ const chip=t=>`<span class="cc${t.done?' done':''}"><button class="ck" data-ck="${esc(t.id)}" aria-label="${t.done?T_UNDO:T_DONE}">${CHK}</button><button class="t" data-id="${esc(t.id)}">${esc(nm(t))}</button></span>`;
+ const evIds=new Set(evs.map(e=>e.id)),rows=[...evs.map(e=>({e,s:e.start})),...tds.filter(t=>!t.parent||!evIds.has(t.parent)).map(t=>({t,s:t.start}))].sort((a,b)=>a.s-b.s||(a.e?-1:1));
+ s+=rows.length?`<ul class="log">${rows.map(r=>{if(r.t)return `<li class="lo"><span class="lt">${hm(r.t.start)}</span><div class="cs">${chip(r.t)}</div></li>`;
+  const e=r.e,sub=tds.filter(t=>t.parent===e.id);
+  return `<li><span class="lt">${hm(e.start)}–${hm(e.end)}</span><div class="lb2">${nums[e.id]?`<b class="nb3">${nums[e.id]}</b>`:''}<button class="ln" data-id="${esc(e.id)}">${esc(nm(e))}</button>${sub.length?`<div class="cs">${sub.map(chip).join('')}</div>`:''}</div></li>`}).join('')}</ul>`:`<p class="empty">${_t('비어 있는 하루')}</p>`;
+ $('vClock').innerHTML=s;
+}
+/* 주간 */
+function renderWeekView(){
+ const st=weekStart(sel),wk=ymd(st),days=[];
+ for(let i=0;i<7;i++){const x=new Date(st);x.setDate(st.getDate()+i);days.push(x)}
+ const keys=days.map(ymd),wt=items.filter(i=>i.type==='td'&&keys.includes(i.date));
+ const rem=items.filter(i=>i.type==='td'&&i.date===T&&!i.done).length;
+ const wev=items.filter(i=>i.type==='ev'&&keys.includes(i.date)).length;
+ let h=sumBar([[_t('일정'),wev],[_t('할 일'),`${wt.filter(i=>i.done).length}/${wt.length}`],...(keys.includes(T)?[[_t('오늘 남음'),rem]]:[])])+`<div class="wg">`;
+ days.forEach((x,i)=>{const k=keys[i],its=items.filter(t=>t.date===k),tds=its.filter(t=>t.type==='td').sort((a,b)=>a.start-b.start),ev=its.length-tds.length;
+  h+=`<div class="wd${k===T?' today':''}">${rest[k]?STAMP('swk'):''}<div class="wh"><button class="go" data-go="${k}"><b>${x.getDate()}</b><small>${WD[x.getDay()]}</small></button><button class="pl" data-addd="${k}" aria-label="${_t('{0}일 할 일 추가',x.getDate())}"><svg width="11" height="11" viewBox="0 0 11 11"><path d="M5.5 1v9M1 5.5h9" stroke="currentColor" stroke-width="1.5"/></svg></button></div>
+  <ul class="wl">${tds.map(t=>`<li class="${t.done?'done':''}"><button class="ck" data-ck="${esc(t.id)}" aria-label="${T_DONE}">${CHK}</button><button class="t" data-id="${esc(t.id)}">${esc(nm(t))}</button></li>`).join('')}</ul>
+  ${ev?`<button class="evn" data-go="${k}">${_t('일정 {0}개',ev)}</button>`:''}</div>`});
+ h+=`<div class="wd memo"><label class="lbl" for="memo">${_t('이번 주 메모')}</label><input class="fld" id="memo" maxlength="80" placeholder="${_t('이번 주에 남길 말')}" value="${esc(memos[wk]||'')}"></div></div>`;
+ $('vWeek').innerHTML=h;
+}
+function renderDump(){const d=$('dump'),on=view==='day';d.hidden=!on;document.body.classList.toggle('dd',on);if(!on)return;
+ const L=inbox.filter(i=>!i.done);
+ d.innerHTML=`<div class="dh">${_t('덤프 {0}',L.length)}<small>${_t('왼쪽 일정 · 오른쪽 할 일')}</small><button class="dmore" id="dmore" hidden></button></div>${L.length?`<div class="chips${dumpOpen?' open':''}" id="chips">${L.map(t=>`<span class="dg"><span class="dchip" data-dp="${esc(t.id)}">${esc(t.title)}</span><button class="cx" data-dpx="${esc(t.id)}" aria-label="${esc(T_DEL(t.title))}">✕</button></span>`).join('')}</div>`:`<div class="em">${_t('생각나는 할 일을 일단 적어 두세요')}</div>`}<form id="dpf"><input class="fld" id="dpi" placeholder="${_t('덤프에 적기')}" autocomplete="off" enterkeyhint="done"><button class="btn" type="submit">${_t('적기')}</button></form>`;
+ setTimeout(()=>{const ch=$('chips'),mo=$('dmore');if(ch&&mo){const over=ch.scrollHeight>ch.clientHeight+2;mo.hidden=!(over||dumpOpen);mo.textContent=dumpOpen?_t('접기'):_t('모두 보기')}});}
+function render(){renderDump();
+ renderTop();
+ $('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
+ $('vDay').hidden=view!=='day';$('vClock').hidden=view!=='clock';$('vWeek').hidden=view!=='week';$('vMonth').hidden=view!=='month';$('week').hidden=view==='week'||view==='month';{const wm=view==='week'||view==='month',w=$('wkn');w.hidden=!wm;if(wm){const d=pd(sel);let L=_t('지난 주'),R=_t('다음 주');if(view==='month'){L=D_.mon((d.getMonth()+11)%12);R=D_.mon((d.getMonth()+1)%12)}w.innerHTML=`<button data-sh="-1">${L}</button><button data-sh="1">${R}</button>`}$('prev').setAttribute('aria-label',_t(view==='month'?'이전 달':'이전 주'));$('next').setAttribute('aria-label',_t(view==='month'?'다음 달':'다음 주'))}
+ renderWeek();
+ if(view==='day'){renderSum();fitH();renderTL()}else if(view==='clock')renderClock();else if(view==='month')renderMonth();else{renderWeekView();const s=weekStart(sel),e=new Date(s);e.setDate(s.getDate()+6);$('mon').textContent=`${D_.md(s.getMonth(),s.getDate())} – ${D_.md(e.getMonth(),e.getDate())}`}
+}
+/* 한달: 달력 + 트래커 */
+function renderMonth(){
+ const d=pd(sel),y=d.getFullYear(),m=d.getMonth(),first=new Date(y,m,1),lead=(first.getDay()+6)%7,nd=new Date(y,m+1,0).getDate();
+ const pre=`${y}-${p2(m+1)}-`,mi=items.filter(i=>i.date.startsWith(pre));
+ const tds=mi.filter(i=>i.type==='td'),done=tds.filter(i=>i.done).length,evn=mi.length-tds.length;
+ $('mon').textContent=D_.ym(y,m);
+ const st=k=>{const t=tds.filter(i=>i.date===k);return{n:t.length,d:t.filter(i=>i.done).length,e:mi.filter(i=>i.date===k&&i.type==='ev').length}};
+ let h=sumBar([[_t('일정'),evn],[_t('할 일'),`${done}/${tds.length}`],[_t('완료율'),`${tds.length?Math.round(done/tds.length*100):0}%`]]);
+ h+=`<div class="mh">${[1,2,3,4,5,6,0].map(i=>`<span>${WDS[i]}</span>`).join('')}</div><div class="mg">`;
+ for(let i=0;i<lead;i++)h+='<span class="mc x"></span>';
+ for(let dd=1;dd<=nd;dd++){const k=pre+p2(dd),q=st(k),pc=q.n?Math.round(q.d/q.n*100):0;
+  const cs=rest[k]?'rest':!q.n?'':q.d===q.n?'all':k>T?'fut':'part';
+  h+=`<button class="mc${k===T?' today':''}${k===sel?' on':''}" data-go="${k}" aria-label="${rest[k]?_t('{0} {1} 쉬는 날',D_.md(m,dd),''):_t('{0} 할 일 {1}/{2}',D_.md(m,dd),q.d,q.n)}"><span class="md ${cs}">${dd}</span></button>`}
+ const tail=(7-(lead+nd)%7)%7;for(let i=0;i<tail;i++)h+='<span class="mc x"></span>';
+ h+=`</div><div class="mlg"><span><i class="md all"></i>${_t('다 함')}</span><span><i class="md part"></i>${_t('남음')}</span><span><i class="md fut"></i>${_t('예정')}</span><span><i class="md rest"></i>${_t('쉬는 날')}</span></div>`;
+ /* 이번 달에 가장 많이 한 것 순서 (할 일은 체크한 날, 일정은 지나간 날) */
+ const pre2=pre,mon=items.filter(i=>i.date.startsWith(pre2)),nowM=nowMin(),stat={};
+ mon.forEach(i=>{const o=stat[i.title]=stat[i.title]||{};const d=o[i.date]=o[i.date]||{n:0,ok:0};d.n++;
+  if(i.type==='td'?i.done:(i.date<T||(i.date===T&&i.end<=nowM)))d.ok++});
+ const dayState=(name,k)=>{const d=(stat[name]||{})[k];if(!d)return'';if(d.ok===d.n)return'all';return k>T?'fut':'none'};
+ const doneDays=name=>Object.values(stat[name]).filter(d=>d.ok===d.n).length;
+ const rep=Object.keys(stat).map(n=>[n,doneDays(n),Object.keys(stat[n]).length]).filter(x=>x[1]>=3).sort((x,y)=>y[1]-x[1]||y[2]-x[2]).slice(0,6).map(x=>x[0]);
+ h+=`<div class="trk"><div class="tk-h"><span class="lbl">${_t('이번 달 많이 한 것')}</span><span class="tk-l"><i class="q all"></i>${_t('함')}<i class="q none"></i>${T_NOT}<i class="q fut"></i>${_t('예정')}</span></div><div class="tkg">`;
+ rep.forEach(name=>{let dn=0,past=0,cells='';
+  for(let i=0;i<lead;i++)cells+='<i></i>';
+  for(let dd=1;dd<=nd;dd++){const k=pre+p2(dd),c=dayState(name,k);
+   if(c==='all'){dn++;past++}else if(c==='none')past++;
+   cells+=`<button class="q ${c}${k===T?' tday':''}" data-go="${k}" aria-label="${D_.day(dd)} ${esc(name)} ${c==='all'?_t('함'):c==='none'?T_NOT:c==='fut'?_t('예정'):_t('없음')}">${dd}</button>`}
+  const pc=past?Math.round(dn/past*100):0;
+  h+=`<div class="tkc"><div class="tkc-h"><b>${esc(name)}</b><span>${dn}/${past} · ${pc}%</span></div><div class="tkw">${[1,2,3,4,5,6,0].map(i=>`<span>${WDS[i]}</span>`).join('')}</div><div class="tkd">${cells}</div></div>`});
+ h+='</div>';
+ if(!rep.length)h+=`<p class="tk-note">${_t('이번 달에 두 번 이상 한 일정·할 일이 많이 한 순서로 여기 생겨요')}</p>`;
+ h+='</div>';
+ $('vMonth').innerHTML=h;
+}
+$('vMonth').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){sel=b.dataset.go;setView('day')}});
+const setView=v=>{view=v;save();scrollTo({top:0});render();if(v==='day')scrollToTime(sel===T?nowMin():540)};
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
+$('vClock').addEventListener('click',e=>{const ck=e.target.closest('[data-ck]');if(ck){const it=items.find(i=>i.id===ck.dataset.ck);if(it){it.done=!it.done;save();render()}return}const o=e.target.closest('[data-id]');if(o){const it=items.find(i=>i.id===o.dataset.id);if(it)openSheet(it)}});
+$('vWeek').addEventListener('click',e=>{
+ const t=e.target.closest('button');if(!t)return;const ds=t.dataset;
+ if(ds.ck){const it=items.find(i=>i.id===ds.ck);if(it){it.done=!it.done;save();render()}}
+ else if(ds.id){const it=items.find(i=>i.id===ds.id);if(it)openSheet(it)}
+ else if(ds.go){sel=ds.go;setView('day')}
+ else if(ds.addd)openSheet(null,{type:'td',date:ds.addd,start:540,end:540,cat:cats[0].id});
+ else if(ds.ib){const it=inbox.find(i=>i.id===ds.ib);if(it){it.done=!it.done;save();render()}}
+ else if(ds.ibx){inbox=inbox.filter(i=>i.id!==ds.ibx);save();render()}
+});
+$('vWeek').addEventListener('input',e=>{if(e.target.id==='memo'){memos[ymd(weekStart(sel))]=e.target.value;save()}});
+const scrollToTime=m=>{const y=$('tl').getBoundingClientRect().top+scrollY+yAt(m)-120;scrollTo({top:Math.max(0,y)})};

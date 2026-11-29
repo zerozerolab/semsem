@@ -73,7 +73,7 @@
  <div class="sh-head"><h2 id="rcT" tabindex="-1" autofocus>영수증</h2><button type="button" class="lk" id="rcClose">닫기</button></div>
  <div class="rrow" id="rfmW"><span>모양</span><div class="rsz" id="rfm" role="group" aria-label="모양"><button data-f="rc">영수증</button><button data-f="flow">타임라인</button><button data-f="review">한 일 정리</button></div></div>
  <div class="rrow" id="rdnW"><span>며칠</span><div class="rsz" id="rdn" role="group" aria-label="며칠치"><button data-n="1">1일</button><button data-n="2">2일</button><button data-n="3">3일</button></div></div>
- <div class="rrow"><span>용지</span><div class="rsz" id="rsz" role="group" aria-label="용지"><button data-z="a4">A4</button><button data-z="58">감열 58</button><button data-z="80">감열 80</button></div></div>
+ <div class="rrow"><span>용지</span><div class="rsz" id="rsz" role="group" aria-label="용지"><button data-z="a4">A4</button><button data-z="letter" hidden>Letter</button><button data-z="58">감열 58</button><button data-z="80">감열 80</button></div></div>
  <div class="rrow" id="rdiW"><span>다이어리</span><div class="rsz" id="rdi" role="group" aria-label="다이어리 크기"><button data-d="a5">A5</button><button data-d="b6">B6</button><button data-d="a6">A6</button></div></div>
  <div class="rinfo"><span id="rzHint"></span><b id="rzOri" hidden></b></div>
  <div class="rbtns"><button type="button" class="btn pri" id="rcPrint"><span class="m">인쇄하기</span></button><button type="button" class="btn" id="rcSave"><span class="m">이미지 저장</span></button></div>
@@ -92,15 +92,19 @@
  <div class="sh-head"><h2 id="bkT" tabindex="-1" autofocus>관리</h2><button type="button" class="lk" id="bkClose">닫기</button></div>
 
  <section class="mgs">
+  <h3>언어</h3>
+  <div class="slpMode lgSeg" role="group" aria-label="언어"><button data-lang="ko">한국어</button><button data-lang="en">English</button><button data-lang="ja">日本語</button></div>
+ </section>
+ <section class="mgs">
   <h3>수면</h3>
   <div class="mgr"><span>수면 띠</span><div class="slpMode" id="slpMode"><button data-sm="fold">표시</button><button data-sm="off">끄기</button></div></div>
   <div class="mgr"><label for="slpBed">취침</label><input type="time" id="slpBed" step="900"></div>
   <div class="mgr"><label for="slpWake">기상</label><input type="time" id="slpWake" step="900"></div>
  </section>
 
- <section class="mgs">
-  <h3>백업 · 맥북 연결</h3>
-  <p class="mgd">기록은 이 기기에만 저장돼요. 파일로 내보내 두면 폰을 바꾸거나 지워도 살릴 수 있어요.</p>
+ <section class="mgs mgbk">
+  <h3>백업 · 다른 기기로 옮기기</h3>
+  <p class="mgd"><span class="ln">기록은 내 기기에만 저장돼요.</span><span class="ln">내보내 두면 불러올 수 있어요.</span></p>
   <div class="mg2"><button type="button" class="btn pri" id="bkOut"><span class="m">내보내기</span></button><label class="btn" id="bkInL">가져오기<input type="file" id="bkFile" accept=".json,application/json" hidden></label></div>
   <p class="mgd" id="bkInfo"></p>
   <div id="bkAsk" hidden class="mgask">
@@ -108,8 +112,8 @@
    <div class="mg2"><button type="button" class="btn pri" id="bkMerge"><span class="m">합치기</span></button><button type="button" class="btn" id="bkReplace">바꾸기</button></div>
    <p class="mgd">합치기는 지금 기록에 없는 것만 더하고, 바꾸기는 지금 기록을 지우고 파일로 바꿔요.</p>
   </div>
-  <details class="mgx"><summary>폰 ↔ 맥북 옮기는 법</summary>
-   <ol><li>보내는 기기에서 <b>내보내기</b> → 에어드롭</li><li>받는 기기에서 <b>가져오기</b> → <b>합치기</b></li></ol>
+  <details class="mgx"><summary>다른 기기로 옮기는 법</summary>
+   <ol><li>보내는 기기에서 <b>내보내기</b> → 에어드롭·메일·메신저로 파일 보내기</li><li>받는 기기에서 <b>가져오기</b> → <b>합치기</b></li></ol>
    <p>서버를 쓰지 않아서 자동으로 맞춰지지는 않아요.</p>
   </details>
  </section>
@@ -117,34 +121,47 @@
  <section class="mgs">
   <h3>데이터</h3>
   <button type="button" class="mgRow" id="inAgain">처음 안내 다시 보기<small>홈 화면 추가 · 저장 방식 · 백업 안내</small></button>
-  <button type="button" class="mgRow fil">예시 보기<small>지금 기록을 예시로 바꿔서 둘러봐요</small></button>
+  <button type="button" class="mgRow" id="howAgain">사용법 보기<small>그림 4장으로 보는 기능 안내</small></button>
   <button type="button" class="mgRow clr danger">모두 지우기<small>일정 · 할 일 · 덤프 · 메모를 전부 지워요</small></button>
  </section>
 </dialog>
+<dialog class="sheet how" id="howSheet" aria-labelledby="howT">
+ <div class="sh-head"><h2 id="howT" tabindex="-1" autofocus>사용법</h2><button type="button" class="lk" id="howClose">닫기</button></div>
+ <div class="hwr" id="hwr"></div><div class="hdots" id="hdots" aria-hidden="true"></div>
+ <div class="ins" id="howTips"><b>알아두면 좋은 것</b>
+  <span>· 빈 곳을 눌러 적어요 (왼쪽은 일정, 오른쪽은 할 일)</span>
+  <span>· 일정을 추가할 때 세부 할 일도 같이 적을 수 있어요</span>
+  <span>· 일정과 할 일을 길게 눌러 옮겨요 (덤프도!)</span>
+  <span>· 수면 띠를 눌러 취침·기상 시간도 바꿀 수 있어요</span>
+  <span>· 쉬는 날엔 도장! (주간·한달에서 날짜를 길게 눌러요)</span>
+  <span>· '영수증'을 눌러 뽑아서 다이어리에 붙여요</span>
+ </div>
+</dialog>
 <dialog class="sheet intro" id="introSheet" aria-labelledby="inT">
  <div class="grab" aria-hidden="true"></div>
+ <div class="slpMode lgSeg" role="group" aria-label="언어"><button data-lang="ko">한국어</button><button data-lang="en">English</button><button data-lang="ja">日本語</button></div>
  <h2 id="inT" tabindex="-1" autofocus>semsem 쓰기 전에</h2>
  <ol class="inl">
-  <li id="inHome"><b>홈 화면에 추가해서 쓰세요</b><span>사파리 공유 버튼 → 홈 화면에 추가. 사파리에서만 열어 쓰면, 7일 동안 안 열었을 때 기록이 지워질 수 있어요.</span></li>
-  <li><b>기록은 이 기기에만 저장돼요</b><span>회원가입도 서버도 없어요. 아무도 내 기록을 볼 수 없고, 다른 기기와 자동으로 맞춰지지 않아요.</span></li>
-  <li><b>가끔 백업해 두세요</b><span>⚙ 관리 → 내보내기. 사파리 데이터를 지우거나 앱을 지우면 기록도 같이 지워져요.</span></li>
+  <li id="inHome"><b>홈 화면에 추가해 주세요</b><span><span class="ln">아이폰: 사파리 공유 → 홈 화면에 추가</span><span class="ln">안드로이드: 크롬 메뉴(⋮) → 홈 화면에 추가</span><span class="ln">브라우저에서만 쓰면 기록이 지워질 수 있어요.</span></span></li>
+  <li><b>기록은 내 기기에만 저장돼요</b><span>가입 없이 쓰고, 나만 볼 수 있어요.</span></li>
+  <li><b>가끔 백업해 두세요</b><span>⚙ 관리 → 내보내기. 앱을 지우면 기록도 지워져요.</span></li>
  </ol>
- <div class="ins"><b>알아두면 좋은 것</b>
-  <span>· 타임라인 빈 곳을 누르면 바로 추가 (왼쪽 일정 · 오른쪽 할 일)</span>
-  <span>· 할 일을 길게 눌러 끌면 원하는 칸으로 옮겨요</span>
-  <span>· 주간·한달에서 날짜를 길게 누르면 DAY OFF 도장</span>
-  <span>· 요약 줄의 영수증으로 뽑아서 다꾸하기</span>
- </div>
- <button type="button" class="btn pri" id="inGo"><span class="m">시작하기</span></button>
+ <div class="rbtns"><button type="button" class="btn" id="inHow"><span class="m">사용법 보기</span></button><button type="button" class="btn pri" id="inGo"><span class="m">시작하기</span></button></div>
 </dialog>
 <dialog class="sheet" id="slpSheet" aria-labelledby="slpT2">
  <div class="grab" aria-hidden="true"></div>
  <div class="sh-head"><h2 id="slpT2" tabindex="-1" autofocus>수면 시간</h2><button type="button" class="lk" id="slpClose">닫기</button></div>
  <p class="hint2" id="slpDayT"></p>
  <div class="slpMode" id="slpScope" style="margin:12px 0 4px"><button data-sc="day">이날만</button><button data-sc="all">매일</button></div>
- <div class="mgsh" style="margin-bottom:16px"><div class="mgr"><label for="slpBed2">취침</label><input type="time" id="slpBed2" step="900"></div><div class="mgr"><label for="slpWake2">기상</label><input type="time" id="slpWake2" step="900"></div></div>
+ <div class="mgsh" style="margin-bottom:16px"><div class="mgr"><label for="slpBed2" id="slpBedL">취침</label><input type="time" id="slpBed2" step="900"></div><div class="mgr" id="slpWakeR"><label for="slpWake2" id="slpWakeL">기상</label><input type="time" id="slpWake2" step="900"></div></div>
  <button type="button" class="btn pri" id="slpSave" style="width:100%;min-height:46px"><span class="m" style="font-size:15px">저장</span></button>
 </dialog>
-<script src="app.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/core.js"></script>
+<script src="js/views.js"></script>
+<script src="js/edit.js"></script>
+<script src="js/print.js"></script>
+<script src="js/manage.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>

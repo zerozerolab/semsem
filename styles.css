@@ -295,7 +295,6 @@ h2[tabindex]:focus{outline:none}
 #dsum .sbar{margin-bottom:24px}
 .sact{margin-left:auto;display:flex;gap:12px}
 .sbar .clr{margin-left:0}
-.fil{font-size:12px;font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:28px;white-space:nowrap}
 .rcb{font-size:12px;font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:28px;white-space:nowrap}
 .rcs{background:#e9e9e9}
 .rcs .sh-head h2,.rcs .lk{color:var(--ink)}
@@ -306,7 +305,7 @@ h2[tabindex]:focus{outline:none}
 .tl.dragging{cursor:grabbing}
 .ghost{position:absolute;z-index:20;border:1.5px dashed var(--ink);border-radius:6px;background:rgb(255 255 255/.9);font-size:11px;font-weight:700;padding:2px 6px;pointer-events:none;overflow:hidden;white-space:nowrap;font-variant-numeric:tabular-nums}
 .et{cursor:grab}
-.rsz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:36px;border:1px solid var(--ink);border-radius:9px;overflow:hidden;margin-top:10px;background:var(--paper)}
+.rsz{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);height:36px;border:1px solid var(--ink);border-radius:9px;overflow:hidden;margin-top:10px;background:var(--paper)}
 .rsz button{font-size:13px;font-weight:700;border-left:1px solid var(--ink)}.rsz button:first-child{border-left:0}
 .rsz button[aria-pressed=true]{background:var(--ink);color:var(--on)}
 .rcw{flex-direction:column;align-items:center;gap:12px}
@@ -342,13 +341,10 @@ body.ibdrag .dock{opacity:0;pointer-events:none;transition:opacity .12s}
 .slpMode{display:grid;grid-template-columns:repeat(2,1fr);border:1px solid var(--ink);border-radius:10px;overflow:hidden;margin:4px 0 10px}.slpMode button{min-height:38px;font-size:13px;font-weight:700}.slpMode button+button{border-left:1px solid var(--ink)}.slpMode button[aria-pressed=true]{background:var(--ink);color:var(--on)}
 .slpb{position:absolute;left:32px;right:0;display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;background:var(--paper);z-index:3;padding-left:6px;cursor:pointer;margin-top:1px;box-sizing:border-box}
 .slpb small{font-size:10.5px;font-weight:500;opacity:.6;margin-left:auto;padding-right:2px;text-decoration:underline;text-underline-offset:2px}
-.slps{position:absolute;left:32px;right:0;background:var(--paper);pointer-events:none;z-index:1;margin-top:1px}.slps .slbl{position:absolute;left:14px;top:4px;font-size:10.5px;font-weight:700;background:var(--paper);padding:0 4px}
 .slt,.slpb small{padding:0 4px}
 .zz{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:flex-end;gap:1px;background:transparent;padding:0 6px;font-weight:800;line-height:1;font-style:normal}
 .zz i{font-style:normal}.zz i:nth-child(1){font-size:9px}.zz i:nth-child(2){font-size:12px;margin-bottom:2px}.zz i:nth-child(3){font-size:15px;margin-bottom:4px}
-.slps .zz{padding:4px 12px;border-radius:8px}.slps .zz i:nth-child(1){font-size:16px}.slps .zz i:nth-child(2){font-size:24px;margin-bottom:6px}.slps .zz i:nth-child(3){font-size:34px;margin-bottom:12px}
 .slpb .zz{left:auto;right:4px;transform:translateY(-50%);padding:1px 6px}
-.slps{pointer-events:none}.slps .slbl{pointer-events:auto}.slfold{position:absolute;right:0;top:2px;min-height:0;font-size:10.5px;font-weight:600;opacity:.6;text-decoration:underline;text-underline-offset:2px;pointer-events:auto;background:var(--paper);padding:0 4px}
 .seg.rep{grid-template-columns:repeat(5,1fr)}.seg.rep .chip{font-size:12.5px;padding:0}
 .endrep{display:block;margin:4px 0 10px;font-size:12.5px;font-weight:700;text-decoration:underline;text-underline-offset:3px;color:#d22}
 .tl{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.tl .td.lift,.tl .et.lift{opacity:.3}
@@ -395,5 +391,30 @@ body.ibdrag .dock{opacity:0;pointer-events:none;transition:opacity .12s}
 .rcs .rrow .rsz{flex:1;margin:0;height:36px}.rcs .rrow[hidden]{display:none}
 .rinfo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 8px;font-size:12px;font-variant-numeric:tabular-nums}
 .rinfo b{flex:none;font-size:12px;font-weight:800;border:1.5px solid var(--ink);border-radius:6px;padding:3px 8px}.rinfo b[hidden]{display:none}
-.rbtns{display:grid;grid-template-columns:2fr 1fr;gap:8px}.rbtns .btn{min-height:46px;margin:0}.rbtns .m{font-size:15px}
+.rbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rbtns .btn{min-height:46px;margin:0;display:flex;align-items:center;justify-content:center;padding:0 8px}.rbtns .m{font-size:15px}.rbtns .btn:not(.pri){background:var(--paper)}
 .rtip{font-size:11.5px;text-align:center;margin:0 0 4px;opacity:.7}
+.slpb.end{background:transparent;border:0;border-top:1.5px dashed var(--ink);font-weight:600;font-size:10.5px}
+:root:lang(ja){--font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",system-ui,sans-serif}
+.slpMode.lgSeg{grid-template-columns:repeat(3,1fr)}.intro .lgSeg{margin:0 0 14px}
+.mgs .lgSeg{width:100%;margin-top:8px}
+.hwr{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:10px -18px 0;padding:0 18px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.hwr::-webkit-scrollbar{display:none}
+.hwr img{flex:0 0 100%;width:100%;height:auto;aspect-ratio:810/1012;border-radius:12px;scroll-snap-align:center;background:#f3f1ea}
+.hdots{display:flex;justify-content:center;gap:6px;margin:12px 0 4px}.hdots i{width:6px;height:6px;border-radius:50%;background:var(--ink);opacity:.25}.hdots i.on{opacity:1}
+.intro .rbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* 관리 창: 각 묶음 제목(h3) 아래 첫 내용이 똑같이 12px 떨어지게 (h3 아래 여백 10px과 겹침 계산 포함) */
+.mgsh .mgs>.lgSeg{margin-top:12px}
+.mgsh .mgs>h3+.mgr{margin-top:-3px}
+.mgsh .mgs>h3+.mgd{margin-top:9px}
+.mgsh .mgs>h3+.mgRow{margin-top:-8px}
+/* 관리 창: 수면 띠 줄은 선택 칸 아래에 여유를 두고, 설명 문장은 두 줄이 고르게 나뉘게 */
+.mgsh .mgs>h3+.mgr{min-height:54px;padding-bottom:6px}
+.mgsh .mgd .ln{display:block}
+/* 관리 창 백업 칸: 제목 오른쪽에 설명 두 줄, 버튼부터는 그대로 */
+.mgsh .mgbk{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:start}
+.mgsh .mgbk>*{grid-column:1/-1}
+.mgsh .mgbk>h3{grid-column:1;margin:0 0 12px;white-space:nowrap}
+.mgsh .mgbk>h3+.mgd{grid-column:2;margin:0 0 12px!important;text-align:right;font-size:11.5px;line-height:1.45}
+.mgsh .mgbk>h3+.mgd .ln{text-wrap:balance}
+#slpWakeR[hidden]{display:none}
+#howTips{margin-top:14px}
+.inl .ln{display:block}
