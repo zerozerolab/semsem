@@ -8,7 +8,7 @@ function rcLines(vv){
  const WE=['SUN','MON','TUE','WED','THU','FRI','SAT'];const pct=(a,b)=>b?Math.round(a/b*100):0,push=o=>L.push(o),G=h=>push({k:'g',h});
  const doy=Math.floor((d-new Date(d.getFullYear(),0,0))/864e5);
  const head=(title,sub)=>{push({k:'t',l:title,c:1,b:1,big:1});push({k:'t',l:sub,c:1,sm:1});G(10);push({k:'hr',c:'-'});G(2);push({k:'meta',l:`No. ${String(doy).padStart(4,'0')}`,r:_t('발행 {0}',hm(now.getHours()*60+now.getMinutes()))});G(2);push({k:'hr',c:'-'});G(10)};
- let SUM=null;const summary=(rows,done,total)=>{SUM=()=>{push({k:'hr',c:'='});G(4);push({k:'big',l:_t('완료율'),r:`${pct(done,total)}%`});push({k:'pb',p:pct(done,total),wide:1});G(6);rows.forEach(([l,r])=>push({k:'kv',l,r}));G(4);push({k:'hr',c:'='});G(10)}};
+ let SUM=null;const summary=(rows,done,total)=>{SUM=()=>{push({k:'hr',c:'_'});G(4);push({k:'big',l:_t('완료율'),r:`${pct(done,total)}%`});push({k:'pb',p:pct(done,total),wide:1});G(6);rows.forEach(([l,r])=>push({k:'kv',l,r}));G(4);push({k:'hr',c:'_'});G(10)}};
  const v=vv||view;
  if(v==='day'||v==='clock'){
   const day=items.filter(i=>i.date===sel),evs=day.filter(i=>i.type==='ev').sort((a,b)=>a.start-b.start),tds=day.filter(i=>i.type==='td'),em=new Set(evs.map(e=>e.id));
@@ -29,9 +29,24 @@ function rcLines(vv){
   head('WEEKLY RECEIPT',`${fdt(st)} - ${fdt(en)}`);
   summary([[_t('일정'),_t('{0}건',E)],[_t('할 일'),`${A} / ${B}`]],A,B);
   push({k:'sec',l:_t('요일별')});G(4);
+  /* 요일별 보기: 막대(기본) 또는 목록 — 영수증 창에서 고름 */
+  if(wkMode==='list'){
+  /* 요일마다: 요일 줄(점선 · 한 개수/전체) → 쉬는 날 → 일정(시간 순서, 딸린 할 일은 그 밑에) → 따로 할 일.
+     일정 앞은 굵은 세로줄, 따로 할 일 제목 앞은 줄표. 칸 맞춤·들여쓰기는 drawReceipt에서 폭에 맞춰 정함 */
+  const LI=rcW>=RW80?44:0;/* 80mm처럼 넓으면 점선 시작에, 58mm·A4 조각처럼 좁으면 요일 글자에 맞춤 */
+  per.forEach(q=>{const k=ymd(q.x),t=items.filter(z=>z.date===k&&z.type==='td'),em=new Set(q.ev.map(e=>e.id));
+   push({k:'ev',tm:`${WD[q.x.getDay()]} ${q.x.getDate()}`,l:'',r:`${q.dn}/${q.n}`,now:k===T,keep:1});
+   if(rest[k])push({k:'t',l:'◎ DAY OFF',sm:1,b:1,ind:LI});
+   let run=[];const flush=()=>{if(run.length){push({k:'wevl',its:run.map(e=>nm(e))});run=[]}};
+   q.ev.forEach(e=>{const ch=t.filter(z=>z.parent===e.id);if(!ch.length){run.push(e);return}flush();push({k:'wev',l:nm(e),its:ch.map(z=>({l:nm(z),done:z.done}))});G(2)});flush();
+   const own=t.filter(z=>!z.parent||!em.has(z.parent));
+   if(own.length){if(q.ev.length){G(3);push({k:'wh',l:_t('따로 할 일')})}push({k:'wtd',its:own.map(z=>({l:nm(z),done:z.done})),off:q.ev.length?12:0})}
+   G(8)});
+  }else{
   per.forEach(q=>{push({k:'pb',lab:`${WD[q.x.getDay()]} ${q.x.getDate()}`,p:pct(q.dn,q.n),r:`${q.dn}/${q.n}`,b:ymd(q.x)===T,lw:60});
    if(rest[ymd(q.x)])push({k:'t',l:'◎ DAY OFF',sm:1,b:1,ind:60});
    if(q.ev.length)push({k:'t',list:q.ev.map(e=>nm(e)),l:'',sm:1,ind:60,rw:40});G(6)});
+  }
   const memo=memos[ymd(st)];if(memo){G(2);push({k:'sec',l:_t('이번 주 메모')});G(4);push({k:'t',l:`“${memo}”`,c:1,b:1});G(8)}
  }else{
   const y=d.getFullYear(),m=d.getMonth(),nd=new Date(y,m+1,0).getDate(),pre=`${y}-${p2(m+1)}-`,mi=items.filter(i=>i.date.startsWith(pre)),tds=mi.filter(i=>i.type==='td'),dn=tds.filter(t=>t.done).length;
@@ -44,7 +59,7 @@ function rcLines(vv){
   const rep=Object.entries(cnt).filter(([,c])=>c[1]>=3).sort((a,b)=>b[1][1]-a[1][1]).slice(0,6);
   if(rep.length){G(4);push({k:'sec',l:_t('반복 할 일')});G(4);rep.forEach(([k,c])=>{push({k:'pb',lab:k,p:pct(c[0],c[1]),r:`${c[0]}/${c[1]}`,lw:88});G(5)})}
  }
- G(4);if(SUM)SUM();if((v==='day'||v==='clock')&&rest[sel]){G(6);push({k:'stp'});G(6)}push({k:'t',l:_t(v==='week'?'이번 주도 수고했어요':v==='month'?'이번 달도 수고했어요':'오늘도 수고했어요'),c:1,sm:1});G(12);push({k:'bar',n:sel.replace(/-/g,'')});G(6);
+ G(4);if(SUM)SUM();if((v==='day'||v==='clock')&&rest[sel]){G(6);push({k:'stp'});G(6)}G(4);push({k:'bar',n:sel.replace(/-/g,'')});G(6);
  return L;
 }
 /* 영수증용 원형 시계: 화면 시계와 같은 모양을 캔버스에 직접 그림 (372단위 정사각형) */
@@ -79,24 +94,33 @@ function drawClockC(x,X0,Y0,S){
  x.font=`600 ${15*S}px ${F}`;x.fillText(D_.wdl(d),cx,cy+18*S);
  x.restore();
 }
+let rcW=0;/* 지금 그리는 영수증 폭(rcLines가 주간 목록 들여쓰기를 정할 때 씀) */
 function drawReceipt(W=240,sc=1.6,vv){
  /* W = 논리 폭. 실제 점 수 = W*sc. 58mm 감열(384점)은 240×1.6 → 본문 글씨가 약 2.6mm로 실제 영수증 글씨 크기 */
- const L=rcLines(vv),P=12,F=PF,TC=44;
+ rcW=W;const L=rcLines(vv),P=12,F=PF,TC=44,IND=W>=RW80?TC:0;
  const cv=document.createElement('canvas'),x=cv.getContext('2d');
  const fnt=(w,z)=>`${w} ${z}px ${F}`;
  const CS=(W-P*2)/372;
- const H={clk:()=>Math.round(372*CS),t:o=>o.big?24:o.sm?15:17,kv:()=>17,big:()=>28,sec:()=>18,ev:()=>18,evc:()=>15,td:()=>16,tdc:()=>14.5,pb:o=>o.wide?12:16,hr:()=>10,g:o=>o.h*.8,bar:()=>50,meta:()=>14,stp:()=>64};
+ const H={clk:()=>Math.round(372*CS),t:o=>o.big?24:o.sm?15:17,kv:()=>17,big:()=>28,sec:()=>18,ev:()=>18,evc:()=>15,td:()=>16,tdc:()=>14.5,wn:()=>15,wh:()=>15,wr:()=>16,wc:()=>14.5,pb:o=>o.wide?12:16,hr:()=>10,g:o=>o.h*.8,bar:()=>50,meta:()=>14,stp:()=>64};
  /* 긴 글자는 자르지 않고 다음 줄로 */
  const split=(t,max,w,z)=>{x.font=fnt(w,z);const seg=[];let line='';for(const ch of [...t]){if(x.measureText(line+ch).width>max&&line){seg.push(line);line=ch}else line+=ch}seg.push(line);
   /* 띄어쓰기 기준으로 다시 맞추기 */
   return seg};
- const wrapW=(t,max,w,z,sp=' ')=>{x.font=fnt(w,z);const ln=[];t.split(sp===' '?/ +/:sp).forEach(wd=>{const cur=ln.length?ln[ln.length-1]:null;if(cur!==null&&x.measureText(cur+sp+wd).width<=max)ln[ln.length-1]=cur+sp+wd;else if(x.measureText(wd).width<=max)ln.push(wd);else split(wd,max,w,z).forEach(q=>ln.push(q))});return ln.length?ln:['']};
+ const wrapW=(t,max,w,z,sp=' ')=>{x.font=fnt(w,z);const ln=[];t.split(sp===' '?/ +/:sp).forEach(wd=>{const cur=ln.length?ln[ln.length-1]:null;if(cur!==null&&x.measureText(cur+sp+wd).width<=max)ln[ln.length-1]=cur+sp+wd;else if(x.measureText(wd).width<=max)ln.push(wd);else (sp===' '?split(wd,max,w,z):wrapW(wd,max,w,z,' ')).forEach(q=>ln.push(q))});return ln.length?ln:['']};/* ' · '로 이어 쓴 목록은 한 항목이 길면 띄어쓰기에서 먼저 나눔 */
  const out=[];
  L.forEach(o=>{
   /* 목록은 한 줄에 들어가는 만큼만, 나머지는 '외 n' */
   if(o.list){const max=W-P*2-(o.ind||0)-(o.rw||0);x.font=fnt(400,11);const n=o.list.length;let l=o.list.join(' · ');
    for(let k=Math.min(n,3);k>=1;k--){const t=n>k?_t('{0} 외 {1}',o.list.slice(0,k).join(' · '),n-k):o.list.slice(0,k).join(' · ');l=t;if(x.measureText(t).width<=max)break}
    out.push({...o,l});return}
+  /* 주간 목록: 짧은 건 3칸, 중간은 2칸, 긴 건 한 줄(넘치면 다음 줄)로 묶어 칸을 맞춤. ev면 일정 이름(세로줄), 아니면 할 일(체크칸) */
+  const grid=(its,off,ev)=>{const avail=W-P*2-IND-off,w=ev?700:400,z=ev?11:12,pad=ev?12:15;x.font=fnt(w,z);const ncOf=it=>{const v=pad+x.measureText(it.l).width+10;return v<=avail/3?3:v<=avail/2?2:1};
+   [3,2,1].forEach(nc=>{const g=its.filter(it=>ncOf(it)===nc),cw=avail/nc;
+    if(nc===1)g.forEach(it=>{const ln=wrapW(it.l,avail-pad,w,z);out.push({k:'wr',ev,off,row:[{...it,l:ln[0],x:0}]});ln.slice(1).forEach(l=>out.push({k:'wc',ev,off,l}))});
+    else for(let i=0;i<g.length;i+=nc)out.push({k:'wr',ev,off,row:g.slice(i,i+nc).map((it,j)=>({...it,x:j*cw}))})})};
+  if(o.k==='wev'){wrapW(o.l,W-P*2-IND-12,700,11).forEach((l,i)=>out.push({k:'wn',l,first:i===0}));grid(o.its,12,false);return}
+  if(o.k==='wevl'){grid(o.its.map(l=>({l})),0,true);return}
+  if(o.k==='wtd'){grid(o.its,o.off,false);return}
   if(o.k==='t'&&!o.c){wrapW(o.l,W-P*2-(o.ind||0)-(o.rw||0),o.b?700:400,o.sm?11:12.5,o.sep||' ').forEach(l=>out.push({...o,l}))}
   else if(o.k==='ev'){const lite=o.lite,max=W-P*2-TC-(lite?15:(o.r?38:0)),ln=wrapW(o.l,max,lite?400:700,lite?12.5:13.5);out.push({...o,l:ln[0]});ln.slice(1).forEach(l=>out.push({k:'evc',l,lite}))}
   else if(o.k==='td'){const ln=wrapW(o.l,W-P*2-TC-15,400,12);out.push({...o,l:ln[0]});ln.slice(1).forEach(l=>out.push({k:'tdc',l}))}
@@ -110,21 +134,27 @@ function drawReceipt(W=240,sc=1.6,vv){
  const box=(X,Y,b,on)=>{const bx=X,by=Y-b/2;x.beginPath();x.roundRect?x.roundRect(bx,by,b,b,1.5):x.rect(bx,by,b,b);x.stroke();if(on){x.fill();x.strokeStyle='#fff';x.lineWidth=1.4;x.beginPath();x.moveTo(bx+b*.22,by+b*.52);x.lineTo(bx+b*.42,by+b*.72);x.lineTo(bx+b*.78,by+b*.3);x.stroke();x.strokeStyle='#000';x.lineWidth=1}};
  const bar=(X,Y,w,h,p)=>{x.strokeRect(X,Y,w,h);x.fillRect(X,Y,w*p/100,h)};
  const hl=(x1,x2,yy)=>{x.beginPath();x.moveTo(x1,yy);x.lineTo(x2,yy);x.stroke()};
- let y=P;const brk=[];
- out.forEach(o=>{const h=H[o.k](o),cy=y+h/2;if(['ev','sec','hr','big','bar','clk','meta'].includes(o.k)||(o.k==='pb'&&!o.wide)||(o.k==='t'&&o.c))brk.push(Math.floor((y-2)*sc));
+ /* 주간 목록 기호: 일정은 굵은 세로줄, 따로 할 일 제목은 줄표 */
+ const vbar=(X,cy)=>x.fillRect(X+2.5,cy-5,2.6,10),dash=(X,cy)=>x.fillRect(X,cy-.75,8,1.5);
+ let y=P,hold=0;const brk=[];
+ out.forEach(o=>{const h=H[o.k](o),cy=y+h/2;/* 요일 줄 바로 다음에서는 자르지 않음(요일만 따로 남지 않게) */const cut=(['ev','sec','hr','big','bar','clk','meta','wn','wh','wr'].includes(o.k)||(o.k==='pb'&&!o.wide)||(o.k==='t'&&o.c))&&!(hold&&['wn','wr'].includes(o.k));if(cut)brk.push(Math.floor((y-2)*sc));if(o.keep||o.k==='wn'||o.k==='wh')hold=1;else if(o.k==='wr')hold=0;/* 일정 이름·따로 할 일 제목도 바로 밑 줄과 같이 */
   if(o.k==='t'){if(o.c){x.letterSpacing=o.big?'1.5px':'0px';txt(o.l,W/2,cy,'center',o.b?800:400,o.big?16:o.sm?11:12.5);x.letterSpacing='0px'}else txt(o.l,P+(o.ind||0),cy,'left',o.b?700:400,o.sm?11:12.5)}
   else if(o.k==='meta'){txt(o.l,P,cy,'left',600,11);txt(o.r,W-P,cy,'right',600,11)}
   else if(o.k==='kv'){txt(o.l,P,cy,'left',400,12.5);txt(o.r,W-P,cy,'right',700,12.5)}
   else if(o.k==='big'){txt(o.l,P,cy,'left',700,14);txt(o.r,W-P,cy,'right',800,22)}
   else if(o.k==='sec'){txt(o.l,P,cy,'left',800,11.5);x.font=fnt(800,11.5);const lw=x.measureText(o.l).width;hl(P+lw+6,W-P,cy)}
-  else if(o.k==='ev'){txt(o.tm,P,cy,'left',600,11);
+  else if(o.k==='ev'){txt(o.tm,P,cy,'left',o.now?800:600,11);
    if(o.lite){box(P+TC,cy,10,o.box);txt(o.l,P+TC+15,cy,'left',400,12.5)}
    else{txt(o.l,P+TC,cy,'left',700,13.5);if(o.r){const tw=x.measureText(o.l).width;txt(o.r,W-P,cy,'right',600,11);const rw=x.measureText(o.r).width;for(let dx=P+TC+tw+6;dx<=W-P-rw-6;dx+=4)x.fillRect(dx-.7,cy-.7,1.4,1.4)}}}
   else if(o.k==='evc'){txt(o.l,P+TC+(o.lite?15:0),cy,'left',o.lite?400:700,o.lite?12.5:13.5)}
   else if(o.k==='td'){box(P+TC,cy,9,o.done);txt(o.l,P+TC+15,cy,'left',400,12)}
   else if(o.k==='tdc'){txt(o.l,P+TC+15,cy,'left',400,12)}
+  else if(o.k==='wn'){if(o.first)vbar(P+IND,cy);txt(o.l,P+IND+12,cy,'left',700,11)}
+  else if(o.k==='wh'){dash(P+IND,cy);txt(o.l,P+IND+12,cy,'left',700,11)}
+  else if(o.k==='wr'){o.row.forEach(it=>{const X=P+IND+o.off+it.x;if(o.ev){vbar(X,cy);txt(it.l,X+12,cy,'left',700,11)}else{box(X,cy,9,it.done);txt(it.l,X+15,cy,'left',400,12)}})}
+  else if(o.k==='wc'){txt(o.l,P+IND+o.off+(o.ev?12:15),cy,'left',o.ev?700:400,o.ev?11:12)}
   else if(o.k==='pb'){if(o.wide){bar(P,y+3,W-P*2,8,o.p)}else{const lw=o.lw||40;txt(o.lab,P,cy,'left',o.b?800:500,11.5);txt(o.r,W-P,cy,'right',600,11);bar(P+lw,cy-4,W-P*2-lw-40,8,o.p)}}
-  else if(o.k==='hr'){x.save();x.setLineDash(o.c==='='?[]:[3,2.5]);hl(P,W-P,o.c==='='?cy-1.5:cy);if(o.c==='=')hl(P,W-P,cy+1.5);x.restore()}
+  else if(o.k==='hr'){x.save();x.setLineDash(o.c==='-'?[3,2.5]:[]);/* '-' 점선, '_' 실선 한 줄, '=' 겹줄 */hl(P,W-P,o.c==='='?cy-1.5:cy);if(o.c==='=')hl(P,W-P,cy+1.5);x.restore()}
   else if(o.k==='clk')drawClockC(x,P,y,CS);
   else if(o.k==='stp'){x.save();x.translate(W/2,cy);x.lineWidth=1.6;x.beginPath();x.arc(0,0,27,0,Math.PI*2);x.stroke();x.lineWidth=1;x.beginPath();x.arc(0,0,23,0,Math.PI*2);x.stroke();x.font=fnt(900,11);x.textAlign='center';x.fillText('DAY',0,off(900,11)-6.5);x.fillText('OFF',0,off(900,11)+6.5);x.restore()}
   else if(o.k==='bar'){const bw=W-P*2-40;let bx=P+20;let r=sel.split('').reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);while(bx<P+20+bw){r=(r*1103515245+12345)>>>0;const w=1+(r>>>28)%3;if(bx+w>P+20+bw)break;x.fillRect(bx,y,w,32);bx+=w+1+((r>>>24)%3)}if(o.n){x.letterSpacing='3px';txt(o.n,W/2+1.5,y+44,'center',500,10.5);x.letterSpacing='0px'}}
@@ -208,6 +238,7 @@ function drawReview(W,sc){
 /* 출력 규격: 58mm(384점) · 80mm(576점) 감열 / A4는 300dpi에 58mm 폭으로 잘라 여러 단 배치 */
 const DEF_PAPER=LANG==='en'?'letter':'a4';let paper=DEF_PAPER;try{paper=localStorage.getItem('daytl.rcz2')||DEF_PAPER}catch(_){}
 const isSheet=()=>paper==='a4'||paper==='letter';/* 낱장 용지(A4·US Letter): 오려 붙이는 방식 */
+let wkMode='bar';try{wkMode=localStorage.getItem('daytl.rwk')==='list'?'list':'bar'}catch(_){}
 let printForm='rc';try{printForm=['flow','review'].includes(localStorage.getItem('daytl.rcf'))?localStorage.getItem('daytl.rcf'):'rc'}catch(_){}
 /* 다이어리 크기: 띠 한 줄의 최대 길이(mm). 페이지 세로(A5 210·B6 182·A6 148)에서 위아래 여백·제본·모서리를 빼고 약 3cm 짧게 */
 /* w: 띠 폭(mm). 페이지 가로(A5 148·B6 128·A6 105)에 비례. 글씨 크기는 그대로, 폭만 좁아져 줄바꿈이 늘어남 */
@@ -254,9 +285,9 @@ function a4Fit(cs,mmW){const DPI=300/25.4,M=Math.round(12*DPI),G=Math.round(8*DP
 const oriNote=()=>{const o=$('rzOri');o.title=_t('인쇄 창에서 이 방향을 고르세요');o.hidden=!isSheet();if(isSheet())o.textContent=_t(a4Orient==='portrait'?'세로로 인쇄':'가로로 인쇄')};
 function showReceipt(){
  const dayish=view==='day'||view==='clock',fm=dayish?printForm:'rc',n=dayish?printDays:1,a4=isSheet();
- $('rfmW').hidden=!dayish;$('rdnW').hidden=true;$('rdiW').hidden=!a4;
+ $('rfmW').hidden=!dayish;$('rwkW').hidden=view!=='week';$('rdnW').hidden=true;$('rdiW').hidden=!a4;
  const pr=(id,k,v)=>document.querySelectorAll(`#${id} button`).forEach(b=>b.setAttribute('aria-pressed',b.dataset[k]===String(v)));
- pr('rfm','f',fm);pr('rdn','n',n);pr('rsz','z',paper);pr('rdi','d',diary);
+ pr('rfm','f',fm);pr('rwk','w',wkMode);pr('rdn','n',n);pr('rsz','z',paper);pr('rdi','d',diary);
  $('rcT').textContent=_t(fm==='flow'?'타임라인':fm==='review'?'한 일 정리':'영수증');
  const days=n>1?_t('{0}일 · ',n):'';let cvs;
  if(fm!=='rc'){
@@ -274,6 +305,7 @@ function showReceipt(){
  $('rcw').innerHTML=cvs.map((c,i)=>`<img src="${c.toDataURL('image/png')}" alt="${_t('{0} 이미지 {1}',$('rcT').textContent,i+1)}">`).join('');
  oriNote()}
 $('rdn').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;printDays=+b.dataset.n;try{localStorage.setItem('daytl.rdn',printDays)}catch(_){}showReceipt()});
+$('rwk').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;wkMode=b.dataset.w;try{localStorage.setItem('daytl.rwk',wkMode)}catch(_){}showReceipt()});
 $('rfm').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;printForm=b.dataset.f;try{localStorage.setItem('daytl.rcf',printForm)}catch(_){}showReceipt()});
 $('rdi').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;diary=b.dataset.d;try{localStorage.setItem('daytl.rdi',diary)}catch(_){}showReceipt()});
 $('rsz').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;paper=b.dataset.z;try{localStorage.setItem('daytl.rcz2',paper)}catch(_){}showReceipt()});

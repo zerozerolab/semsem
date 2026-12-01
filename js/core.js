@@ -2,7 +2,7 @@
    semsem — 데이터 · 저장 · 반복 · 공통 도구
    저장: 이 기기 브라우저(localStorage)에만. 서버·외부 연결 없음.
      daytl.v8   일정·할 일·덤프·메모·반복·도장   daytl.slp  수면 설정
-     daytl.rcz2 용지  daytl.rcf 모양  daytl.rdn 며칠  daytl.rdi 다이어리 크기  semsem.intro 처음 안내 봤음  semsem.lang 언어
+     daytl.rcz2 용지  daytl.rcf 모양  daytl.rdn 며칠  daytl.rwk 주간 영수증 요일별(막대/목록)  daytl.rdi 다이어리 크기  semsem.intro 처음 안내 봤음  semsem.lang 언어
 
    파일 지도 (index.html이 이 순서로 불러옴, 모두 같은 전역 공간)
      js/i18n.js    언어(한·영·일): 번역표, 날짜 글씨, 글꼴

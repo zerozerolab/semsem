@@ -2,7 +2,7 @@
 // semsem 오프라인용 캐시.
 // 올릴 때마다 CACHE 숫자를 하나 올리면 친구들 폰에도 새 버전이 바로 반영됨.
 // 같은 계정의 다른 앱(kirok 등) 캐시는 건드리지 않음: semsem- 으로 시작하는 캐시만 정리.
-var CACHE = 'semsem-v16';
+var CACHE = 'semsem-v17';
 var FILES = ['./', 'index.html', 'styles.css',
   'js/i18n.js', 'js/core.js', 'js/views.js', 'js/edit.js', 'js/print.js', 'js/manage.js', 'js/main.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/maskable-512.png', 'icons/favicon-32.png',
