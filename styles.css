@@ -278,8 +278,8 @@ h2[tabindex]:focus{outline:none}
 .tl .td{left:calc(48% + 10px);right:0}
 .lane{position:absolute;width:3px;background:var(--ink);border-radius:2px;pointer-events:none}
 .et{position:absolute;left:var(--tx);width:calc(48% - var(--tx));height:var(--R);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;gap:2px;padding:0;min-height:0}.et.two{height:calc(var(--R)*2)!important;justify-content:flex-start;gap:0}.et.two b{line-height:var(--R)}.et.two small{margin-top:0;line-height:var(--R)}
-/* iOS 한글 폰트는 줄 안에서 글자가 살짝 위로 떠 보여서 1px 내림 */
-@supports (-webkit-touch-callout:none){.et b,.et small,.tl .td .t{position:relative;top:1px}}
+/* iOS 한글 폰트는 줄 안에서 글자가 살짝 위로 떠 보여서 1px 내림 (할 일 글자는 체크칸보다 내려가 보여서 제외) */
+@supports (-webkit-touch-callout:none){.et b,.et small{position:relative;top:1px}}
 .et b{max-width:100%;font-size:11.5px;font-weight:700;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .et small{font-size:9px;line-height:10px;font-variant-numeric:tabular-nums}
 .tin{display:flex;align-items:center;justify-content:center;gap:2px;padding:0 6px}
@@ -375,7 +375,7 @@ body.ibdrag .dock{opacity:0;pointer-events:none;transition:opacity .12s}
 .cc{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;min-height:24px}
 .cc .ck{width:14px;height:14px;border-radius:4px!important}.cc .ck svg{width:9px;height:9px}
 .cc.done .ck{background:var(--ink)}.cc.done .ck svg{display:block}.cc.done .t{text-decoration:line-through;opacity:.55}
-.cc .t{min-height:24px;text-align:left}
+.cc .t{min-height:24px;text-align:left;position:relative;top:1px}/* 체크칸과 글자 세로 가운데 맞춤 */
 /* 처음 안내 */
 .intro h2{font-size:20px;font-weight:800;margin:6px 0 14px}
 .inl{list-style:none;counter-reset:n;margin:0;padding:0;border-top:1px solid var(--ink)}

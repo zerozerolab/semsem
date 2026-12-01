@@ -31,16 +31,14 @@ function rcLines(vv){
   push({k:'sec',l:_t('요일별')});G(4);
   /* 요일별 보기: 막대(기본) 또는 목록 — 영수증 창에서 고름 */
   if(wkMode==='list'){
-  /* 요일마다: 요일 줄(점선 · 한 개수/전체) → 쉬는 날 → 일정(시간 순서, 딸린 할 일은 그 밑에) → 따로 할 일.
-     일정 앞은 굵은 세로줄, 따로 할 일 제목 앞은 줄표. 칸 맞춤·들여쓰기는 drawReceipt에서 폭에 맞춰 정함 */
-  const LI=rcW>=RW80?44:0;/* 80mm처럼 넓으면 점선 시작에, 58mm·A4 조각처럼 좁으면 요일 글자에 맞춤 */
+  /* 요일마다: 요일 줄(점선 · 한 개수/전체) → 쉬는 날 → 일정 네모 칸(시간 순서로 › 이어 쓰기) → 그날 할 일 전부(칸 맞춤).
+     기록 없는 날도 요일 줄은 남김 */
   per.forEach(q=>{const k=ymd(q.x),t=items.filter(z=>z.date===k&&z.type==='td'),em=new Set(q.ev.map(e=>e.id));
    push({k:'ev',tm:`${WD[q.x.getDay()]} ${q.x.getDate()}`,l:'',r:`${q.dn}/${q.n}`,now:k===T,keep:1});
-   if(rest[k])push({k:'t',l:'◎ DAY OFF',sm:1,b:1,ind:LI});
-   let run=[];const flush=()=>{if(run.length){push({k:'wevl',its:run.map(e=>nm(e))});run=[]}};
-   q.ev.forEach(e=>{const ch=t.filter(z=>z.parent===e.id);if(!ch.length){run.push(e);return}flush();push({k:'wev',l:nm(e),its:ch.map(z=>({l:nm(z),done:z.done}))});G(2)});flush();
-   const own=t.filter(z=>!z.parent||!em.has(z.parent));
-   if(own.length){if(q.ev.length){G(3);push({k:'wh',l:_t('따로 할 일')})}push({k:'wtd',its:own.map(z=>({l:nm(z),done:z.done})),off:q.ev.length?12:0})}
+   if(rest[k])push({k:'t',l:'◎ DAY OFF',sm:1,b:1});
+   if(q.ev.length){push({k:'wevj',l:q.ev.map(e=>nm(e)).join(' › ')});G(5)}
+   const ord=[...q.ev.flatMap(e=>t.filter(z=>z.parent===e.id)),...t.filter(z=>!z.parent||!em.has(z.parent))];/* 일정에 딸린 할 일 먼저, 나머지 뒤 */
+   if(ord.length)push({k:'wtd',its:ord.map(z=>({l:nm(z),done:z.done})),off:0});
    G(8)});
   }else{
   per.forEach(q=>{push({k:'pb',lab:`${WD[q.x.getDay()]} ${q.x.getDate()}`,p:pct(q.dn,q.n),r:`${q.dn}/${q.n}`,b:ymd(q.x)===T,lw:60});
@@ -94,14 +92,13 @@ function drawClockC(x,X0,Y0,S){
  x.font=`600 ${15*S}px ${F}`;x.fillText(D_.wdl(d),cx,cy+18*S);
  x.restore();
 }
-let rcW=0;/* 지금 그리는 영수증 폭(rcLines가 주간 목록 들여쓰기를 정할 때 씀) */
 function drawReceipt(W=240,sc=1.6,vv){
  /* W = 논리 폭. 실제 점 수 = W*sc. 58mm 감열(384점)은 240×1.6 → 본문 글씨가 약 2.6mm로 실제 영수증 글씨 크기 */
- rcW=W;const L=rcLines(vv),P=12,F=PF,TC=44,IND=W>=RW80?TC:0;
+ const L=rcLines(vv),P=12,F=PF,TC=44,NW=W<RW58*.85,TZ=NW?10:11,TB=NW?8:9,EZ=TZ,EL=NW?13.5:14.5;/* EZ·EL: 일정 칸 글씨·줄 높이, TZ·TB: 주간 할 일 글씨·체크칸(좁은 A6 조각은 작게) *//* EZ·EL: 주간 목록 일정 칸 글씨 크기·줄 높이 */
  const cv=document.createElement('canvas'),x=cv.getContext('2d');
  const fnt=(w,z)=>`${w} ${z}px ${F}`;
  const CS=(W-P*2)/372;
- const H={clk:()=>Math.round(372*CS),t:o=>o.big?24:o.sm?15:17,kv:()=>17,big:()=>28,sec:()=>18,ev:()=>18,evc:()=>15,td:()=>16,tdc:()=>14.5,wn:()=>15,wh:()=>15,wr:()=>16,wc:()=>14.5,pb:o=>o.wide?12:16,hr:()=>10,g:o=>o.h*.8,bar:()=>50,meta:()=>14,stp:()=>64};
+ const H={clk:()=>Math.round(372*CS),t:o=>o.big?24:o.sm?15:17,kv:()=>17,big:()=>28,sec:()=>18,ev:()=>18,evc:()=>15,td:()=>16,tdc:()=>14.5,wb:o=>o.lines.length*EL+9,wr:()=>NW?14:16,wc:()=>NW?13:14.5,pb:o=>o.wide?12:16,hr:()=>10,g:o=>o.h*.8,bar:()=>50,meta:()=>14,stp:()=>64};
  /* 긴 글자는 자르지 않고 다음 줄로 */
  const split=(t,max,w,z)=>{x.font=fnt(w,z);const seg=[];let line='';for(const ch of [...t]){if(x.measureText(line+ch).width>max&&line){seg.push(line);line=ch}else line+=ch}seg.push(line);
   /* 띄어쓰기 기준으로 다시 맞추기 */
@@ -113,14 +110,20 @@ function drawReceipt(W=240,sc=1.6,vv){
   if(o.list){const max=W-P*2-(o.ind||0)-(o.rw||0);x.font=fnt(400,11);const n=o.list.length;let l=o.list.join(' · ');
    for(let k=Math.min(n,3);k>=1;k--){const t=n>k?_t('{0} 외 {1}',o.list.slice(0,k).join(' · '),n-k):o.list.slice(0,k).join(' · ');l=t;if(x.measureText(t).width<=max)break}
    out.push({...o,l});return}
-  /* 주간 목록: 짧은 건 3칸, 중간은 2칸, 긴 건 한 줄(넘치면 다음 줄)로 묶어 칸을 맞춤. ev면 일정 이름(세로줄), 아니면 할 일(체크칸) */
-  const grid=(its,off,ev)=>{const avail=W-P*2-IND-off,w=ev?700:400,z=ev?11:12,pad=ev?12:15;x.font=fnt(w,z);const ncOf=it=>{const v=pad+x.measureText(it.l).width+10;return v<=avail/3?3:v<=avail/2?2:1};
-   [3,2,1].forEach(nc=>{const g=its.filter(it=>ncOf(it)===nc),cw=avail/nc;
-    if(nc===1)g.forEach(it=>{const ln=wrapW(it.l,avail-pad,w,z);out.push({k:'wr',ev,off,row:[{...it,l:ln[0],x:0}]});ln.slice(1).forEach(l=>out.push({k:'wc',ev,off,l}))});
-    else for(let i=0;i<g.length;i+=nc)out.push({k:'wr',ev,off,row:g.slice(i,i+nc).map((it,j)=>({...it,x:j*cw}))})})};
-  if(o.k==='wev'){wrapW(o.l,W-P*2-IND-12,700,11).forEach((l,i)=>out.push({k:'wn',l,first:i===0}));grid(o.its,12,false);return}
-  if(o.k==='wevl'){grid(o.its.map(l=>({l})),0,true);return}
-  if(o.k==='wtd'){grid(o.its,o.off,false);return}
+  /* 주간 목록 일정 칸: 글자 단위로 줄 끝까지 채움 */
+  if(o.k==='wevj'){const mx=W-P*2-14;x.font=fnt(700,EZ);const lines=[];let c='';for(const ch of [...o.l]){if(x.measureText(c+ch).width>mx){lines.push(c);c=ch.trimStart()}else c+=ch}if(c)lines.push(c);out.push({k:'wb',lines});return}/* 일정 칸 글씨: 좁은 폭(A6 조각)에서는 작게 */
+  /* 주간 목록 할 일: 칸 폭 고정(80mm 4칸, 58mm·A4 조각 3칸)으로 모든 요일 세로줄을 맞춤.
+     짧은 할 일부터 채우고 긴 할 일(칸 여러 개)은 뒤로. 앞 줄에 빈 칸이 남으면 당겨 채움. 한 줄을 넘으면 자르지 않고 다음 줄로 */
+  /* 주간 목록 할 일: 짧은 것은 칸 많은 줄(80mm 4칸, 58mm·A4 조각 3칸, A6 조각 2칸)부터 채우고,
+     그 칸에 안 들어가는 것만 남으면 칸 수를 줄여(3칸 → 2칸) 이어서 채움. 한 줄 넘는 할 일은 맨 뒤, 자르지 않고 다음 줄로 */
+  if(o.k==='wtd'){const off=o.off,avail=W-P*2-off,top=W>=RW80?4:NW?2:3;x.font=fnt(400,TZ);
+   const wd=it=>TB+6+x.measureText(it.l).width+12,tiers=[];for(let n=top;n>=2;n--)tiers.push(n);
+   const left=[...o.its];tiers.forEach(nc=>{const cw=avail/nc,g=left.filter(it=>wd(it)<=cw);g.forEach(it=>left.splice(left.indexOf(it),1));
+    for(let i=0;i<g.length;i+=nc){const row=g.slice(i,i+nc).map((it,j)=>({...it,x:j*cw}));
+     /* 덜 찬 마지막 줄: 남은 폭에 들어가는 긴 할 일을 당겨 채움 */
+     if(row.length<nc){let u=row.length*cw;for(let k=0;k<left.length;){const it=left[k];if(wd(it)<=avail-u){row.push({...it,x:u});u+=Math.ceil(wd(it)/cw)*cw;left.splice(k,1)}else k++}}
+     out.push({k:'wr',off,row})}});
+   left.forEach(it=>{const ln=wrapW(it.l,avail-TB-6,400,TZ);out.push({k:'wr',off,row:[{...it,l:ln[0],x:0}]});ln.slice(1).forEach(l=>out.push({k:'wc',off,l}))});return}
   if(o.k==='t'&&!o.c){wrapW(o.l,W-P*2-(o.ind||0)-(o.rw||0),o.b?700:400,o.sm?11:12.5,o.sep||' ').forEach(l=>out.push({...o,l}))}
   else if(o.k==='ev'){const lite=o.lite,max=W-P*2-TC-(lite?15:(o.r?38:0)),ln=wrapW(o.l,max,lite?400:700,lite?12.5:13.5);out.push({...o,l:ln[0]});ln.slice(1).forEach(l=>out.push({k:'evc',l,lite}))}
   else if(o.k==='td'){const ln=wrapW(o.l,W-P*2-TC-15,400,12);out.push({...o,l:ln[0]});ln.slice(1).forEach(l=>out.push({k:'tdc',l}))}
@@ -134,10 +137,8 @@ function drawReceipt(W=240,sc=1.6,vv){
  const box=(X,Y,b,on)=>{const bx=X,by=Y-b/2;x.beginPath();x.roundRect?x.roundRect(bx,by,b,b,1.5):x.rect(bx,by,b,b);x.stroke();if(on){x.fill();x.strokeStyle='#fff';x.lineWidth=1.4;x.beginPath();x.moveTo(bx+b*.22,by+b*.52);x.lineTo(bx+b*.42,by+b*.72);x.lineTo(bx+b*.78,by+b*.3);x.stroke();x.strokeStyle='#000';x.lineWidth=1}};
  const bar=(X,Y,w,h,p)=>{x.strokeRect(X,Y,w,h);x.fillRect(X,Y,w*p/100,h)};
  const hl=(x1,x2,yy)=>{x.beginPath();x.moveTo(x1,yy);x.lineTo(x2,yy);x.stroke()};
- /* 주간 목록 기호: 일정은 굵은 세로줄, 따로 할 일 제목은 줄표 */
- const vbar=(X,cy)=>x.fillRect(X+2.5,cy-5,2.6,10),dash=(X,cy)=>x.fillRect(X,cy-.75,8,1.5);
  let y=P,hold=0;const brk=[];
- out.forEach(o=>{const h=H[o.k](o),cy=y+h/2;/* 요일 줄 바로 다음에서는 자르지 않음(요일만 따로 남지 않게) */const cut=(['ev','sec','hr','big','bar','clk','meta','wn','wh','wr'].includes(o.k)||(o.k==='pb'&&!o.wide)||(o.k==='t'&&o.c))&&!(hold&&['wn','wr'].includes(o.k));if(cut)brk.push(Math.floor((y-2)*sc));if(o.keep||o.k==='wn'||o.k==='wh')hold=1;else if(o.k==='wr')hold=0;/* 일정 이름·따로 할 일 제목도 바로 밑 줄과 같이 */
+ out.forEach(o=>{const h=H[o.k](o),cy=y+h/2;/* 요일 줄 바로 다음에서는 자르지 않음(요일만 따로 남지 않게) */const cut=(['ev','sec','hr','big','bar','clk','meta','wb','wr'].includes(o.k)||(o.k==='pb'&&!o.wide)||(o.k==='t'&&o.c))&&!(hold&&['wb','wr'].includes(o.k));if(cut)brk.push(Math.floor((y-2)*sc));if(o.keep||o.k==='wb')hold=1;else if(o.k==='wr')hold=0;/* 요일 줄·일정 칸은 바로 밑 줄과 같이 */
   if(o.k==='t'){if(o.c){x.letterSpacing=o.big?'1.5px':'0px';txt(o.l,W/2,cy,'center',o.b?800:400,o.big?16:o.sm?11:12.5);x.letterSpacing='0px'}else txt(o.l,P+(o.ind||0),cy,'left',o.b?700:400,o.sm?11:12.5)}
   else if(o.k==='meta'){txt(o.l,P,cy,'left',600,11);txt(o.r,W-P,cy,'right',600,11)}
   else if(o.k==='kv'){txt(o.l,P,cy,'left',400,12.5);txt(o.r,W-P,cy,'right',700,12.5)}
@@ -149,10 +150,9 @@ function drawReceipt(W=240,sc=1.6,vv){
   else if(o.k==='evc'){txt(o.l,P+TC+(o.lite?15:0),cy,'left',o.lite?400:700,o.lite?12.5:13.5)}
   else if(o.k==='td'){box(P+TC,cy,9,o.done);txt(o.l,P+TC+15,cy,'left',400,12)}
   else if(o.k==='tdc'){txt(o.l,P+TC+15,cy,'left',400,12)}
-  else if(o.k==='wn'){if(o.first)vbar(P+IND,cy);txt(o.l,P+IND+12,cy,'left',700,11)}
-  else if(o.k==='wh'){dash(P+IND,cy);txt(o.l,P+IND+12,cy,'left',700,11)}
-  else if(o.k==='wr'){o.row.forEach(it=>{const X=P+IND+o.off+it.x;if(o.ev){vbar(X,cy);txt(it.l,X+12,cy,'left',700,11)}else{box(X,cy,9,it.done);txt(it.l,X+15,cy,'left',400,12)}})}
-  else if(o.k==='wc'){txt(o.l,P+IND+o.off+(o.ev?12:15),cy,'left',o.ev?700:400,o.ev?11:12)}
+  else if(o.k==='wb'){x.save();x.lineWidth=.6;x.beginPath();const bx=P,bw=W-P*2,by=y+1.5,bh=h-3;x.roundRect?x.roundRect(bx,by,bw,bh,4):x.rect(bx,by,bw,bh);x.stroke();x.restore();const ty=by+(bh-o.lines.length*EL)/2+EL/2,tw=bw-14;o.lines.forEach((l,i)=>{if(i===o.lines.length-1){txt(l,bx+7,ty+i*EL,'left',700,EZ);return}x.font=fnt(700,EZ);const ch=[...l],ws=ch.map(c=>x.measureText(c).width),gap=(tw-ws.reduce((a,b)=>a+b,0))/Math.max(1,ch.length-1);let X=bx+7;ch.forEach((c,j)=>{txt(c,X,ty+i*EL,'left',700,EZ);X+=ws[j]+gap})})}/* 일정 칸: 가는 선 네모(모서리 살짝 둥글게), 글자 묶음은 칸 위아래 가운데, 줄은 양쪽 맞춤(마지막 줄은 왼쪽) */
+  else if(o.k==='wr'){o.row.forEach(it=>{const X=P+o.off+it.x;box(X,cy,TB,it.done);txt(it.l,X+TB+6,cy,'left',400,TZ)})}
+  else if(o.k==='wc'){txt(o.l,P+o.off+TB+6,cy,'left',400,TZ)}
   else if(o.k==='pb'){if(o.wide){bar(P,y+3,W-P*2,8,o.p)}else{const lw=o.lw||40;txt(o.lab,P,cy,'left',o.b?800:500,11.5);txt(o.r,W-P,cy,'right',600,11);bar(P+lw,cy-4,W-P*2-lw-40,8,o.p)}}
   else if(o.k==='hr'){x.save();x.setLineDash(o.c==='-'?[3,2.5]:[]);/* '-' 점선, '_' 실선 한 줄, '=' 겹줄 */hl(P,W-P,o.c==='='?cy-1.5:cy);if(o.c==='=')hl(P,W-P,cy+1.5);x.restore()}
   else if(o.k==='clk')drawClockC(x,P,y,CS);
