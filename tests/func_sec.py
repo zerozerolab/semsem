@@ -15,7 +15,7 @@ with sync_playwright() as p:
     pg=b.new_page(viewport={'width':390,'height':844})
     errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.add_init_script("try{localStorage.setItem('semsem.intro','1');localStorage.setItem('semsem.lang','ko')}catch(e){}");pg.goto(URL);pg.wait_for_timeout(300)
-    pg.click('#mgOpen');pg.set_input_files('#bkFile','/tmp/evil.json');pg.wait_for_timeout(300)
+    pg.click('#mgOpen');pg.click('#bvOpen');pg.set_input_files('#bkFile','/tmp/evil.json');pg.wait_for_timeout(300)
     pg.click('#bkMerge');pg.wait_for_timeout(300);pg.keyboard.press('Escape')
     for v in ['day','clock','week','month']:pg.click(f'[data-v={v}]');pg.wait_for_timeout(200)
     print('PWN',pg.evaluate('window.PWN'),errs)

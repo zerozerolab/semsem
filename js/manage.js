@@ -1,97 +1,474 @@
 /* semsem — 관리 창 · 백업 · 처음 안내 · 인쇄/저장 버튼 · 도장 · 수면 설정
    들어 있는 것: bkShow, bkApply, showIntro, rcPrint, rcSave, DAY OFF 길게 누르기, 수면 창
-   (js/ 파일들은 index.html에서 core → views → edit → print → manage → main 순서로 불러옴. 같은 전역 공간을 같이 씀) */
-/* 백업: 서버 없이 파일로 내보내고 가져오기 */
-let bkData=null;
-const bkInfo=()=>{if($('mgOpen'))0;const n=items.length+inbox.length;$('bkInfo').textContent=_t('일정·할 일 {0}개 · 메모 {1}개',n,Object.keys(memos).length)};
-document.addEventListener('click',e=>{if(e.target.closest('#mgOpen'))bkShow()});
-const slpUI=()=>{document.querySelectorAll('#slpMode [data-sm]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sm===slp.mode));$('slpBed').value=hm(slp.bed);$('slpWake').value=hm(slp.wake)};
-$('slpMode').addEventListener('click',e=>{const b=e.target.closest('[data-sm]');if(!b)return;slp.mode=b.dataset.sm;saveSlp();slpUI();render()});
-const tv=v=>{const [a,b]=(v||'').split(':').map(Number);return isNaN(a)?null:a*60+(b||0)};
-$('slpBed').onchange=e=>{const m=tv(e.target.value);if(m!=null){slp.bed=m;saveSlp();render()}};$('slpWake').onchange=e=>{const m=tv(e.target.value);if(m!=null){slp.wake=m;saveSlp();render()}};
-const bkShow=()=>{slpUI();bkInfo();$('bkAsk').hidden=true;$('bkSheet').showModal()};
-$('bkClose').onclick=()=>$('bkSheet').close();
-/* 처음 안내: 처음 열 때 한 번. 관리에서 다시 볼 수 있음 */
-const isApp=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(_){return false}};
-const showIntro=()=>{$('inHome').classList.toggle('ok',isApp());$('inHome').querySelector('b').dataset.ok=_t('지금 홈 화면 앱이에요');$('introSheet').showModal()};
-$('inGo').onclick=()=>{try{localStorage.setItem('semsem.intro','1')}catch(_){}$('introSheet').close()};
-$('introSheet').addEventListener('close',()=>{try{localStorage.setItem('semsem.intro','1')}catch(_){}});
-$('inAgain').onclick=()=>{$('bkSheet').close();showIntro()};
-$('bkOut').onclick=async()=>{
- const d=new Date(),stamp=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
- const body=JSON.stringify({app:'daytl',v:1,exported:d.toISOString(),items,inbox,memos,cats,series,rest},null,1);
- const name=`semsem-${_t('백업')}-${stamp}.json`,blob=new Blob([body],{type:'application/json'});
- try{const f=new File([blob],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
- try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);$('bkInfo').textContent=_t('{0} 저장됨',name)}catch(_){$('bkInfo').textContent=_t('이 화면에서는 파일 저장이 막혀 있어요. 배포된 앱에서 다시 해 주세요.')}
+   (js/ 파일들은 index.html에서 i18n → core → views → edit → print → manage → ics → calin → main 순서로 불러옴. 같은 전역 공간을 같이 씀) */
+/* 백업: 서버 없이 파일로 저장하고 불러오기 */
+let bkData = null;
+const bkInfo = () => {
+  const n = items.length + inbox.length;
+  $('bkInfo').textContent = _t('일정·할 일 {0}개 · 메모 {1}개', n, Object.keys(memos).length);
 };
-$('bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
- try{const o=JSON.parse(await f.text());if(o.app!=='daytl'||!Array.isArray(o.items))throw 0;bkData=o;
-  $('bkAskT').textContent=_t('{0} · 일정·할 일 {1}개',f.name,o.items.length+(o.inbox||[]).length);$('bkAsk').hidden=false}
- catch(_){$('bkAsk').hidden=true;$('bkInfo').textContent=_t('백업 파일이 아니에요. 내보내기로 만든 .json 파일을 골라 주세요.')}};
-const bkApply=merge=>{if(!bkData)return;const o=cleanAll(bkData);
- if(merge){const by=(a,b)=>{const m=new Map(a.map(i=>[i.id,i]));b.forEach(i=>m.set(i.id,i));return[...m.values()]};
-  items=by(items,o.items);inbox=by(inbox,o.inbox);rest={...rest,...o.rest};{const m=new Map(series.map(x=>[x.sid,x]));o.series.forEach(x=>m.set(x.sid,x));series=[...m.values()]}memos={...memos,...o.memos};
-  o.cats.forEach(c=>{if(!cats.some(k=>k.id===c.id))cats.push(c)})}
- else{items=o.items;series=o.series;inbox=o.inbox;memos=o.memos;rest=o.rest;if(o.cats.length)cats=o.cats}
- sample=false;bkData=null;save();render();$('bkAsk').hidden=true;bkInfo();$('bkInfo').textContent+=_t(merge?' · 합쳤어요':' · 바꿨어요')};
-$('bkMerge').onclick=()=>bkApply(true);
-$('bkReplace').onclick=e=>{if(arm(e.currentTarget,_t('한 번 더 누르면 바꿔요')))bkApply(false)};
+document.addEventListener('click', e => {
+  if (e.target.closest('#mgOpen')) bkShow();
+});
+const slpUI = () => {
+  document
+    .querySelectorAll('#slpMode [data-sm]')
+    .forEach(b => b.setAttribute('aria-pressed', b.dataset.sm === slp.mode));
+  $('slpBed').value = hm(slp.bed);
+  $('slpWake').value = hm(slp.wake);
+};
+$('slpMode').addEventListener('click', e => {
+  const b = e.target.closest('[data-sm]');
+  if (!b) return;
+  slp.mode = b.dataset.sm;
+  saveSlp();
+  slpUI();
+  render();
+});
+const tv = v => {
+  const [a, b] = (v || '').split(':').map(Number);
+  return isNaN(a) ? null : a * 60 + (b || 0);
+};
+$('slpBed').onchange = e => {
+  const m = tv(e.target.value);
+  if (m != null) {
+    slp.bed = m;
+    saveSlp();
+    render();
+  }
+};
+$('slpWake').onchange = e => {
+  const m = tv(e.target.value);
+  if (m != null) {
+    slp.wake = m;
+    saveSlp();
+    render();
+  }
+};
+const bkShow = () => {
+  slpUI();
+  $('bkSheet').showModal();
+};
+/* 백업 화면: 관리에서 '백업'을 누르면 열림 */
+$('bvOpen').onclick = () => {
+  $('bkSheet').close();
+  bkInfo();
+  $('bkAsk').hidden = true;
+  $('bvSheet').showModal();
+};
+$('bvClose').onclick = () => $('bvSheet').close();
+$('bkClose').onclick = () => $('bkSheet').close();
+/* 처음 안내: 처음 열 때 한 번. 관리에서 다시 볼 수 있음 */
+const isApp = () => {
+  try {
+    return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  } catch (_) {
+    return false;
+  }
+};
+const showIntro = () => {
+  $('inHome').classList.toggle('ok', isApp());
+  $('inHome').querySelector('b').dataset.ok = _t('지금 홈 화면 앱이에요');
+  $('introSheet').showModal();
+};
+$('inGo').onclick = () => {
+  try {
+    localStorage.setItem('semsem.intro', '1');
+  } catch (_) {}
+  $('introSheet').close();
+};
+$('introSheet').addEventListener('close', () => {
+  try {
+    localStorage.setItem('semsem.intro', '1');
+  } catch (_) {}
+});
+$('inAgain').onclick = () => {
+  $('bkSheet').close();
+  showIntro();
+};
+$('bkOut').onclick = async () => {
+  const d = new Date(),
+    stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  const body = JSON.stringify(
+    { app: 'daytl', v: 1, exported: d.toISOString(), items, inbox, memos, cats, series, rest, slp },
+    null,
+    1
+  );
+  const name = `semsem-${_t('백업')}-${stamp}.json`,
+    blob = new Blob([body], { type: 'application/json' });
+  try {
+    const f = new File([blob], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+      await navigator.share({ files: [f], title: name });
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+  }
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    $('bkInfo').textContent = _t('{0} 저장됨', name);
+  } catch (_) {
+    $('bkInfo').textContent = _t('이 화면에서는 파일 저장이 막혀 있어요. 배포된 앱에서 다시 해 주세요.');
+  }
+};
+$('bkFile').onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const o = JSON.parse(await f.text());
+    if (o.app !== 'daytl' || !Array.isArray(o.items)) throw 0;
+    bkData = o;
+    $('bkAskT').textContent = _t('{0} · 일정·할 일 {1}개', f.name, o.items.length + (o.inbox || []).length);
+    $('bkAsk').hidden = false;
+  } catch (_) {
+    $('bkAsk').hidden = true;
+    $('bkInfo').textContent = _t('백업 파일이 아니에요. 백업 저장으로 만든 .json 파일을 골라 주세요.');
+  }
+};
+const bkApply = merge => {
+  if (!bkData) return;
+  const o = cleanAll(bkData),
+    os = cleanSlp(bkData.slp);
+  if (merge) {
+    /* 지금 기록에 없는 것만 더함. 같은 것이 있으면 지금 기록을 그대로 둠 */
+    const by = (a, b, k) => {
+      const s = new Set(a.map(i => i[k]));
+      return [...a, ...b.filter(i => !s.has(i[k]))];
+    };
+    /* 반복으로 만든 항목은 기기마다 id가 달라서 '같은 반복 · 같은 날'이면 같은 것으로 봄 */
+    const rk = i => i.sid + '|' + i.date,
+      own = new Map(items.filter(i => i.sid).map(i => [rk(i), i.id])),
+      cut = new Set(series.flatMap(x => (x.skip || []).map(d => x.sid + '|' + d))),
+      re = {};
+    const add = o.items.filter(i => {
+      if (!i.sid) return true;
+      if (own.has(rk(i))) {
+        re[i.id] = own.get(rk(i));
+        return false;
+      }
+      return !cut.has(rk(i));
+    });
+    add.forEach(i => {
+      if (i.parent && re[i.parent]) i.parent = re[i.parent];
+    });
+    items = by(items, add, 'id');
+    inbox = by(inbox, o.inbox, 'id');
+    series = by(series, o.series, 'sid');
+    rest = { ...rest, ...o.rest };
+    Object.entries(o.memos).forEach(([k, v]) => {
+      if (!memos[k]) memos[k] = v;
+    });
+    o.cats.forEach(c => {
+      if (!cats.some(k => k.id === c.id)) cats.push(c);
+    });
+    if (os)
+      slp.days = {
+        ...os.days,
+        ...slp.days
+      }; /* 합치기: 날마다 고친 수면만 더하고, 기본 시각은 지금 것 유지 */
+  } else {
+    items = o.items;
+    series = o.series;
+    inbox = o.inbox;
+    memos = o.memos;
+    rest = o.rest;
+    if (o.cats.length) cats = o.cats;
+    if (os) slp = os;
+  }
+  sample = false;
+  bkData = null;
+  if (os) {
+    saveSlp();
+    slpUI();
+  }
+  save();
+  render();
+  $('bkAsk').hidden = true;
+  bkInfo();
+  $('bkInfo').textContent += _t(merge ? ' · 합쳤어요' : ' · 바꿨어요');
+};
+$('bkMerge').onclick = () => bkApply(true);
+$('bkReplace').onclick = e => {
+  if (arm(e.currentTarget, _t('한 번 더 누르면 바꿔요'))) bkApply(false);
+};
 /* 인쇄: 지금 고른 규격의 이미지를 인쇄 전용 영역에 넣고 브라우저 인쇄 창을 엶 */
-const isIOS=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isIOS = () =>
+  /iP(hone|ad|od)/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 /* 영수증 이미지(data URL)를 PNG 파일로. fetch(data:)는 CSP connect-src에 막히고 사용자 동작도 끊기므로 바로 변환 */
-const rcFiles=imgs=>imgs.map((im,i)=>{const b=atob(im.src.split(',')[1]),u=new Uint8Array(b.length);for(let j=0;j<b.length;j++)u[j]=b.charCodeAt(j);return new File([u],`semsem-${sel}${imgs.length>1?'-'+(i+1):''}.png`,{type:'image/png'})});
-$('rcPrint').onclick=async()=>{
- /* 아이폰·아이패드: window.print()가 반응 없는 경우가 있어 공유 시트(프린트 포함)로 넘김 */
- if(isIOS()){const imgs=[...document.querySelectorAll('#rcw img')];if(imgs.length){try{const files=rcFiles(imgs);if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files});return}}catch(e){if(e&&e.name==='AbortError')return}}}
- let p=$('prt');if(!p){p=document.createElement('div');p.id='prt';document.body.appendChild(p)}
- let ps=$('pgsz');if(!ps){ps=document.createElement('style');ps.id='pgsz';document.head.appendChild(ps)}p.className=isSheet()?'':'roll';p.innerHTML=$('rcw').innerHTML;
- if(isSheet()){const land=a4Orient==='landscape',[w,h]=paper==='letter'?[215.9,279.4]:[210,297];ps.textContent=`@page{size:${paper==='letter'?'letter':'A4'} ${land?'landscape':'portrait'};margin:0}@media print{#prt img{width:${land?h:w}mm;height:${land?w:h}mm}}`}
- else{/* 감열: 용지 폭(58/80mm) 페이지, 그림은 실제 찍히는 폭(48/72mm)으로 가운데 */
-  const pw=+paper,iw=paper==='80'?72:48,ims=[...document.querySelectorAll('#rcw img')],h=Math.max(...ims.map(i=>i.naturalHeight/i.naturalWidth))*iw;
-  ps.textContent=`@page{size:${pw}mm ${Math.ceil(h)+2}mm;margin:0}@media print{#prt.roll img{width:${iw}mm;height:auto;max-width:none;margin:0 auto;break-after:page}}`}
- try{window.print()}catch(_){}};
-$('rcSheet').addEventListener('click',e=>{if(e.target===$('rcSheet'))$('rcSheet').close()});
+const rcFiles = imgs =>
+  imgs.map((im, i) => {
+    const b = atob(im.src.split(',')[1]),
+      u = new Uint8Array(b.length);
+    for (let j = 0; j < b.length; j++) u[j] = b.charCodeAt(j);
+    return new File([u], `semsem-${sel}${imgs.length > 1 ? '-' + (i + 1) : ''}.png`, { type: 'image/png' });
+  });
+$('rcPrint').onclick = async () => {
+  /* 아이폰·아이패드: window.print()가 반응 없는 경우가 있어 공유 시트(프린트 포함)로 넘김 */
+  if (isIOS()) {
+    const imgs = [...document.querySelectorAll('#rcw img')];
+    if (imgs.length) {
+      try {
+        const files = rcFiles(imgs);
+        if (navigator.canShare && navigator.canShare({ files })) {
+          await navigator.share({ files });
+          return;
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+  }
+  let p = $('prt');
+  if (!p) {
+    p = document.createElement('div');
+    p.id = 'prt';
+    document.body.appendChild(p);
+  }
+  let ps = $('pgsz');
+  if (!ps) {
+    ps = document.createElement('style');
+    ps.id = 'pgsz';
+    document.head.appendChild(ps);
+  }
+  p.className = isSheet() ? '' : 'roll';
+  p.innerHTML = $('rcw').innerHTML;
+  if (isSheet()) {
+    const land = a4Orient === 'landscape',
+      [w, h] = paper === 'letter' ? [215.9, 279.4] : [210, 297];
+    ps.textContent = `@page{size:${paper === 'letter' ? 'letter' : 'A4'} ${land ? 'landscape' : 'portrait'};margin:0}@media print{#prt img{width:${land ? h : w}mm;height:${land ? w : h}mm}}`;
+  } else {
+    /* 감열: 용지 폭(58/80mm) 페이지, 그림은 실제 찍히는 폭(48/72mm)으로 가운데 */
+    const pw = +paper,
+      iw = paper === '80' ? 72 : 48,
+      ims = [...document.querySelectorAll('#rcw img')],
+      h = Math.max(...ims.map(i => i.naturalHeight / i.naturalWidth)) * iw;
+    ps.textContent = `@page{size:${pw}mm ${Math.ceil(h) + 2}mm;margin:0}@media print{#prt.roll img{width:${iw}mm;height:auto;max-width:none;margin:0 auto;break-after:page}}`;
+  }
+  try {
+    window.print();
+  } catch (_) {}
+};
+$('rcSheet').addEventListener('click', e => {
+  if (e.target === $('rcSheet')) $('rcSheet').close();
+});
 /* 이미지 저장: 공유 시트(사진에 저장·프린트)가 되면 그걸로, 안 되면 파일로 내려받기 */
-$('rcSave').onclick=async()=>{const imgs=[...document.querySelectorAll('#rcw img')];if(!imgs.length)return;
- const name=(i)=>`semsem-${sel}${imgs.length>1?'-'+(i+1):''}.png`;
- try{const files=rcFiles(imgs);
-  if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files});return}
-  files.forEach(f=>{const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)})}
- catch(e){if(e&&e.name==='AbortError')return;imgs.forEach((im,i)=>{const a=document.createElement('a');a.href=im.src;a.download=name(i);document.body.appendChild(a);a.click();a.remove()})}};
+$('rcSave').onclick = async () => {
+  const imgs = [...document.querySelectorAll('#rcw img')];
+  if (!imgs.length) return;
+  const name = i => `semsem-${sel}${imgs.length > 1 ? '-' + (i + 1) : ''}.png`;
+  try {
+    const files = rcFiles(imgs);
+    if (navigator.canShare && navigator.canShare({ files })) {
+      await navigator.share({ files });
+      return;
+    }
+    files.forEach(f => {
+      const u = URL.createObjectURL(f),
+        a = document.createElement('a');
+      a.href = u;
+      a.download = f.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 4000);
+    });
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    imgs.forEach((im, i) => {
+      const a = document.createElement('a');
+      a.href = im.src;
+      a.download = name(i);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+  }
+};
 /* 쉬는 날 도장: 주간·한달의 날짜를 길게 누르면 'DAY OFF' 찍기/지우기 */
-let rpT=null,rpXY=null,rpDone=false;
-document.addEventListener('pointerdown',e=>{const g=e.target.closest('#vWeek [data-go],#vMonth [data-go],#dsum .stamp');if(!g)return;rpXY=[e.clientX,e.clientY];clearTimeout(rpT);
- rpT=setTimeout(()=>{const k=g.dataset.go||sel;if(rest[k])delete rest[k];else rest[k]=true;rpDone=true;setTimeout(()=>{rpDone=false},600);if(navigator.vibrate)try{navigator.vibrate(12)}catch(_){}save();render()},500)});
-['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>clearTimeout(rpT)));
-document.addEventListener('pointermove',e=>{if(rpXY&&Math.hypot(e.clientX-rpXY[0],e.clientY-rpXY[1])>10)clearTimeout(rpT)});
-document.addEventListener('click',e=>{if(rpDone){rpDone=false;e.stopPropagation();e.preventDefault()}},true);
-document.addEventListener('contextmenu',e=>{if(e.target.closest('#vWeek [data-go],#vMonth [data-go]'))e.preventDefault()});
+let rpT = null,
+  rpXY = null,
+  rpDone = false;
+document.addEventListener('pointerdown', e => {
+  const g = e.target.closest('#vWeek [data-go],#vMonth [data-go],#dsum .stamp');
+  if (!g) return;
+  rpXY = [e.clientX, e.clientY];
+  clearTimeout(rpT);
+  rpT = setTimeout(() => {
+    const k = g.dataset.go || sel;
+    if (rest[k]) delete rest[k];
+    else rest[k] = true;
+    rpDone = true;
+    if (navigator.vibrate)
+      try {
+        navigator.vibrate(12);
+      } catch (_) {}
+    save();
+    render();
+  }, 500);
+});
+['pointerup', 'pointercancel'].forEach(t =>
+  document.addEventListener(t, () => {
+    clearTimeout(rpT);
+    /* 손을 뗄 때까지 화면 이동을 막고, 떼고 나면 풂 */ if (rpDone)
+      setTimeout(() => {
+        rpDone = false;
+      }, 400);
+  })
+);
+document.addEventListener('pointermove', e => {
+  if (rpXY && Math.hypot(e.clientX - rpXY[0], e.clientY - rpXY[1]) > 10) clearTimeout(rpT);
+});
+document.addEventListener(
+  'click',
+  e => {
+    if (rpDone) {
+      rpDone = false;
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  },
+  true
+);
+document.addEventListener('contextmenu', e => {
+  if (e.target.closest('#vWeek [data-go],#vMonth [data-go]')) e.preventDefault();
+});
 /* 수면 시간 수정 창 (수면 띠를 누르면 열림) */
 /* 수면 시간 수정 창. part='top'(위 수면 띠): 어젯밤 취침 + 오늘 기상 / part='bot'(아래 취침 줄): 오늘 밤 취침
    하루 설정은 그날 {아침 기상, 밤 취침}. 어젯밤 취침은 어제 날짜에 들어 있음 */
-let slpPart='top';
-const slpOwn=(d,k)=>!!(slp.days&&slp.days[d]&&slp.days[d][k]!=null);
-function openSlpSheet(part){slpPart=part==='bot'?'bot':'top';const prev=addD(sel,-1),top=slpPart==='top';
- $('slpBedL').textContent=_t('취침');$('slpWakeL').textContent=_t('기상');$('slpWakeR').hidden=!top;
- $('slpBed2').value=hm(slpOf(top?prev:sel).bed);$('slpWake2').value=hm(slpOf(sel).wake);
- slpSc=(top?(slpOwn(prev,'bed')||slpOwn(sel,'wake')):slpOwn(sel,'bed'))?'day':'all';slpScUI();$('slpSheet').showModal()}
-$('slpClose').onclick=()=>$('slpSheet').close();
-$('slpSheet').addEventListener('click',e=>{if(e.target===$('slpSheet'))$('slpSheet').close()});
-let slpSc='all';const slpScUI=()=>{document.querySelectorAll('#slpScope [data-sc]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sc===slpSc));const d=pd(sel),p=pd(addD(sel,-1)),md=x=>D_.md(x.getMonth(),x.getDate());$('slpDayT').textContent=slpSc==='day'?(slpPart==='top'?_t('{0} 밤 ~ {1} 아침만 바뀌어요. 다른 날은 그대로예요.',md(p),md(d)):_t('{0} 밤만 바뀌어요. 다른 날은 그대로예요.',md(d))):_t('매일 기본으로 쓰는 시간이에요.')};
-$('slpScope').addEventListener('click',e=>{const b=e.target.closest('[data-sc]');if(b){slpSc=b.dataset.sc;slpScUI()}});
-$('slpSave').onclick=()=>{const tv2=v=>{const [a,b]=(v||'').split(':').map(Number);return isNaN(a)?null:a*60+(b||0)};const b=tv2($('slpBed2').value),w=tv2($('slpWake2').value);
- const prev=addD(sel,-1),top=slpPart==='top',bd=top?prev:sel;slp.days=slp.days||{};
- const setD=(d,k,v)=>{const o={...(slp.days[d]||{})};if(v==null)delete o[k];else o[k]=v;if(Object.keys(o).length)slp.days[d]=o;else delete slp.days[d]};
- if(slpSc==='day'){if(b!=null)setD(bd,'bed',b);if(top&&w!=null)setD(sel,'wake',w)}
- else{if(b!=null){slp.bed=b;setD(bd,'bed',null)}if(top&&w!=null){slp.wake=w;setD(sel,'wake',null)}}
- saveSlp();$('slpSheet').close();render()};
-let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(view==='day'){fitH();renderTL()}},150)});
+let slpPart = 'top';
+const slpOwn = (d, k) => !!(slp.days && slp.days[d] && slp.days[d][k] != null);
+function openSlpSheet(part) {
+  slpPart = part === 'bot' ? 'bot' : 'top';
+  const prev = addD(sel, -1),
+    top = slpPart === 'top';
+  $('slpBedL').textContent = _t('취침');
+  $('slpWakeL').textContent = _t('기상');
+  $('slpWakeR').hidden = !top;
+  $('slpBed2').value = hm(slpOf(top ? prev : sel).bed);
+  $('slpWake2').value = hm(slpOf(sel).wake);
+  slpSc = (top ? slpOwn(prev, 'bed') || slpOwn(sel, 'wake') : slpOwn(sel, 'bed')) ? 'day' : 'all';
+  slpScUI();
+  $('slpSheet').showModal();
+}
+$('slpClose').onclick = () => $('slpSheet').close();
+$('slpSheet').addEventListener('click', e => {
+  if (e.target === $('slpSheet')) $('slpSheet').close();
+});
+let slpSc = 'all';
+const slpScUI = () => {
+  document
+    .querySelectorAll('#slpScope [data-sc]')
+    .forEach(b => b.setAttribute('aria-pressed', b.dataset.sc === slpSc));
+  const d = pd(sel),
+    p = pd(addD(sel, -1)),
+    md = x => D_.md(x.getMonth(), x.getDate());
+  $('slpDayT').textContent =
+    slpSc === 'day'
+      ? slpPart === 'top'
+        ? _t('{0} 밤 ~ {1} 아침만 바뀌어요. 다른 날은 그대로예요.', md(p), md(d))
+        : _t('{0} 밤만 바뀌어요. 다른 날은 그대로예요.', md(d))
+      : _t('매일 기본으로 쓰는 시간이에요.');
+};
+$('slpScope').addEventListener('click', e => {
+  const b = e.target.closest('[data-sc]');
+  if (b) {
+    slpSc = b.dataset.sc;
+    slpScUI();
+  }
+});
+$('slpSave').onclick = () => {
+  const tv2 = v => {
+    const [a, b] = (v || '').split(':').map(Number);
+    return isNaN(a) ? null : a * 60 + (b || 0);
+  };
+  const b = tv2($('slpBed2').value),
+    w = tv2($('slpWake2').value);
+  const prev = addD(sel, -1),
+    top = slpPart === 'top',
+    bd = top ? prev : sel;
+  slp.days = slp.days || {};
+  const setD = (d, k, v) => {
+    const o = { ...(slp.days[d] || {}) };
+    if (v == null) delete o[k];
+    else o[k] = v;
+    if (Object.keys(o).length) slp.days[d] = o;
+    else delete slp.days[d];
+  };
+  if (slpSc === 'day') {
+    if (b != null) setD(bd, 'bed', b);
+    if (top && w != null) setD(sel, 'wake', w);
+  } else {
+    if (b != null) {
+      slp.bed = b;
+      setD(bd, 'bed', null);
+    }
+    if (top && w != null) {
+      slp.wake = w;
+      setD(sel, 'wake', null);
+    }
+  }
+  saveSlp();
+  $('slpSheet').close();
+  render();
+};
+let rz;
+addEventListener('resize', () => {
+  clearTimeout(rz);
+  rz = setTimeout(() => {
+    if (view === 'day') {
+      fitH();
+      renderTL();
+    }
+  }, 150);
+});
 /* 언어: 처음 안내와 관리에서 고름. 바꾸면 새로 고침 */
-document.querySelectorAll('.lgSeg [data-lang]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.lang===LANG);b.onclick=()=>setLang(b.dataset.lang)});
-if(LANG==='en'){const b=document.querySelector('#rsz [data-z=letter]');if(b)b.hidden=false}
+document.querySelectorAll('.lgSeg [data-lang]').forEach(b => {
+  b.setAttribute('aria-pressed', b.dataset.lang === LANG);
+  b.onclick = () => setLang(b.dataset.lang);
+});
+if (LANG === 'en') {
+  const b = document.querySelector('#rsz [data-z=letter]');
+  if (b) b.hidden = false;
+}
 /* 사용법 그림: 처음 안내·관리에서 열기. 고른 언어의 그림 4장을 옆으로 넘겨 봄 */
-const showHow=()=>{const w=$('hwr');if(!w.children.length){w.innerHTML=[1,2,3,4].map(i=>`<img src="howto/${LANG}-${i}.webp" alt="${esc(_t('사용법 {0}',i))}" width="810" height="1012" loading="lazy" decoding="async">`).join('');$('hdots').innerHTML='<i></i>'.repeat(4);
-  w.addEventListener('scroll',()=>{const k=Math.round(w.scrollLeft/((w.firstElementChild.offsetWidth||1)+12));[...$('hdots').children].forEach((d,i)=>d.classList.toggle('on',i===k))},{passive:true})}
- w.scrollLeft=0;[...$('hdots').children].forEach((d,i)=>d.classList.toggle('on',i===0));$('howSheet').showModal()};
-$('inHow').onclick=showHow;$('howAgain').onclick=()=>{$('bkSheet').close();showHow()};$('howClose').onclick=()=>$('howSheet').close();
-$('howSheet').addEventListener('click',e=>{if(e.target===$('howSheet'))$('howSheet').close()});
+const showHow = () => {
+  const w = $('hwr');
+  if (!w.children.length) {
+    w.innerHTML = [1, 2, 3, 4]
+      .map(
+        i =>
+          `<img src="howto/${LANG}-${i}.webp" alt="${esc(_t('사용법 {0}', i))}" width="810" height="1012" loading="lazy" decoding="async">`
+      )
+      .join('');
+    $('hdots').innerHTML = '<i></i>'.repeat(4);
+    w.addEventListener(
+      'scroll',
+      () => {
+        const k = Math.round(w.scrollLeft / ((w.firstElementChild.offsetWidth || 1) + 12));
+        [...$('hdots').children].forEach((d, i) => d.classList.toggle('on', i === k));
+      },
+      { passive: true }
+    );
+  }
+  w.scrollLeft = 0;
+  [...$('hdots').children].forEach((d, i) => d.classList.toggle('on', i === 0));
+  $('howSheet').showModal();
+};
+$('inHow').onclick = showHow;
+$('howAgain').onclick = () => {
+  $('bkSheet').close();
+  showHow();
+};
+$('howClose').onclick = () => $('howSheet').close();
+$('howSheet').addEventListener('click', e => {
+  if (e.target === $('howSheet')) $('howSheet').close();
+});

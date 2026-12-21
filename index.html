@@ -27,7 +27,7 @@
    <button class="nb ic" id="mgOpen" aria-label="관리"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M16.27 8.73 L18.24 9.01 L18.24 10.99 L16.27 11.27 L15.33 13.54 L16.53 15.12 L15.12 16.53 L13.54 15.33 L11.27 16.27 L10.99 18.24 L9.01 18.24 L8.73 16.27 L6.46 15.33 L4.88 16.53 L3.47 15.12 L4.67 13.54 L3.73 11.27 L1.76 10.99 L1.76 9.01 L3.73 8.73 L4.67 6.46 L3.47 4.88 L4.88 3.47 L6.46 4.67 L8.73 3.73 L9.01 1.76 L10.99 1.76 L11.27 3.73 L13.54 4.67 L15.12 3.47 L16.53 4.88 L15.33 6.46Z"/><circle cx="10" cy="10" r="2.6"/></svg></button>
   </div>
  </div>
- <div class="tabs" id="tabs"><button data-v="day">하루</button><button data-v="clock">시계</button><button data-v="week">주간</button><button data-v="month">한달</button></div>
+ <div class="tabs" id="tabs"><button data-v="day">하루</button><button data-v="clock" aria-label="시계"><svg class="tbi" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.5"/><path d="M9 4.8V9l3 1.8"/></svg></button><button data-v="week">주간</button><button data-v="month">한달</button></div>
  <div class="wkr"><button class="nb ar" id="prev" aria-label="이전 주"><svg width="18" height="18" viewBox="0 0 20 20"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><div class="week" id="week"></div><div class="wkn" id="wkn" hidden></div><button class="nb ar" id="next" aria-label="다음 주"><svg width="18" height="18" viewBox="0 0 20 20"><path d="m7.5 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
  </div>
  <section id="vDay">
@@ -49,14 +49,19 @@
   <div class="seg" id="kind"><button type="button" class="chip" data-k="ev">일정</button><button type="button" class="chip" data-k="td">할 일</button></div>
   <label class="lbl" for="fT">제목</label>
   <div class="trow"><input class="fld" id="fT" autocomplete="off" placeholder="무엇을 할까요?"><button type="button" class="stb" id="fStar" aria-pressed="false" aria-label="중요 표시">★ 중요</button></div>
-  <span class="lbl" id="lT">날짜 · 시작 · 종료</span>
-  <div class="tm3">
-   <input class="fld" id="fD" type="date" aria-label="날짜">
-   <div class="fld tin" id="fS" role="group" aria-label="시작 시각"><input inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="00" aria-label="시작 시"><span>:</span><input inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="00" aria-label="시작 분"></div>
-   <div class="fld tin" id="fE" role="group" aria-label="종료 시각"><input inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="00" aria-label="종료 시"><span>:</span><input inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="00" aria-label="종료 분"></div>
+  <label class="lbl" for="fD">날짜</label>
+  <input class="fld" id="fD" type="date" aria-label="날짜">
+  <div class="tm2">
+   <div><span class="lbl" id="lT">시작</span>
+    <div class="fld tin" id="fS" role="group" aria-label="시작 시각"><input inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="00" aria-label="시작 시"><span>:</span><input inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="00" aria-label="시작 분"></div>
+   </div>
+   <div id="wE"><span class="lbl">종료</span>
+    <div class="fld tin" id="fE" role="group" aria-label="종료 시각"><input inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="00" aria-label="종료 시"><span>:</span><input inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="00" aria-label="종료 분"></div>
+   </div>
   </div>
   <span class="lbl">반복</span>
   <div class="seg rep" id="rep"><button type="button" class="chip" data-r="">안 함</button><button type="button" class="chip" data-r="d">매일</button><button type="button" class="chip" data-r="wd">평일</button><button type="button" class="chip" data-r="we">주말</button><button type="button" class="chip" data-r="w">매주</button></div>
+  <div class="repTo" id="repToW" hidden><span class="lbl">반복 기간</span><div class="repToR"><div class="seg" id="repEnd"><button type="button" class="chip" data-e="">계속</button><button type="button" class="chip" data-e="d">날짜까지</button></div><input class="fld" type="date" id="fRepTo" aria-label="반복 끝나는 날" hidden></div></div>
   <span class="lbl" hidden>카테고리</span>
   <div class="cats" id="cats" hidden></div>
   <div id="parW"><span class="lbl">어느 일정 안의 할 일?</span><div class="pars" id="pars"></div></div>
@@ -91,22 +96,33 @@
 <dialog class="sheet mgsh" id="bkSheet" aria-labelledby="bkT">
  <div class="grab" aria-hidden="true"></div>
  <div class="sh-head"><h2 id="bkT" tabindex="-1" autofocus>관리</h2><button type="button" class="lk" id="bkClose">닫기</button></div>
-
  <section class="mgs">
-  <h3>언어</h3>
-  <div class="slpMode lgSeg" role="group" aria-label="언어"><button data-lang="ko">한국어</button><button data-lang="en">English</button><button data-lang="ja">日本語</button></div>
+  <div class="mgr"><span>언어</span><div class="slpMode lgSeg" role="group" aria-label="언어"><button data-lang="ko">한국어</button><button data-lang="en">English</button><button data-lang="ja">日本語</button></div></div>
  </section>
  <section class="mgs">
-  <h3>수면</h3>
-  <div class="mgr"><span>수면 띠</span><div class="slpMode" id="slpMode"><button data-sm="fold">표시</button><button data-sm="off">끄기</button></div></div>
+  <div class="mgr"><span>수면 시간</span><div class="slpMode" id="slpMode"><button data-sm="fold">표시</button><button data-sm="off">끄기</button></div></div>
   <div class="mgr"><label for="slpBed">취침</label><input type="time" id="slpBed" step="900"></div>
   <div class="mgr"><label for="slpWake">기상</label><input type="time" id="slpWake" step="900"></div>
  </section>
-
- <section class="mgs mgbk">
-  <h3>백업 · 다른 기기로 옮기기</h3>
-  <p class="mgd"><span class="ln">기록은 내 기기에만 저장돼요.</span><span class="ln">내보내 두면 불러올 수 있어요.</span></p>
-  <div class="mg2"><button type="button" class="btn pri" id="bkOut"><span class="m">내보내기</span></button><label class="btn" id="bkInL">가져오기<input type="file" id="bkFile" accept=".json,application/json" hidden></label></div>
+ <section class="mgs">
+  <button type="button" class="mgRow" id="bvOpen"><span>백업 · 다른 기기로 옮기기</span></button>
+  <button type="button" class="mgRow" id="calOpen"><span>캘린더로 보내기</span></button>
+  <button type="button" class="mgRow" id="cinOpen"><span>캘린더에서 가져오기</span></button>
+ </section>
+ <section class="mgs">
+  <button type="button" class="mgRow" id="howAgain"><span>사용법 보기</span></button>
+  <button type="button" class="mgRow" id="inAgain"><span>처음 안내 다시 보기</span></button>
+ </section>
+ <section class="mgs">
+  <button type="button" class="mgRow clr danger">모두 지우기</button>
+ </section>
+</dialog>
+<dialog class="sheet mgsh" id="bvSheet" aria-labelledby="bvT">
+ <div class="grab" aria-hidden="true"></div>
+ <div class="sh-head"><h2 id="bvT" tabindex="-1" autofocus>백업 · 다른 기기로 옮기기</h2><button type="button" class="lk" id="bvClose">닫기</button></div>
+ <div class="mgbk">
+  <p class="mgd"><span class="ln">기록은 내 기기에만 저장돼요.</span><span class="ln">저장해 두면 불러올 수 있어요.</span></p>
+  <div class="mg2"><button type="button" class="btn pri" id="bkOut"><span class="m">백업 저장</span></button><label class="btn" id="bkInL">백업 불러오기<input type="file" id="bkFile" accept=".json,application/json" hidden></label></div>
   <p class="mgd" id="bkInfo"></p>
   <div id="bkAsk" hidden class="mgask">
    <p class="mgd" id="bkAskT"></p>
@@ -114,17 +130,51 @@
    <p class="mgd">합치기는 지금 기록에 없는 것만 더하고, 바꾸기는 지금 기록을 지우고 파일로 바꿔요.</p>
   </div>
   <details class="mgx"><summary>다른 기기로 옮기는 법</summary>
-   <ol><li>보내는 기기에서 <b>내보내기</b> → 에어드롭·메일·메신저로 파일 보내기</li><li>받는 기기에서 <b>가져오기</b> → <b>합치기</b></li></ol>
+   <ol><li>보내는 기기에서 <b>백업 저장</b> → 에어드롭·메일·메신저로 파일 보내기</li><li>받는 기기에서 <b>백업 불러오기</b> → <b>합치기</b></li></ol>
    <p>서버를 쓰지 않아서 자동으로 맞춰지지는 않아요.</p>
   </details>
- </section>
-
- <section class="mgs">
-  <h3>데이터</h3>
-  <button type="button" class="mgRow" id="inAgain">처음 안내 다시 보기<small>홈 화면 추가 · 저장 방식 · 백업 안내</small></button>
-  <button type="button" class="mgRow" id="howAgain">사용법 보기<small>그림 4장으로 보는 기능 안내</small></button>
-  <button type="button" class="mgRow clr danger">모두 지우기<small>일정 · 할 일 · 덤프 · 메모를 전부 지워요</small></button>
- </section>
+ </div>
+</dialog>
+<dialog class="sheet mgsh" id="calSheet" aria-labelledby="calT">
+ <div class="grab" aria-hidden="true"></div>
+ <div class="sh-head"><h2 id="calT" tabindex="-1" autofocus>캘린더로 보내기</h2><button type="button" class="lk" id="calClose">닫기</button></div>
+ <div class="slpMode calSeg" id="calRange"><button type="button" data-cr="w">이번 주</button><button type="button" data-cr="n">다음 주</button><button type="button" data-cr="m">이번 달</button><button type="button" data-cr="x">직접</button></div>
+ <div class="tm2 calDay" id="calDay" hidden>
+  <div><label class="lbl" for="calA">시작</label><input class="fld" id="calA" type="date"></div>
+  <div><label class="lbl" for="calB">종료</label><input class="fld" id="calB" type="date"></div>
+ </div>
+ <p class="mgd" id="calInfo" aria-live="polite"></p>
+ <button type="button" class="btn pri calGo" id="calMake"><span class="m">캘린더에 넣기</span></button>
+ <details class="calH"><summary>넣는 방법</summary>
+  <div class="calSrc" role="group"><button type="button" data-cs="a">애플 캘린더</button><button type="button" data-cs="g">구글 캘린더</button></div>
+  <ol class="calG"><li data-cg="g"><span><em>처음 한 번만</em><span>아이폰 설정 → 앱 → 캘린더 → 캘린더 계정에 구글 추가</span></span></li><li><span><span>캘린더에 넣기를 누르고 파일 열기</span></span></li><li data-cg="a"><span><span>모두 추가 누르고 애플 캘린더 고르기</span></span></li><li data-cg="g"><span><span>모두 추가 누르고 구글 캘린더 고르기</span></span></li></ol>
+  <p class="mgd calTip" data-cg="g">컴퓨터는 calendar.google.com → 설정 → 가져오기</p>
+ </details>
+ <p class="mgd calTip">로그인 없음. 누를 때만 옮김, 자동 동기화 아님</p>
+</dialog>
+<dialog class="sheet mgsh" id="cinSheet" aria-labelledby="cinTt">
+ <div class="grab" aria-hidden="true"></div>
+ <div class="sh-head"><h2 id="cinTt" tabindex="-1" autofocus>캘린더에서 가져오기</h2><button type="button" class="lk" id="cinClose">닫기</button></div>
+ <div class="calSrc" role="group"><button type="button" data-cs="a">애플 캘린더</button><button type="button" data-cs="g">구글 캘린더</button></div>
+ <ol class="stp" id="cinG">
+  <li data-cg="g"><span><b>아이폰에 구글 추가</b><small>처음 한 번만 · 설정 → 앱 → 캘린더 → 캘린더 계정</small></span></li>
+  <li><span><b>단축어 받기</b><small>처음 한 번만</small></span><a class="pil" id="scGet" href="semsem-calendar.shortcut" download="셈셈 캘린더 고르기.shortcut">받기</a></li>
+  <li><span><b>캘린더 고르기</b></span><a class="pil" id="cinRun" href="shortcuts://run-shortcut?name=%EC%85%88%EC%85%88%20%EC%BA%98%EB%A6%B0%EB%8D%94%20%EA%B3%A0%EB%A5%B4%EA%B8%B0">열기</a></li>
+  <li><span><b>고른 일정 붙여넣기</b></span><button type="button" class="pil" id="cinPaste">붙여넣기</button></li>
+ </ol>
+ <div class="stp cinF"><div><span><b>파일로 가져오기</b><small data-cg="g">구글 캘린더 설정 → 내보내기 → 압축 풀기</small><small data-cg="a">.ics 파일</small></span><label class="pil">고르기<input type="file" id="cinFile" accept=".ics,text/calendar" hidden></label></div></div>
+ <textarea class="fld" id="cinT" rows="3" placeholder="여기에 붙여넣기" aria-label="복사한 일정" hidden></textarea>
+ <div id="cinOut" hidden>
+  <div class="tm2 calDay" id="cinDay">
+   <div><label class="lbl" for="cinA">시작</label><input class="fld" id="cinA" type="date"></div>
+   <div><label class="lbl" for="cinB">종료</label><input class="fld" id="cinB" type="date"></div>
+  </div>
+  <div class="cinH"><p class="mgd" id="cinInfo" aria-live="polite"></p><button type="button" class="lk" id="cinAll" hidden>모두 빼기</button></div>
+  <ul class="cinL" id="cinL"></ul>
+  <button type="button" class="btn pri calGo" id="cinGo" hidden><span class="m" id="cinGoT">셈셈에 넣기</span></button>
+  <button type="button" class="lk" id="cinUn" hidden>방금 넣은 것 되돌리기</button>
+ </div>
+ <p class="mgd calTip">로그인 없음. 누를 때만 옮김, 자동 동기화 아님</p>
 </dialog>
 <dialog class="sheet how" id="howSheet" aria-labelledby="howT">
  <div class="sh-head"><h2 id="howT" tabindex="-1" autofocus>사용법</h2><button type="button" class="lk" id="howClose">닫기</button></div>
@@ -133,7 +183,7 @@
   <span>· 빈 곳을 눌러 적어요 (왼쪽은 일정, 오른쪽은 할 일)</span>
   <span>· 일정을 추가할 때 세부 할 일도 같이 적을 수 있어요</span>
   <span>· 일정과 할 일을 길게 눌러 옮겨요 (덤프도!)</span>
-  <span>· 수면 띠를 눌러 취침·기상 시간도 바꿀 수 있어요</span>
+  <span>· 하루에서 수면 시간을 눌러 취침·기상도 바꿀 수 있어요</span>
   <span>· 쉬는 날엔 도장! (주간·한달에서 날짜를 길게 눌러요)</span>
   <span>· '영수증'을 눌러 뽑아서 다이어리에 붙여요</span>
  </div>
@@ -145,7 +195,7 @@
  <ol class="inl">
   <li id="inHome"><b>홈 화면에 추가해 주세요</b><span><span class="ln">아이폰: 사파리 공유 → 홈 화면에 추가</span><span class="ln">안드로이드: 크롬 메뉴(⋮) → 홈 화면에 추가</span><span class="ln">브라우저에서만 쓰면 기록이 지워질 수 있어요.</span></span></li>
   <li><b>기록은 내 기기에만 저장돼요</b><span>가입 없이 쓰고, 나만 볼 수 있어요.</span></li>
-  <li><b>가끔 백업해 두세요</b><span>⚙︎ 관리 → 내보내기. 앱을 지우면 기록도 지워져요.</span></li>
+  <li><b>가끔 백업해 두세요</b><span>관리(⚙︎) → 백업 저장. 앱을 지우면 기록도 지워져요.</span></li>
  </ol>
  <div class="rbtns"><button type="button" class="btn" id="inHow"><span class="m">사용법 보기</span></button><button type="button" class="btn pri" id="inGo"><span class="m">시작하기</span></button></div>
 </dialog>
@@ -163,6 +213,8 @@
 <script src="js/edit.js"></script>
 <script src="js/print.js"></script>
 <script src="js/manage.js"></script>
+<script src="js/ics.js"></script>
+<script src="js/calin.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

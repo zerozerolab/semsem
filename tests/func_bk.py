@@ -7,7 +7,7 @@ with sync_playwright() as p:
     ctx=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,accept_downloads=True)
     pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.add_init_script("try{localStorage.setItem('semsem.intro','1');localStorage.setItem('semsem.lang','ko')}catch(e){}");pg.goto(URL);pg.wait_for_timeout(300)
-    pg.click('#mgOpen');pg.wait_for_timeout(200);pg.screenshot(path='/tmp/bk1.png')
+    pg.click('#mgOpen');pg.click('#bvOpen');pg.wait_for_timeout(200);pg.screenshot(path='/tmp/bk1.png')
     pg.evaluate("navigator.canShare=undefined")
     with pg.expect_download() as d: pg.click('#bkOut')
     path=d.value.path();data=json.load(open(path));print(d.value.suggested_filename,len(data['items']))
