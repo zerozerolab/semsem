@@ -422,9 +422,29 @@ const scOK = () => {
 /* 다음에 누를 버튼만 검게 */
 const cinStep = n =>
   [$('scGet'), $('cinRun'), $('cinPaste')].forEach((e, i) => e.classList.toggle('on', i === n));
-$('scGet').addEventListener('click', () => {
+/* 아이폰은 서버가 알려주는 파일 종류를 보고 '.html'을 붙여 버리기도 함. 그래서 받은 내용을 '그냥 파일'로 다시 감싸서 내려받게 함 */
+$('scGet').addEventListener('click', async e => {
   scSet();
   cinStep(1);
+  const a = e.currentTarget;
+  if (a.dataset.raw) return;
+  e.preventDefault();
+  try {
+    const r = await fetch(a.getAttribute('href'));
+    if (!r.ok) throw 0;
+    const u = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'application/octet-stream' })),
+      t = document.createElement('a');
+    t.href = u;
+    t.download = a.getAttribute('download');
+    document.body.append(t);
+    t.click();
+    t.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 60000);
+  } catch (_) {
+    a.dataset.raw = '1';
+    a.click();
+    delete a.dataset.raw;
+  }
 });
 $('cinRun').addEventListener('click', () => {
   scSet();

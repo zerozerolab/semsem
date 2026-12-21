@@ -1,7 +1,7 @@
 {
 "manage": "e9ffc4e5c010",
 "view_day": "10ddc218e3d0",
-"view_clock": "2e7a7ac9b123",
+"view_clock": "d3bd44c76034",
 "view_week": "7bbd3b354e1b",
 "view_month": "4170eea47d5a",
 "day_sleep_open": "fea04e769cb1",
@@ -82,27 +82,27 @@
 ],
 "sheet_day": "aadd109b05f9",
 "rc_clock_rc_a4_1_a5": [
-"bb269737df16",
+"c41d4a25480a",
 "1장 · 18cm씩 나눔 · 점선대로 오리기",
 "세로로 인쇄"
 ],
 "rc_clock_rc_a4_1_b6": [
-"ecaf3b37ea67",
+"0654685389c8",
 "1장 · 15.5cm씩 나눔 · 점선대로 오리기",
 "세로로 인쇄"
 ],
 "rc_clock_rc_a4_1_a6": [
-"c8c0a41e8643",
+"abe61e61c52a",
 "1장 · 12cm씩 나눔 · 점선대로 오리기",
 "세로로 인쇄"
 ],
 "rc_clock_rc_58_1_a5": [
-"8a312749d48c",
+"629e4d72cfd7",
 "58mm 용지 폭에 맞춤",
 "세로로 인쇄"
 ],
 "rc_clock_rc_80_1_a5": [
-"b7a0afe6498f",
+"49b50fe0a7c7",
 "80mm 용지 폭에 맞춤",
 "세로로 인쇄"
 ],

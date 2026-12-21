@@ -299,8 +299,8 @@ function drawClockC(x, X0, Y0, S) {
     );
   };
   /* 넓은 칸은 화면 시계와 같은 자리(보이는 모양의 가운데) */
-  const mid = (a, b) => {
-    const [u, v] = midOf(a, b);
+  const mid = (a, b, f = midOf) => {
+    const [u, v] = f(a, b);
     return [X0 + (C + (+u - 180)) * S, Y0 + (C + (+v - 180)) * S];
   };
   /* 일정 칸: 겹치면 한 칸으로 묶음 */
@@ -368,7 +368,7 @@ function drawClockC(x, X0, Y0, S) {
   /* zzZ: 가장 긴 수면 칸(1시간 이상)에만. 글자 무게 가운데를 칸 가운데에 */
   const slM = slP.reduce((m, v) => (!m || v[1] - v[0] > m[1] - m[0] ? v : m), null);
   if (slM && slM[1] - slM[0] >= 60) {
-    const [zx, zy] = mid(slM[0], slM[1]),
+    const [zx, zy] = mid(slM[0], slM[1], zzOf),
       Z = [
         [9, 'z', 0],
         [12, 'z', -2],

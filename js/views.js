@@ -296,6 +296,14 @@ const midOf = (a, b) => {
     ? [x.toFixed(2), y.toFixed(2)]
     : pt((RO + RI) / 2, (a + b) / 2);
 };
+/* zzZ 자리: 넓은 수면 칸(4시간 이상)은 부채꼴 넓이의 무게중심. 띠 밖으로는 안 나가게 */
+const zzOf = (a, b) => {
+  const r0 = (RO + RI) / 2;
+  if (b - a < 240) return pt(r0, (a + b) / 2);
+  const h = ((b - a) / 1440) * Math.PI,
+    rc = (((2 / 3) * (RO ** 3 - RI ** 3)) / (RO ** 2 - RI ** 2)) * (Math.sin(h) / h);
+  return pt(Math.min(RO - 14, Math.max(RI + 14, rc)), (a + b) / 2);
+};
 /* 시계의 수면 칸(화면·영수증 같이 씀). '수면·잠' 일정은 합치고, 다른 일정과 겹치는 시간은 뺀 나머지 */
 const slpSlots = evs => {
   const slE = slp.mode === 'off' ? [] : evs.filter(isSleepEv),
@@ -383,7 +391,7 @@ function renderClock() {
     s += `<path class="arc a-line" data-slp="top" d="${seg(x[0], x[1], RO, RI)}"><title>${_t('수면 시간')}</title></path>`;
     /* 가장 긴 칸에만 zzZ. 너무 얇으면 글자 없이 칸만. 큰 Z 쪽으로 쏠려 보여 글자 무게 중심을 칸 가운데에 맞춤 */
     if (x === slM && x[1] - x[0] >= 60) {
-      const [zx, zy] = midOf(x[0], x[1]);
+      const [zx, zy] = zzOf(x[0], x[1]);
       lab += `<text class="el" data-slp="top" x="${+zx - 1.8}" y="${+zy + 7.2}" text-anchor="middle" style="font-weight:800"><tspan font-size="9">z</tspan><tspan font-size="12" dx="1" dy="-2">z</tspan><tspan font-size="15" dx="1" dy="-2">Z</tspan></text>`;
     }
   });
