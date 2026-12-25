@@ -246,9 +246,9 @@ $('rcPrint').onclick = async () => {
       [w, h] = paper === 'letter' ? [215.9, 279.4] : [210, 297];
     ps.textContent = `@page{size:${paper === 'letter' ? 'letter' : 'A4'} ${land ? 'landscape' : 'portrait'};margin:0}@media print{#prt img{width:${land ? h : w}mm;height:${land ? w : h}mm}}`;
   } else {
-    /* 감열: 용지 폭(58/80mm) 페이지, 그림은 실제 찍히는 폭(48/72mm)으로 가운데 */
+    /* 감열: 용지 폭(53/58/80mm) 페이지, 그림은 실제 찍히는 폭(53/48/72mm)으로 가운데 */
     const pw = +paper,
-      iw = paper === '80' ? 72 : 48,
+      iw = rollMM(),
       ims = [...document.querySelectorAll('#rcw img')],
       h = Math.max(...ims.map(i => i.naturalHeight / i.naturalWidth)) * iw;
     ps.textContent = `@page{size:${pw}mm ${Math.ceil(h) + 2}mm;margin:0}@media print{#prt.roll img{width:${iw}mm;height:auto;max-width:none;margin:0 auto;break-after:page}}`;

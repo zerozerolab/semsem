@@ -476,7 +476,7 @@ function drawClockC(x, X0, Y0, S) {
 function drawReceipt(W = 240, sc = 1.6, vv) {
   /* W = 논리 폭. 실제 점 수 = W*sc. 58mm 감열(384점)은 240×1.6 → 본문 글씨가 약 2.6mm로 실제 영수증 글씨 크기 */
   const L = rcLines(vv),
-    P = 12,
+    P = rollPad(),
     F = PF,
     TC = 44,
     NW = W < RW58 * 0.85,
@@ -963,7 +963,7 @@ const FOOT = 8 + 13 + 44 + 4;
 /* 타임라인 */
 function drawFlow(W, sc) {
   const { evs, tds, loose } = dayData(),
-    P = 12,
+    P = rollPad(),
     LX = P + 5,
     TX = P + 16,
     NX = P + 50,
@@ -1069,7 +1069,7 @@ function drawFlow(W, sc) {
 /* 한 일 정리 */
 function drawReview(W, sc) {
   const { evs, tds } = dayData(),
-    P = 12,
+    P = rollPad(),
     G = 10,
     CW = (W - P * 2 - G) / 2,
     FZ = 10.5,
@@ -1177,7 +1177,13 @@ function drawReview(W, sc) {
   o.cv._brk = brk;
   return o.cv;
 }
-/* 출력 규격: 58mm(384점) · 80mm(576점) 감열 / A4는 300dpi에 58mm 폭으로 잘라 여러 단 배치 */
+/* 출력 규격: 53mm · 58mm(384점) · 80mm(576점) 감열 / A4는 300dpi에 58mm 폭으로 잘라 여러 단 배치 */
+/* 감열 용지별 실제 찍히는 폭(mm). 58·80은 일반 감열 프린터 기준(48mm·72mm).
+   53은 샌디마로 등 53mm 라벨 프린터. 실물 측정 전 임시로 53mm 전체 폭(300dpi 기기 기준) */
+const ROLL = { 53: 53, 58: 48, 80: 72 };
+const rollMM = () => ROLL[paper] || 48;
+/* 그림 안쪽 양옆 여백(논리 px). 53mm 라벨 프린터는 앱이 여백을 따로 두므로 거의 없앰(약 0.8mm). 나머지는 12 */
+const rollPad = () => (paper === '53' ? 4 : 12);
 const DEF_PAPER = LANG === 'en' ? 'letter' : 'a4';
 let paper = DEF_PAPER;
 try {
@@ -1378,10 +1384,10 @@ function showReceipt() {
   const days = n > 1 ? _t('{0}일 · ', n) : '';
   let cvs;
   if (fm !== 'rc') {
-    /* 실제 인쇄 폭: A4는 영수증과 같은 5.8cm(300dpi), 감열 58→1152px, 80→1728px. 글씨는 PRINT_SCALE 배 */
+    /* 실제 인쇄 폭: A4는 영수증과 같은 5.8cm(300dpi), 감열은 찍히는 폭 1mm당 24px(58→1152px, 53→1272px, 80→1728px). 글씨는 PRINT_SCALE 배 */
     const dw = DIARY[diary].w,
-      PW = Math.round((paper === '80' ? 360 : a4 ? (240 * dw) / 58 : 240) / PRINT_SCALE),
-      OUT = a4 ? Math.round((dw * 300) / 25.4) : paper === '80' ? 1728 : 1152;
+      PW = Math.round((a4 ? (240 * dw) / 58 : (240 * rollMM()) / 48) / PRINT_SCALE),
+      OUT = a4 ? Math.round((dw * 300) / 25.4) : rollMM() * 24;
     const cs = forDays(n, () => (fm === 'flow' ? drawFlow : drawReview)(PW, OUT / PW));
     if (a4) {
       cvs = a4Fit(cs, dw);
@@ -1398,8 +1404,8 @@ function showReceipt() {
     }
   } else {
     const dw = DIARY[diary].w,
-      W = a4 ? Math.round((RW58 * dw) / 58) : paper === '80' ? RW80 : RW58,
-      sc = a4 ? Math.round((dw * 300) / 25.4) / W : (paper === '80' ? 1728 : 1152) / W;
+      W = a4 ? Math.round((RW58 * dw) / 58) : Math.round((240 * rollMM()) / 48 / PRINT_SCALE),
+      sc = a4 ? Math.round((dw * 300) / 25.4) / W : (rollMM() * 24) / W;
     const cs = forDays(n, () => drawReceipt(W, sc));
     if (a4) {
       cvs = a4Pages(cs);
