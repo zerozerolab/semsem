@@ -1286,7 +1286,7 @@ function packA4(pieces, M, G) {
 /* A4 모아 찍기: 영수증 창에서 고른 날들(하루·시계 화면의 영수증, 낱장 용지). 창을 열 때마다 보던 날 하나로 시작.
    그리는 동안만 sel을 바꿨다 되돌림 */
 let pickDays = [sel],
-  pickWk = ymd(weekStart(sel));
+  pickMo = sel.slice(0, 8) + '01';
 const forDates = (ds, fn) => {
   const keep = sel,
     out = [];
@@ -1419,7 +1419,7 @@ function showReceipt() {
     ds = multi ? pickDays : [sel];
   $('rfmW').hidden = !dayish;
   $('rwkW').hidden = view !== 'week';
-  $('rdpW').hidden = $('rdpH').hidden = !multi;
+  $('rdpW').hidden = !multi;
   if (multi) renderPick();
   $('rdiW').hidden = !a4;
   const pr = (id, k, v) =>
@@ -1484,44 +1484,48 @@ function showReceipt() {
     .join('');
   oriNote();
 }
-/* 날짜 고르기(한 주 한 줄): 누르거나 가로로 스르륵 끌어서 여러 날. 처음 닿은 날이 고르기인지 빼기인지 정함.
+/* 날짜 고르기(작은 월 달력): 누르거나 스르륵 끌어서 여러 날. 끌면 처음 닿은 날부터 지금 닿은 날까지 날짜 순서로 한꺼번에.
+   처음 닿은 날이 고르기인지 빼기인지 정함. 달력 칸 위에서는 끌기가 먼저라 창 스크롤은 달력 밖에서.
    끄는 동안은 칸 표시만 바꾸고, 손을 떼면 미리보기를 다시 그림. 적어도 하루는 남김 */
 function renderPick() {
-  const st = pd(pickWk),
-    en = pd(addD(pickWk, 6));
-  let h = '';
-  for (let i = 0; i < 7; i++) {
-    const k = addD(pickWk, i),
-      d = pd(k);
-    h += `<button type="button" data-d="${k}" aria-pressed="${pickDays.includes(k)}"><small>${WDS[d.getDay()]}</small><b>${d.getDate()}</b></button>`;
+  const m0 = pd(pickMo),
+    lead = (m0.getDay() + 6) % 7,
+    last = new Date(m0.getFullYear(), m0.getMonth() + 1, 0).getDate();
+  $('rdpH').textContent = `${m0.getFullYear()}.${m0.getMonth() + 1}`;
+  $('rdpWd').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(i => `<b>${WDS[i]}</b>`).join('');
+  let h = '<i></i>'.repeat(lead);
+  for (let d = 1; d <= last; d++) {
+    const k = pickMo.slice(0, 8) + String(d).padStart(2, '0');
+    h += `<button type="button" data-d="${k}" aria-pressed="${pickDays.includes(k)}"><span>${d}</span></button>`;
   }
   $('rdp').innerHTML = h;
-  $('rdpH').textContent = `${st.getFullYear()}.${st.getMonth() + 1}.${st.getDate()} – ${en.getMonth() + 1}.${en.getDate()}`;
 }
 let pickDrag = null;
-const pickSet = (b, on) => {
-  const k = b.dataset.d,
-    has = pickDays.includes(k);
-  if (on && !has) pickDays.push(k);
-  else if (!on && has && pickDays.length > 1) pickDays = pickDays.filter(x => x !== k);
-  else return;
-  pickDays.sort();
-  b.setAttribute('aria-pressed', pickDays.includes(k));
+const pickPaint = to => {
+  const { from, on, base } = pickDrag,
+    [lo, hi] = from < to ? [from, to] : [to, from],
+    set = new Set(base);
+  for (let k = lo; k <= hi; k = addD(k, 1)) on ? set.add(k) : set.delete(k);
+  if (!set.size) set.add(from);
+  pickDays = [...set].sort();
+  $('rdp')
+    .querySelectorAll('button[data-d]')
+    .forEach(b => b.setAttribute('aria-pressed', pickDays.includes(b.dataset.d)));
 };
 $('rdp').addEventListener('pointerdown', e => {
   const b = e.target.closest('button[data-d]');
   if (!b) return;
   e.preventDefault();
-  pickDrag = { on: b.getAttribute('aria-pressed') !== 'true', id: e.pointerId };
+  pickDrag = { from: b.dataset.d, on: b.getAttribute('aria-pressed') !== 'true', base: pickDays.slice(), id: e.pointerId };
   try {
     $('rdp').setPointerCapture(e.pointerId);
   } catch (_) {}
-  pickSet(b, pickDrag.on);
+  pickPaint(b.dataset.d);
 });
 $('rdp').addEventListener('pointermove', e => {
   if (!pickDrag || e.pointerId !== pickDrag.id) return;
   const b = document.elementFromPoint(e.clientX, e.clientY)?.closest('#rdp button[data-d]');
-  if (b) pickSet(b, pickDrag.on);
+  if (b) pickPaint(b.dataset.d);
 });
 const pickEnd = () => {
   if (!pickDrag) return;
@@ -1531,9 +1535,11 @@ const pickEnd = () => {
 $('rdp').addEventListener('pointerup', pickEnd);
 $('rdp').addEventListener('pointercancel', pickEnd);
 $('rdpW').addEventListener('click', e => {
-  const b = e.target.closest('.wkn');
+  const b = e.target.closest('.mcn');
   if (!b) return;
-  pickWk = addD(pickWk, +b.dataset.m);
+  const d = pd(pickMo);
+  d.setMonth(d.getMonth() + +b.dataset.m);
+  pickMo = ymd(d);
   renderPick();
 });
 $('rwk').addEventListener('click', e => {
@@ -1585,7 +1591,7 @@ const fontReady = () => {
 document.addEventListener('click', e => {
   if (e.target.closest('.rcb')) {
     pickDays = [sel];
-    pickWk = ymd(weekStart(sel));
+    pickMo = sel.slice(0, 8) + '01';
     $('rcSheet').showModal();
     fontReady().then(showReceipt);
   }
