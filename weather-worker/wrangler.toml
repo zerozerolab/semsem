@@ -7,3 +7,24 @@ workers_dev = true
 # 요청 기록 끄기
 [observability]
 enabled = false
+
+# 1) 칸별 예보 저장 (KV). id는 비밀 아님: 사용자가 만든 KV의 ID로 바꿈
+[[kv_namespaces]]
+binding = "WX"
+id = "KV_ID_HERE"
+
+# 2) 횟수 제한 (무료). 접속당 1분 20번
+[[ratelimits]]
+name = "RL_IP"
+namespace_id = "7301"
+  [ratelimits.simple]
+  limit = 20
+  period = 60
+
+# 기상청으로 새로 묻는 건 지역마다 1분 60번
+[[ratelimits]]
+name = "RL_UP"
+namespace_id = "7302"
+  [ratelimits.simple]
+  limit = 60
+  period = 60

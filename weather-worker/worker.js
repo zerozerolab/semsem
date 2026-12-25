@@ -2,12 +2,33 @@
    - 기상청 단기예보(공공데이터포털) 키는 여기 비밀값(KMA_KEY)에만. 앱에는 키 없음
    - 받는 것: 기상청 격자 칸 번호(nx, ny)뿐. 위도·경도·기기 정보는 받지 않음
    - 셈셈 주소(ALLOW)에서 온 요청만 응답. 그 밖의 웹사이트는 403
-   - 기록 안 남김: console 출력 없음, 저장소(KV·D1) 안 씀. 같은 칸·같은 발표 시각은 잠깐 기억해 기상청 호출 수를 줄임
+   - 기록 안 남김: console 출력 없음. 저장하는 건 칸별 공개 예보뿐(KV), IP·위치는 저장 안 함
+   - 호출 수 지키기 (2026-12-26 사용자 요청 1·2번):
+     1) 같은 칸·같은 발표는 KV에 저장해 두고 재사용 → 기상청에는 칸마다 하루 1~2번만 물음
+     2) 횟수 제한: 같은 접속(IP를 해시한 값)당 1분 20번, 기상청으로 새로 묻는 건 지역마다 1분 60번. 넘으면 429
    - 주의: Origin 확인은 다른 웹사이트가 이 서버를 쓰는 것을 막을 뿐, 직접 만든 요청까지 막지는 못함.
      그래도 키는 밖으로 안 나가고, 응답은 누구나 볼 수 있는 공개 예보뿐 */
 const ALLOW = ['https://zerozerolab.github.io'];
 const API = 'https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst';
-const mem = new Map(); /* 같은 서버 인스턴스 안에서만 잠깐 기억 */
+const mem = new Map(); /* 같은 서버 인스턴스 안에서만 잠깐 기억 (KV 앞의 첫 단계) */
+const TTL = 26 * 3600; /* 저장 기간(초): 다음 날 발표가 나오면 어차피 새 열쇠 */
+
+/* IP는 그대로 쓰지 않고 해시 앞부분만 횟수 제한 열쇠로 (저장 안 함) */
+async function who(req) {
+  const ip = req.headers.get('CF-Connecting-IP') || '';
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('semsem-wx:' + ip));
+  return [...new Uint8Array(h).slice(0, 12)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+/* 횟수 제한: 설정이 없으면(로컬 시험 등) 통과 */
+async function allow(rl, key) {
+  if (!rl) return true;
+  try {
+    const { success } = await rl.limit({ key });
+    return success;
+  } catch (_) {
+    return true;
+  }
+}
 
 const cors = o => ({
   'Access-Control-Allow-Origin': o,
@@ -74,42 +95,37 @@ export default {
     if (!Number.isInteger(nx) || !Number.isInteger(ny) || nx < 1 || nx > 149 || ny < 1 || ny > 253)
       return out({ error: 'grid' }, 400, o);
     if (!env.KMA_KEY) return out({ error: 'setup' }, 500, o);
+    if (!(await allow(env.RL_IP, await who(req)))) return out({ error: 'busy' }, 429, o);
 
     const b = base();
     const id = `${b.d}${b.t}-${nx}-${ny}`;
     let days = mem.get(id);
+    if (!days && env.WX) days = await env.WX.get(id, 'json').catch(() => null);
     if (!days) {
-      const cacheKey = new Request(`https://semsem-weather.cache/${id}`);
-      const hit = await caches.default.match(cacheKey).catch(() => null);
-      if (hit) days = await hit.json().catch(() => null);
-      if (!days) {
-        const q = new URLSearchParams({
-          serviceKey: env.KMA_KEY, /* 공공데이터포털 '일반 인증키(Decoding)' */
-          pageNo: '1',
-          numOfRows: '1000',
-          dataType: 'JSON',
-          base_date: b.d,
-          base_time: b.t,
-          nx: String(nx),
-          ny: String(ny),
-        });
-        let j = null;
-        try {
-          const r = await fetch(`${API}?${q}`, { cf: { cacheTtl: 0 } });
-          if (r.ok) j = await r.json();
-        } catch (_) {}
-        const items = j && j.response && j.response.body && j.response.body.items && j.response.body.items.item;
-        if (!Array.isArray(items)) return out({ error: 'upstream' }, 502, o); /* 키 오류 등은 내용 없이 502만 */
-        days = pick(items);
-        ctx.waitUntil(
-          caches.default
-            .put(cacheKey, new Response(JSON.stringify(days), { headers: { 'Cache-Control': 'max-age=10800' } }))
-            .catch(() => {})
-        );
-      }
-      if (mem.size > 300) mem.clear();
-      mem.set(id, days);
+      /* 기상청으로 새로 묻는 건 지역마다 1분 60번까지 */
+      if (!(await allow(env.RL_UP, 'kma'))) return out({ error: 'busy' }, 429, o);
+      const q = new URLSearchParams({
+        serviceKey: env.KMA_KEY, /* 공공데이터포털 '일반 인증키(Decoding)' */
+        pageNo: '1',
+        numOfRows: '1000',
+        dataType: 'JSON',
+        base_date: b.d,
+        base_time: b.t,
+        nx: String(nx),
+        ny: String(ny),
+      });
+      let j = null;
+      try {
+        const r = await fetch(`${API}?${q}`);
+        if (r.ok) j = await r.json();
+      } catch (_) {}
+      const items = j && j.response && j.response.body && j.response.body.items && j.response.body.items.item;
+      if (!Array.isArray(items)) return out({ error: 'upstream' }, 502, o); /* 키 오류 등은 내용 없이 502만 */
+      days = pick(items);
+      if (env.WX) ctx.waitUntil(env.WX.put(id, JSON.stringify(days), { expirationTtl: TTL }).catch(() => {}));
     }
+    if (mem.size > 300) mem.clear();
+    mem.set(id, days);
     return out({ base: `${b.d} ${b.t}`, days }, 200, o);
   },
 };

@@ -1,0 +1,11 @@
+{
+  "name": "semsem-weather",
+  "private": true,
+  "scripts": {
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.45.0"
+  },
+  "type": "module"
+}
