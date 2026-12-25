@@ -269,7 +269,8 @@ function rcLines(vv) {
 /* 한달 영수증 시안 비교용(미리보기): 'now' 지금 / 'a' 달력 / 'b' 날마다 한 줄 / 'c' 주별 돌아보기 */
 let moAlt = 'now',
   moStar = 'tr' /* 중요 표시 자리: tr 오른쪽 위 / tc 위 가운데 / no 없음 (비교용) */,
-  moLeg = 0; /* 달력 밑 범례 (비교용) */
+  moLeg = 0 /* 달력 밑 범례 (비교용) */,
+  moRing = 'r0'; /* 고리 모양 (비교용): r0 처음 / r1 굵은 고리만 / r2 다 해도 고리 / r3 바깥 가는 고리 / r4 점선 바탕 + 굵은 고리 */
 /* 한 달 모아 보기: 날마다 할 일·일정·중요·메모·쉬는 날, 많이 한 것, 평균 수면 */
 function moStats(d) {
   const y = d.getFullYear(),
@@ -1045,7 +1046,25 @@ function drawReceipt(W = 240, sc = 1.6, vv) {
           /* s1 한 만큼 고리 / s2 한 만큼 아래부터 채움 / s3 다 한 날만 검정. 다른 표시 없음 */
           x.save();
           let fillH = 0;
-          if (v === 's3' || p === 1) {
+          const R = moRing,
+            arcR = R === 'r3' ? r + 0.6 : r - 1,
+            arcW = R === 'r3' ? 1.4 : R === 'r0' ? 2.4 : 2.8;
+          if (v === 's1' && R !== 'r0' && q.n && !fut && !(p === 1 && R !== 'r2')) {
+            if (R === 'r4') {
+              x.lineWidth = 0.7;
+              x.setLineDash([1, 1.8]);
+              circ(X, Y, arcR);
+              x.stroke();
+              x.setLineDash([]);
+            }
+            if (p > 0) {
+              x.lineWidth = arcW;
+              x.lineCap = R === 'r3' ? 'butt' : 'round';
+              x.beginPath();
+              x.arc(X, Y, arcR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
+              x.stroke();
+            }
+          } else if (v === 's3' || p === 1) {
             if (q.n && p === 1) {
               circ(X, Y, r);
               x.fill();
