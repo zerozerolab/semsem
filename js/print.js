@@ -241,8 +241,6 @@ function rcLines(vv) {
   G(6);
   return L;
 }
-/* 한달 고리 모양 비교용(고른 뒤 지움) */
-let moRing = 'c0';
 /* 영수증용 원형 시계: 화면 시계와 같은 모양을 캔버스에 직접 그림 (372단위 정사각형) */
 function drawClockC(x, X0, Y0, S) {
   const C = 186,
@@ -791,7 +789,7 @@ function drawReceipt(W = 240, sc = 1.6, vv) {
     } else if (o.k === 'clk') drawClockC(x, P, y, CS);
     else if (o.k === 'cal') {
       /* 한달 달력(월요일 시작): 숫자 바깥 가는 고리가 그날 한 만큼(12시 방향부터 시계 방향), 다 한 날은 검정 원.
-         할 일 없는 날·앞날은 숫자만. 오늘은 밑줄 */
+         할 일 없는 날·앞날은 숫자만. 오늘은 밑줄 (2026-12-26) */
       const cw = (W - P * 2) / 7,
         lead = (o.days[0].x.getDay() + 6) % 7,
         r = Math.min(9.5, cw / 2 - 3);
@@ -802,153 +800,23 @@ function drawReceipt(W = 240, sc = 1.6, vv) {
           Y = y + 16 + CW * Math.floor(j / 7) + CW / 2,
           p = q.n ? q.dn / q.n : 0,
           all = q.n && p === 1;
-        const V = typeof moRing === 'string' ? moRing : 'c0',
-          R2 = V === 'c4' ? r + 1.8 : r + 0.6,
-          ring = (a, lw = 1.4, R = R2) => {
-            x.save();
-            x.lineWidth = lw;
-            x.beginPath();
-            x.arc(X, Y, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * a);
-            x.stroke();
-            x.restore();
-          };
-        let wt = all;
         if (all) {
-          if (V === 'c2') {
-            ring(1);
-            wt = 0;
-          } else if (V === 'c3') {
-            ring(1, 1);
-            ring(1, 1, r - 2.2);
-            wt = 0;
-          } else if (V === 'c5') {
-            ring(1, 3, r);
-            wt = 0;
-          } else if (V === 'c6') {
-            x.beginPath();
-            x.roundRect ? x.roundRect(X - r, Y - r, 2 * r, 2 * r, 3) : x.rect(X - r, Y - r, 2 * r, 2 * r);
-            x.fill();
-          } else if (V[0] === 'e') {
-            /* 꽃 말고 다른 모양 (e1~e6 비교용) */
-            x.save();
-            x.beginPath();
-            if (V === 'e1') {
-              /* 하트 */
-              const k = (r + 1.5) / 16;
-              for (let t = 0; t <= 120; t++) {
-                const a = (t / 120) * Math.PI * 2,
-                  hx = 16 * Math.sin(a) ** 3,
-                  hy = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
-                const px = X + hx * k,
-                  py = Y - hy * k - 1;
-                t ? x.lineTo(px, py) : x.moveTo(px, py);
-              }
-              x.fill();
-            } else if (V === 'e2') {
-              const R = r + 2.6;
-              x.moveTo(X, Y - R);
-              x.lineTo(X + R, Y);
-              x.lineTo(X, Y + R);
-              x.lineTo(X - R, Y);
-              x.closePath();
-              x.fill();
-            } else if (V === 'e3') {
-              const R = r + 1;
-              for (let t = 0; t < 6; t++) {
-                const a = (t / 6) * Math.PI * 2;
-                t ? x.lineTo(X + R * Math.cos(a), Y + R * Math.sin(a)) : x.moveTo(X + R, Y);
-              }
-              x.closePath();
-              x.fill();
-            } else if (V === 'e4') {
-              /* 펜으로 친 동그라미: 시작과 끝이 살짝 겹침 */
-              x.lineWidth = 1.6;
-              x.lineCap = 'round';
-              for (let t = 0; t <= 140; t++) {
-                const a = -0.5 + (t / 140) * (Math.PI * 2 + 0.6),
-                  g = 1 + (t / 140) * 1.3,
-                  px = X + (r + g) * Math.cos(a) * 1.08,
-                  py = Y + (r + g - 0.6) * Math.sin(a);
-                t ? x.lineTo(px, py) : x.moveTo(px, py);
-              }
-              x.stroke();
-              wt = 0;
-            } else if (V === 'e5') {
-              /* 형광펜 한 번 긋기: 숫자 뒤 굵은 띠, 양 끝 비스듬히 */
-              const w = r + 4,
-                h = r * 0.82;
-              x.moveTo(X - w + 1.5, Y - h);
-              x.lineTo(X + w, Y - h + 0.6);
-              x.lineTo(X + w - 1.5, Y + h);
-              x.lineTo(X - w, Y + h - 0.6);
-              x.closePath();
-              x.fill();
-            } else if (V === 'e6') {
-              /* 종이 달력처럼 사선 긋기 */
-              x.lineWidth = 1.8;
-              x.lineCap = 'round';
-              x.moveTo(X - r, Y + r - 1);
-              x.lineTo(X + r, Y - r + 1);
-              x.stroke();
-              wt = 0;
-            }
-            x.restore();
-          } else if (V === 'c7' || V[0] === 'd') {
-            /* 꽃 도장: 가장자리가 물결인 모양 (d1~d6 갈래 비교용) */
-            const tri = u => 1 - 2 * Math.abs(((u / Math.PI) % 1 + 1) % 1 - 0.5) * 2,
-              F = {
-                c7: a => r + 1.1 * Math.cos(a * 10),
-                d1: a => r - 1.8 + 3.2 * Math.abs(Math.cos(a * 3)),
-                d2: a => r - 0.2 + 2.2 * tri(a * 6),
-                d3: a => r + 1.1 * Math.cos(a * 10),
-                d4: a => r + 1.1 * Math.cos(a * 10),
-                d5: a => r + 0.8 * Math.cos(a * 18),
-                d6: a => r - 2 + 3.4 * Math.abs(Math.cos(a * 2.5))
-              }[V];
-            x.beginPath();
-            for (let t = 0; t <= 180; t++) {
-              const a = (t / 180) * Math.PI * 2 - Math.PI / 2,
-                rr = F(a + Math.PI / 2);
-              t ? x.lineTo(X + rr * Math.cos(a), Y + rr * Math.sin(a)) : x.moveTo(X + rr * Math.cos(a), Y + rr * Math.sin(a));
-            }
-            x.closePath();
-            if (V === 'd3') {
-              x.save();
-              x.lineWidth = 1.3;
-              x.stroke();
-              x.restore();
-              wt = 0;
-            } else {
-              x.fill();
-              if (V === 'd4') {
-                x.save();
-                x.fillStyle = '#fff';
-                x.beginPath();
-                x.arc(X, Y, r - 2.6, 0, Math.PI * 2);
-                x.fill();
-                x.restore();
-                wt = 0;
-              }
-            }
-          } else {
-            x.beginPath();
-            x.arc(X, Y, V === 'c4' ? r - 0.5 : r, 0, Math.PI * 2);
-            x.fill();
-            if (V === 'c4') ring(1, 1);
-          }
+          x.beginPath();
+          x.arc(X, Y, r, 0, Math.PI * 2);
+          x.fill();
         } else if (q.n && q.k <= T && p > 0) {
-          ring(p, V === 'c4' ? 1 : 1.4);
-          if (V === 'c1') {
-            const e = -Math.PI / 2 + Math.PI * 2 * p;
-            x.beginPath();
-            x.arc(X + R2 * Math.cos(e), Y + R2 * Math.sin(e), 1.9, 0, Math.PI * 2);
-            x.fill();
-          }
+          x.save();
+          x.lineWidth = 1.4;
+          x.lineCap = 'round';
+          x.beginPath();
+          x.arc(X, Y, r + 0.6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
+          x.stroke();
+          x.restore();
         }
-        x.fillStyle = wt ? '#fff' : '#000';
-        txt(String(q.dd), X, Y, 'center', q.k === T || (all && !wt) ? 800 : 700, 9.5);
+        x.fillStyle = all ? '#fff' : '#000';
+        txt(String(q.dd), X, Y, 'center', q.k === T ? 800 : 700, 9.5);
         x.fillStyle = '#000';
-        if (q.k === T) x.fillRect(X - 5, Y + (V === 'c4' ? r + 3.4 : r + 2.2), 10, 1.2);
+        if (q.k === T) x.fillRect(X - 5, Y + r + 2.2, 10, 1.2);
       });
     }
     else if (o.k === 'stp') {
