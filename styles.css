@@ -220,15 +220,13 @@ input:focus-visible {
   box-shadow: inset 0 0 0 var(--s) var(--ink);
 }
 .day i {
+  /* 요일 밑 점은 2026-12-24에 뺌. 칸 높이를 지키는 빈자리 */
   width: 4px;
   height: 4px;
   border: 0;
   border-radius: 50%;
   background: transparent;
   margin-top: 2px;
-}
-.day.has i {
-  background: var(--ink);
 }
 .sw {
   width: 16px;
@@ -1433,7 +1431,6 @@ h2[tabindex]:focus {
   position: absolute;
   width: 3px;
   background: var(--ink);
-  border-radius: 2px;
   pointer-events: none;
 }
 .et {
@@ -1563,7 +1560,6 @@ h2[tabindex]:focus {
 .sbar .clr {
   margin-left: 0;
 }
-.rcb,
 .wvb {
   font-size: 12px;
   font-weight: 700;
@@ -3007,4 +3003,81 @@ html[lang='ja'] .calG li {
 }
 .repToR .fld[hidden] {
   display: none;
+}
+
+/* 하루 시간표의 중요 표시(이름 뒤): .imp 그린 작은 점, .imps 별 글자 */
+.imp {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+}
+.imps {
+  margin-left: 3px;
+  font-size: 0.9em;
+}
+
+/* 하루 윗줄의 이날 메모: 상자·선 없이 시간표 세로선(31px) 위 가운데에 클립만, 글자는 일정 이름과 같은 41px에서 시작 (2026-12-25)
+   클립이나 줄 아무 데나 누르면 적기. 글자는 12px로 보이게 16px을 줄여 씀(아이폰 확대 방지) */
+.dmw {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  cursor: text;
+}
+.dmw .clip {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin: 0 3.5px 0 25.5px; /* 클립 가운데 = 시간표 세로선(31px + 선 1px의 가운데) */
+}
+.dmemo {
+  display: block;
+  flex: none;
+  width: 133.333%;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  transform: scale(0.75);
+  transform-origin: left center;
+}
+.dmemo:focus {
+  outline: none;
+}
+/* 하루 윗줄과 시간표 사이 10px */
+#dsum .sbar {
+  margin-bottom: 10px;
+}
+/* 영수증 버튼(네 화면): 글자 대신 흑백 선 영수증 그림 (2026-12-25) */
+.rcb {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 30px;
+}
+.rcb svg {
+  width: 22px;
+  height: 22px;
+}
+/* 시계 윗줄: 영수증 그림만 남아서 줄을 따로 두지 않고 원 오른쪽 위 빈 모서리에 얹음 → 원이 그만큼 위로 (2026-12-25) */
+#vClock {
+  position: relative;
+}
+#vClock > .sbar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  margin: 0;
 }

@@ -6,22 +6,21 @@ let wevOpen = false;
 try {
   wevOpen = localStorage.getItem('daytl.wev') === '1';
 } catch (_) {}
-/* 네 화면 공통 요약 줄: 왼쪽 '항목 값 · 항목 값', 오른쪽 끝 예시 비우기 */
-function sumBar(parts, lead, act = '') {
-  return `<div class="sbar"><span class="sv">${lead ? `<span>${lead}</span>` : ''}${parts.map(([k, v]) => `<span>${k} <strong>${v}</strong></span>`).join('')}</span><span class="sact">${act}<button class="rcb">${_t('영수증')}</button></span></div>`;
+/* 영수증 버튼: 글자 대신 흑백 선 영수증 그림 (2026-12-25, 네 화면 모두) */
+const RCB = () =>
+  `<button class="rcb" aria-label="${_t('영수증')}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5h8v11l-1.33-1-1.34 1-1.33-1-1.33 1-1.34-1L3 12.5z" fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><path d="M5 4.5h4M5 7h4M5 9.5h2" stroke="currentColor" stroke-width="1"/></svg></button>`;
+/* 시계·주간·한달 윗줄: 왼쪽 '항목 값 · 항목 값', 오른쪽 끝 영수증 (하루는 memoBar) */
+function sumBar(parts, act = '') {
+  return `<div class="sbar"><span class="sv">${parts.map(([k, v]) => `<span>${k} <strong>${v}</strong></span>`).join('')}</span><span class="sact">${act}${RCB()}</span></div>`;
 }
+/* 하루 윗줄: 이날 짧은 메모 + 영수증 (2026-12-25). 상자·선 없이 시간표 세로선 위 클립만, 글자는 일정 이름 줄에 맞춤 */
+const memoBar = () =>
+  `<div class="sbar"><label class="dmw"><svg class="clip" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.2 3.6v4.8a2.2 2.2 0 0 1-4.4 0V3.2a1.4 1.4 0 0 1 2.8 0v5a.6.6 0 0 1-1.2 0V4" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg><input class="dmemo" id="dmemo" maxlength="40" aria-label="${_t('이날 메모')}" autocomplete="off" enterkeyhint="done" value="${esc(dmemos[sel] || '')}"></label><span class="sact">${RCB()}</span></div>`;
 const STAMP = (cls = '') =>
   `<span class="stamp ${cls}" aria-label="${_t('쉬는 날')}"><i>DAY<br>OFF</i></span>`;
 function renderSum() {
-  const d = pd(sel),
-    day = items.filter(i => i.date === sel),
-    td = day.filter(i => i.type === 'td'),
-    ev = day.length - td.length;
-  $('dsum').innerHTML =
-    sumBar([
-      [_t('일정'), ev],
-      [_t('할 일'), `${td.filter(i => i.done).length}/${td.length}`]
-    ]) + (rest[sel] ? STAMP('sday') : '');
+  /* 하루 윗줄: 요약 글자("일정 n · 할 일 n/n") 대신 이날 메모 칸 (2026-12-24~25) */
+  $('dsum').innerHTML = memoBar() + (rest[sel] ? STAMP('sday') : '');
 }
 function layoutEv(evs) {
   evs.sort((a, b) => a.start - b.start || b.end - a.end);
@@ -70,6 +69,14 @@ const mAt = y => {
   while (sl < 47 && slotY[sl + 1] <= y) sl++;
   return sl * 30 + Math.min(1, Math.max(0, (y - slotY[sl]) / (slotY[sl + 1] - slotY[sl]))) * 30;
 };
+/* 하루 시간표: 중요 표시는 관리에서 고른 모양. 점은 그린 작은 점, 별은 글자 (다른 화면·영수증은 글자) */
+const nmImp = i =>
+  esc(i.title) +
+  (i.star
+    ? impMk === 'dot'
+      ? `<span class="imp" role="img" aria-label="${_t('중요 표시')}"></span>`
+      : `<span class="imps" aria-label="${_t('중요 표시')}">${impC()}</span>`
+    : '');
 function renderTL() {
   /* '수면·잠·취침'으로 적은 일정은 수면 띠와 합침 */
   const dayAll = items.filter(i => i.date === sel),
@@ -205,7 +212,7 @@ function renderTL() {
   evs.forEach(e => {
     const [t0, t1] = rt[e.id] || [yAt(e.start), yAt(e.end)],
       bot = Math.max(yAt(e.end), t1);
-    h += `<i class="lane" style="left:30px;top:${t0 + 2}px;height:${Math.max(bot - t0 - 4, 6)}px"></i>`;
+    h += `<i class="lane" style="left:30px;top:${t0}px;height:${Math.max(bot - t0 + 1, 6)}px"></i>`; /* 시작·끝 가로선에 딱 맞게 (선 1px 포함) */
   });
   /* 끌어다 놓을 때 '보이는 자리'로 소속 일정을 정하려고 줄 위치 기억 */
   hitRows = rows
@@ -220,10 +227,10 @@ function renderTL() {
       const nx = ri + 1 < rows.length ? rows[ri + 1].top : TOT,
         two = true,
         eh = Math.max(2 * R, Math.min(nx, Math.max(yAt(g.e.end), top + Math.max(2, g.rn) * R)) - top);
-      h += `<button class="et${two ? ' two' : ''}" data-id="${esc(g.e.id)}" style="top:${top}px;height:${eh}px"><b>${esc(nm(g.e))}</b><small>${hm(g.e.start)}–${hm(g.e.end)}</small></button>`;
+      h += `<button class="et${two ? ' two' : ''}" data-id="${esc(g.e.id)}" style="top:${top}px;height:${eh}px"><b>${nmImp(g.e)}</b><small>${hm(g.e.start)}–${hm(g.e.end)}</small></button>`;
     }
     g.list.forEach((t, i) => {
-      h += `<div class="td${t.done ? ' done' : ''}${g.e ? '' : ' loose'}" style="top:${top + g.pos[i] * R}px"><button class="ck" data-ck="${esc(t.id)}" aria-label="${t.done ? T_UNDO : T_DONE}">${CHK}</button><button class="t" data-id="${esc(t.id)}">${esc(nm(t))}</button>${g.e ? '' : `<span class="ltm2">${hm(t.start)}</span>`}</div>`;
+      h += `<div class="td${t.done ? ' done' : ''}${g.e ? '' : ' loose'}" style="top:${top + g.pos[i] * R}px"><button class="ck" data-ck="${esc(t.id)}" aria-label="${t.done ? T_UNDO : T_DONE}">${CHK}</button><button class="t" data-id="${esc(t.id)}">${nmImp(t)}</button>${g.e ? '' : `<span class="ltm2">${hm(t.start)}</span>`}</div>`;
     });
   });
   if (sel === T)
@@ -338,13 +345,8 @@ function renderClock() {
     evs = layoutEv(day.filter(i => i.type === 'ev')),
     tds = day.filter(i => i.type === 'td').sort((a, b) => a.start - b.start),
     d = pd(sel);
-  const ctd = tds.length,
-    cdn = tds.filter(t => t.done).length;
-  let bar = sumBar([
-    [_t('일정'), evs.length],
-    [_t('할 일'), `${cdn}/${ctd}`]
-  ]);
-  let s = bar + `<svg class="clk" viewBox="-6 -6 372 372" role="img" aria-label="${_t('24시간 원형 일정')}">`;
+  /* 시계 윗줄: 할 일 숫자·메모 칸 없이 영수증만 (2026-12-25) */
+  let s = sumBar([]) + `<svg class="clk" viewBox="-6 -6 372 372" role="img" aria-label="${_t('24시간 원형 일정')}">`;
   const boxes = [],
     late = [];
   let lab = ''; /* 이름은 모아 뒀다가 현재 시각 점선 위에 그림 */
@@ -371,7 +373,7 @@ function renderClock() {
       g.name = m.title;
       g.mk = t =>
         (g.list.length > 1 ? _t('{0} 외\u00A0{1}', t, g.list.length - 1) : t) +
-        (g.list.some(i => i.star) ? ' ★' : '');
+        (g.list.some(i => i.star) ? ' ' + impC() : '');
       g.title = g.mk(m.title);
     });
   }
@@ -566,7 +568,6 @@ function renderWeekView() {
         [_t('할 일'), `${wt.filter(i => i.done).length}/${wt.length}`],
         ...(keys.includes(T) ? [[_t('오늘 남음'), rem]] : [])
       ],
-      '',
       wev
         ? `<button class="wvb" id="wvb" aria-expanded="${wevOpen}">${_t(wevOpen ? '일정 접기' : '일정 펴기')}</button>`
         : ''
@@ -603,7 +604,7 @@ function renderDump() {
   const L = inbox.filter(i => !i.done),
     keep = $('chips') ? $('chips').scrollTop : 0;
   document.body.classList.toggle('dopen', dumpOpen);
-  d.innerHTML = `<div class="dh">${_t('덤프 {0}', L.length)}<small>${_t('왼쪽 일정 · 오른쪽 할 일')}</small><button class="dmore" id="dmore" hidden></button></div>${L.length ? `<div class="chips${dumpOpen ? ' open' : ''}" id="chips">${L.map(t => `<span class="dg"><span class="dchip" data-dp="${esc(t.id)}">${esc(t.title)}</span><button class="cx" data-dpx="${esc(t.id)}" aria-label="${esc(T_DEL(t.title))}">✕</button></span>`).join('')}</div>` : `<div class="em">${_t('생각나는 할 일을 일단 적어 두세요')}</div>`}<form id="dpf"><input class="fld" id="dpi" placeholder="${_t('덤프에 적기')}" autocomplete="off" enterkeyhint="done"><button class="btn" type="submit">${_t('적기')}</button></form>`;
+  d.innerHTML = `<div class="dh">${_t('덤프 {0}', L.length)}<button class="dmore" id="dmore" hidden></button></div>${L.length ? `<div class="chips${dumpOpen ? ' open' : ''}" id="chips">${L.map(t => `<span class="dg"><span class="dchip" data-dp="${esc(t.id)}">${esc(t.title)}</span><button class="cx" data-dpx="${esc(t.id)}" aria-label="${esc(T_DEL(t.title))}">✕</button></span>`).join('')}</div>` : `<div class="em">${_t('생각나는 할 일을 일단 적어 두세요')}</div>`}<form id="dpf"><input class="fld" id="dpi" placeholder="${_t('덤프에 적기')}" autocomplete="off" enterkeyhint="done"><button class="btn" type="submit">${_t('적기')}</button></form>`;
   dumpLay();
   if ($('chips')) {
     $('chips').classList.toggle('scr', dumpOpen && $('chips').scrollHeight > $('chips').clientHeight + 2);
@@ -842,3 +843,14 @@ const scrollToTime = m => {
   const y = $('tl').getBoundingClientRect().top + scrollY + yAt(m) - 120;
   scrollTo({ top: Math.max(0, y) });
 };
+/* 이날 메모: 적는 대로 저장, 완료(엔터)는 키보드 닫기 */
+document.addEventListener('input', e => {
+  if (e.target.id !== 'dmemo') return;
+  const v = e.target.value.slice(0, 40);
+  if (v.trim()) dmemos[sel] = v;
+  else delete dmemos[sel];
+  save();
+});
+document.addEventListener('keydown', e => {
+  if (e.target.id === 'dmemo' && e.key === 'Enter') e.target.blur();
+});

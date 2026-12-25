@@ -23,7 +23,11 @@ const KEY = 'daytl.v8',
 const PATS = ['line', 'dash', 'hatch', 'fill', 'double', 'dots', 'cross'];
 let cats = [{ id: 'c1', name: _t('기본'), p: 'line' }];
 const $ = id => document.getElementById(id);
-const nm = i => i.title + (i.star ? ' ★' : '');
+/* 중요 표시 모양: 관리에서 고름 (점 / 선 별 / 검은 별, 2026-12-25). 이 기기에만 저장 */
+const IMPS = { dot: '•', line: '☆', star: '★' };
+let impMk = IMPS[localStorage.getItem('semsem.imp')] ? localStorage.getItem('semsem.imp') : 'line';
+const impC = () => IMPS[impMk];
+const nm = i => i.title + (i.star ? ' ' + impC() : '');
 const esc = s =>
   String(s).replace(
     /[&<>"']/g,
@@ -123,6 +127,7 @@ function fillSample() {
   }
   inbox = ['우표 사기', '겨울 이불 꺼내기', '달력 주문'].map(x => ({ id: uid(), title: _t(x), done: false }));
   memos = {};
+  dmemos = {};
 }
 /* 예시 데이터: 화면에서는 안 쓰고 테스트·홍보 이미지용으로만 씀(fillSample). 만든 예시일 뿐, 실제 사람의 기록이 아님 */
 function seed() {
@@ -285,6 +290,12 @@ const cleanAll = o => {
         .filter(([k]) => DRE.test(k))
         .map(([k, v]) => [k, S(v, 80)])
     ),
+    /* 하루 메모: 날짜(YYYY-MM-DD)마다 짧은 한 줄 (2026-12-25) */
+    dmemos: Object.fromEntries(
+      Object.entries(o.dmemos && typeof o.dmemos === 'object' ? o.dmemos : {})
+        .filter(([k, v]) => DRE.test(k) && S(v, 40))
+        .map(([k, v]) => [k, S(v, 40)])
+    ),
     cats: arr(o.cats)
       .filter(c => c && S(c.id))
       .map(c => ({
@@ -318,6 +329,7 @@ const cleanAll = o => {
 };
 let inbox = [],
   memos = {},
+  dmemos = {},
   view = 'day',
   dumpOpen = false;
 let slp = { mode: 'fold', bed: 1410, wake: 420 };
@@ -364,13 +376,14 @@ try {
     sample = !!o.sample;
     inbox = c.inbox;
     memos = c.memos;
+    dmemos = c.dmemos;
     if (c.cats.length) cats = c.cats;
     view = ['day', 'clock', 'week', 'month'].includes(o.view) ? o.view : 'day';
   }
 } catch (_) {}
 const save = () => {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ items, sample, inbox, memos, view, cats, series, rest }));
+    localStorage.setItem(KEY, JSON.stringify({ items, sample, inbox, memos, dmemos, view, cats, series, rest }));
     saveWarn(false);
   } catch (_) {
     saveWarn(true);
@@ -402,13 +415,12 @@ function renderWeek() {
   const d = pd(sel),
     st = weekStart(sel);
   $('mon').textContent = D_.full(d);
-  const has = new Set(items.map(i => i.date));
   let h = '';
   for (let i = 0; i < 7; i++) {
     const x = new Date(st);
     x.setDate(st.getDate() + i);
     const k = ymd(x);
-    h += `<button class="day${k === sel ? ' on' : ''}${k === T ? ' today' : ''}${has.has(k) ? ' has' : ''}" data-d="${k}" aria-label="${D_.md(x.getMonth(), x.getDate())}" aria-pressed="${k === sel}"><small>${WD[x.getDay()]}</small><b>${x.getDate()}</b><i></i></button>`;
+    h += `<button class="day${k === sel ? ' on' : ''}${k === T ? ' today' : ''}" data-d="${k}" aria-label="${D_.md(x.getMonth(), x.getDate())}" aria-pressed="${k === sel}"><small>${WD[x.getDay()]}</small><b>${x.getDate()}</b><i></i></button>`;
   }
   $('week').innerHTML = h;
 }

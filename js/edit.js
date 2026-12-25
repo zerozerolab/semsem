@@ -460,6 +460,7 @@ document.addEventListener('click', e => {
     rest = {};
     inbox = [];
     memos = {};
+    dmemos = {};
     sample = false;
     save();
     render();

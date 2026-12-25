@@ -90,7 +90,7 @@ $('bkOut').onclick = async () => {
   const d = new Date(),
     stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
   const body = JSON.stringify(
-    { app: 'daytl', v: 1, exported: d.toISOString(), items, inbox, memos, cats, series, rest, slp },
+    { app: 'daytl', v: 1, exported: d.toISOString(), items, inbox, memos, dmemos, cats, series, rest, slp },
     null,
     1
   );
@@ -166,6 +166,9 @@ const bkApply = merge => {
     Object.entries(o.memos).forEach(([k, v]) => {
       if (!memos[k]) memos[k] = v;
     });
+    Object.entries(o.dmemos).forEach(([k, v]) => {
+      if (!dmemos[k]) dmemos[k] = v;
+    });
     o.cats.forEach(c => {
       if (!cats.some(k => k.id === c.id)) cats.push(c);
     });
@@ -179,6 +182,7 @@ const bkApply = merge => {
     series = o.series;
     inbox = o.inbox;
     memos = o.memos;
+    dmemos = o.dmemos;
     rest = o.rest;
     if (o.cats.length) cats = o.cats;
     if (os) slp = os;
@@ -429,6 +433,22 @@ addEventListener('resize', () => {
       renderTL();
     }
   }, 150);
+});
+/* 중요 표시 모양: 관리에서 고름 (2026-12-25) */
+const impUI = () => {
+  document.querySelectorAll('#impMode [data-im]').forEach(b => b.setAttribute('aria-pressed', b.dataset.im === impMk));
+  $('fStar').textContent = impC() + ' ' + _t('중요'); /* 입력 창 버튼 글자도 고른 모양 */
+};
+impUI();
+$('impMode').addEventListener('click', e => {
+  const b = e.target.closest('[data-im]');
+  if (!b) return;
+  impMk = b.dataset.im;
+  try {
+    localStorage.setItem('semsem.imp', impMk);
+  } catch (_) {}
+  impUI();
+  render();
 });
 /* 언어: 처음 안내와 관리에서 고름. 바꾸면 새로 고침 */
 document.querySelectorAll('.lgSeg [data-lang]').forEach(b => {

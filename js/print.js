@@ -244,6 +244,14 @@ function rcLines(vv) {
       });
     }
   }
+  /* 하루 영수증: 이날 메모는 목록 끝 점선 아래, 완료율 위 (2026-12-25) */
+  if (v === 'day' && dmemos[sel]) {
+    G(4);
+    push({ k: 'hr', c: '-' });
+    G(6);
+    push({ k: 't', l: _t('메모') + ' ' + dmemos[sel] });
+    G(10);
+  }
   G(4);
   if (SUM) SUM();
   if ((v === 'day' || v === 'clock') && rest[sel]) {
@@ -333,7 +341,7 @@ function drawClockC(x, X0, Y0, S) {
     g.name = m.title;
     g.mk = t =>
       (g.list.length > 1 ? _t('{0} 외 {1}', t, g.list.length - 1) : t) +
-      (g.list.some(i => i.star) ? ' ★' : '');
+      (g.list.some(i => i.star) ? ' ' + impC() : '');
     g.title = g.mk(m.title);
     x.beginPath();
     x.arc(cx, cy, RO * S, A(g.start), A(g.end));
