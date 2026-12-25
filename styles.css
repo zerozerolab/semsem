@@ -3122,3 +3122,26 @@ html[lang='ja'] .calG li {
 .wxw.wxon .wxs {
   margin-left: 0;
 }
+/* 하루 윗줄에 메모·날씨 둘 다 켰을 때 (2026-12-26 시안 a·b·c) */
+.sbar.dual-a .wxw {
+  flex: none;
+}
+.sbar.dual-a .dmw .clip {
+  margin-left: 14px;
+}
+.sbar.dual-b {
+  margin-bottom: 0;
+}
+#dsum .sbar.dual-b {
+  margin-bottom: 0;
+}
+.sbar.dual-b2 {
+  margin-top: 0;
+}
+.sbar.dual-c .wxw {
+  flex: none;
+  width: auto;
+}
+.sbar.dual-c .wxw .clip {
+  margin-left: 0;
+}

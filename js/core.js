@@ -27,6 +27,12 @@ const $ = id => document.getElementById(id);
 const IMPS = { dot: '•', line: '☆', star: '★' };
 let impMk = IMPS[localStorage.getItem('semsem.imp')] ? localStorage.getItem('semsem.imp') : 'line';
 const impC = () => IMPS[impMk];
+/* 하루 윗줄에 메모·날씨 보이기 (관리에서 켜고 끔, 2026-12-26). 기본: 메모 표시, 날씨 끄기 */
+let dbarOn = { memo: true, wx: false };
+try {
+  const v = JSON.parse(localStorage.getItem('semsem.dbar'));
+  if (v && typeof v === 'object') dbarOn = { memo: v.memo !== false, wx: v.wx === true };
+} catch (_) {}
 const nm = i => i.title + (i.star ? ' ' + impC() : '');
 const esc = s =>
   String(s).replace(

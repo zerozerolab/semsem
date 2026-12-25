@@ -64,6 +64,7 @@ const TR = {
   '검은 별': ['Solid star', '黒い星'],
   '이날 메모': ['Note for this day', 'この日のメモ'],
   '날씨 켜기': ['Show weather', '天気を表示'],
+  '하루 메모': ['Day note', '1日のメモ'],
   날씨: ['Weather', '天気'],
   최저: ['Low', '最低'],
   최고: ['High', '最高'],

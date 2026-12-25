@@ -450,6 +450,26 @@ $('impMode').addEventListener('click', e => {
   impUI();
   render();
 });
+/* 하루 윗줄 메모·날씨 켜고 끄기 (2026-12-26) */
+const dbarUI = () => {
+  [['dbMemo', 'memo'], ['dbWx', 'wx']].forEach(([id, k]) =>
+    document.querySelectorAll(`#${id} [data-db]`).forEach(b => b.setAttribute('aria-pressed', (b.dataset.db === '1') === dbarOn[k]))
+  );
+};
+dbarUI();
+[['dbMemo', 'memo'], ['dbWx', 'wx']].forEach(([id, k]) =>
+  $(id).addEventListener('click', e => {
+    const b = e.target.closest('[data-db]');
+    if (!b) return;
+    dbarOn[k] = b.dataset.db === '1';
+    try {
+      localStorage.setItem('semsem.dbar', JSON.stringify(dbarOn));
+    } catch (_) {}
+    dbarUI();
+    renderSum();
+    if (k === 'wx' && dbarOn.wx) wxRefresh();
+  })
+);
 /* 언어: 처음 안내와 관리에서 고름. 바꾸면 새로 고침 */
 document.querySelectorAll('.lgSeg [data-lang]').forEach(b => {
   b.setAttribute('aria-pressed', b.dataset.lang === LANG);
