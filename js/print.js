@@ -828,6 +828,71 @@ function drawReceipt(W = 240, sc = 1.6, vv) {
             x.beginPath();
             x.roundRect ? x.roundRect(X - r, Y - r, 2 * r, 2 * r, 3) : x.rect(X - r, Y - r, 2 * r, 2 * r);
             x.fill();
+          } else if (V[0] === 'e') {
+            /* 꽃 말고 다른 모양 (e1~e6 비교용) */
+            x.save();
+            x.beginPath();
+            if (V === 'e1') {
+              /* 하트 */
+              const k = (r + 1.5) / 16;
+              for (let t = 0; t <= 120; t++) {
+                const a = (t / 120) * Math.PI * 2,
+                  hx = 16 * Math.sin(a) ** 3,
+                  hy = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
+                const px = X + hx * k,
+                  py = Y - hy * k - 1;
+                t ? x.lineTo(px, py) : x.moveTo(px, py);
+              }
+              x.fill();
+            } else if (V === 'e2') {
+              const R = r + 2.6;
+              x.moveTo(X, Y - R);
+              x.lineTo(X + R, Y);
+              x.lineTo(X, Y + R);
+              x.lineTo(X - R, Y);
+              x.closePath();
+              x.fill();
+            } else if (V === 'e3') {
+              const R = r + 1;
+              for (let t = 0; t < 6; t++) {
+                const a = (t / 6) * Math.PI * 2;
+                t ? x.lineTo(X + R * Math.cos(a), Y + R * Math.sin(a)) : x.moveTo(X + R, Y);
+              }
+              x.closePath();
+              x.fill();
+            } else if (V === 'e4') {
+              /* 펜으로 친 동그라미: 시작과 끝이 살짝 겹침 */
+              x.lineWidth = 1.6;
+              x.lineCap = 'round';
+              for (let t = 0; t <= 140; t++) {
+                const a = -0.5 + (t / 140) * (Math.PI * 2 + 0.6),
+                  g = 1 + (t / 140) * 1.3,
+                  px = X + (r + g) * Math.cos(a) * 1.08,
+                  py = Y + (r + g - 0.6) * Math.sin(a);
+                t ? x.lineTo(px, py) : x.moveTo(px, py);
+              }
+              x.stroke();
+              wt = 0;
+            } else if (V === 'e5') {
+              /* 형광펜 한 번 긋기: 숫자 뒤 굵은 띠, 양 끝 비스듬히 */
+              const w = r + 4,
+                h = r * 0.82;
+              x.moveTo(X - w + 1.5, Y - h);
+              x.lineTo(X + w, Y - h + 0.6);
+              x.lineTo(X + w - 1.5, Y + h);
+              x.lineTo(X - w, Y + h - 0.6);
+              x.closePath();
+              x.fill();
+            } else if (V === 'e6') {
+              /* 종이 달력처럼 사선 긋기 */
+              x.lineWidth = 1.8;
+              x.lineCap = 'round';
+              x.moveTo(X - r, Y + r - 1);
+              x.lineTo(X + r, Y - r + 1);
+              x.stroke();
+              wt = 0;
+            }
+            x.restore();
           } else if (V === 'c7' || V[0] === 'd') {
             /* 꽃 도장: 가장자리가 물결인 모양 (d1~d6 갈래 비교용) */
             const tri = u => 1 - 2 * Math.abs(((u / Math.PI) % 1 + 1) % 1 - 0.5) * 2,
