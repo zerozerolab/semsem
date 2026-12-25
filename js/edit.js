@@ -418,8 +418,9 @@ const goWeek = n => {
   sel = addD(ymd(weekStart(sel)), n);
   render();
 };
-$('prev').onclick = () => goWeek(-7);
-$('next').onclick = () => goWeek(7);
+/* 한달 화면에서는 화살표도 한 달씩 (2026-12-26 고침: 전엔 한 주씩 넘어감) */
+$('prev').onclick = () => (view === 'month' ? shift(-1) : goWeek(-7));
+$('next').onclick = () => (view === 'month' ? shift(1) : goWeek(7));
 $('wkn').onclick = e => {
   const b = e.target.closest('[data-sh]');
   if (b) shift(+b.dataset.sh * 7);
