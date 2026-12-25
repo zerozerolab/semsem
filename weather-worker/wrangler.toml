@@ -1,0 +1,9 @@
+# 셈셈 날씨 중계 서버. 키는 여기 적지 말고 대시보드의 비밀값(Secret) KMA_KEY로만
+name = "semsem-weather"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# 요청 기록 끄기
+[observability]
+enabled = false
