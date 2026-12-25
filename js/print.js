@@ -828,15 +828,43 @@ function drawReceipt(W = 240, sc = 1.6, vv) {
             x.beginPath();
             x.roundRect ? x.roundRect(X - r, Y - r, 2 * r, 2 * r, 3) : x.rect(X - r, Y - r, 2 * r, 2 * r);
             x.fill();
-          } else if (V === 'c7') {
-            /* 꽃 도장: 가장자리가 물결인 검정 원 */
+          } else if (V === 'c7' || V[0] === 'd') {
+            /* 꽃 도장: 가장자리가 물결인 모양 (d1~d6 갈래 비교용) */
+            const tri = u => 1 - 2 * Math.abs(((u / Math.PI) % 1 + 1) % 1 - 0.5) * 2,
+              F = {
+                c7: a => r + 1.1 * Math.cos(a * 10),
+                d1: a => r - 1.8 + 3.2 * Math.abs(Math.cos(a * 3)),
+                d2: a => r - 0.2 + 2.2 * tri(a * 6),
+                d3: a => r + 1.1 * Math.cos(a * 10),
+                d4: a => r + 1.1 * Math.cos(a * 10),
+                d5: a => r + 0.8 * Math.cos(a * 18),
+                d6: a => r - 2 + 3.4 * Math.abs(Math.cos(a * 2.5))
+              }[V];
             x.beginPath();
-            for (let t = 0; t <= 96; t++) {
-              const a = (t / 96) * Math.PI * 2,
-                rr = r + 1.1 * Math.cos(a * 10);
-              t ? x.lineTo(X + rr * Math.cos(a), Y + rr * Math.sin(a)) : x.moveTo(X + rr, Y);
+            for (let t = 0; t <= 180; t++) {
+              const a = (t / 180) * Math.PI * 2 - Math.PI / 2,
+                rr = F(a + Math.PI / 2);
+              t ? x.lineTo(X + rr * Math.cos(a), Y + rr * Math.sin(a)) : x.moveTo(X + rr * Math.cos(a), Y + rr * Math.sin(a));
             }
-            x.fill();
+            x.closePath();
+            if (V === 'd3') {
+              x.save();
+              x.lineWidth = 1.3;
+              x.stroke();
+              x.restore();
+              wt = 0;
+            } else {
+              x.fill();
+              if (V === 'd4') {
+                x.save();
+                x.fillStyle = '#fff';
+                x.beginPath();
+                x.arc(X, Y, r - 2.6, 0, Math.PI * 2);
+                x.fill();
+                x.restore();
+                wt = 0;
+              }
+            }
           } else {
             x.beginPath();
             x.arc(X, Y, V === 'c4' ? r - 0.5 : r, 0, Math.PI * 2);
