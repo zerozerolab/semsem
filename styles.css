@@ -2911,11 +2911,12 @@ body.dopen .app {
   font-size: 13px;
   padding: 0 2px;
 }
-/* 시각: 아이폰은 값을 칸 가운데에 그려서 짧은 시각이 왼쪽에서 끝남 → 값 자체를 오른쪽 끝에 붙임 */
+/* 시각: 아이폰은 값을 칸 가운데에 그려서 짧은 시각이 왼쪽에서 끝남 → 값 자체를 오른쪽 끝에 붙임.
+   기본 모양(appearance)은 그대로 둠: none으로 바꾸면 아이폰이 시각을 파란 글자로 그림. 색은 검정으로 못 박음 */
 #bkSheet .mgr input[type='time'] {
-  -webkit-appearance: none;
-  appearance: none;
   width: 132px;
+  color: var(--ink);
+  -webkit-text-fill-color: var(--ink);
   min-width: 0;
   height: var(--mgSegH);
   margin: 0;
@@ -2926,6 +2927,8 @@ body.dopen .app {
 #bkSheet .mgr input[type='time']::-webkit-date-and-time-value {
   text-align: right;
   margin: 0;
+  color: var(--ink);
+  -webkit-text-fill-color: var(--ink);
 }
 /* 캘린더 가져오기: 왼쪽 번호·이름, 오른쪽 버튼 한 가지 모양 */
 .stp {
