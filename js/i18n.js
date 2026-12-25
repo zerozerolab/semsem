@@ -195,7 +195,6 @@ const TR = {
   ],
   '세로로 인쇄': ['Print portrait', '縦向きで印刷'],
   '가로로 인쇄': ['Print landscape', '横向きで印刷'],
-  '긴 날은 나눔': ['long days split', '長い日は分割'],
   '{0}%까지 줄임': ['shrunk to {0}%', '{0}%まで縮小'],
   그대로: ['actual size', 'そのまま'],
   '{0}장 · {1} · 점선대로 오리기': ['{0} pg · {1} · cut on dotted lines', '{0}枚 · {1} · 点線に沿って切る'],

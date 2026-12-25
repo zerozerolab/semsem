@@ -1,5 +1,5 @@
 /* semsem — 인쇄 출력
-   들어 있는 것: 영수증(rcLines·drawReceipt), 타임라인(drawFlow), 한 일 정리(drawReview), A4 배치(packA4·a4Pages·a4Fit), 영수증 창(showReceipt)
+   들어 있는 것: 영수증(rcLines·drawReceipt), 타임라인(drawFlow), 한 일 정리(drawReview), A4 배치(packA4·a4Pages·a4Days), 영수증 창(showReceipt)
    (js/ 파일들은 index.html에서 i18n → core → views → edit → print → manage → ics → calin → main 순서로 불러옴. 같은 전역 공간을 같이 씀) */
 /* 영수증: 지금 보는 화면(하루/주간/한달)을 영수증 이미지로 */
 function rcLines(vv) {
@@ -1283,7 +1283,7 @@ function packA4(pieces, M, G) {
   out._o = port ? 'portrait' : 'landscape';
   return out;
 }
-/* A4 모아 찍기: 영수증 창에서 고른 날들(하루·시계 화면의 영수증, 낱장 용지). 창을 열 때마다 보던 날 하나로 시작.
+/* A4 모아 찍기: 영수증 창에서 고른 날들(하루·시계 화면, 세 모양 모두, 낱장 용지). 창을 열 때마다 보던 날 하나로 시작.
    그리는 동안만 sel을 바꿨다 되돌림 */
 let pickDays = [sel],
   pickMo = sel.slice(0, 8) + '01';
@@ -1347,6 +1347,10 @@ function a4Days(cs) {
   out._s = minS;
   return out;
 }
+const dayHint = cvs =>
+  cvs._s < 0.995
+    ? _t('{0}장 · {1} · 점선대로 오리기', cvs.length, _t('{0}%까지 줄임', Math.floor(cvs._s * 100)))
+    : _t('{0}장 · 점선대로 오리기', cvs.length);
 /* 영수증 띠: 다이어리 높이에 맞춰 줄 사이에서 자름 */
 function a4Pages(srcs) {
   const DPI = 300 / 25.4,
@@ -1372,45 +1376,6 @@ function a4Pages(srcs) {
   pages._n = pieces.length;
   return pages;
 }
-/* 타임라인·한 일 정리: 다이어리보다 길면 80%까지 줄이고, 더 길면 일정 경계에서 자름 */
-function a4Fit(cs, mmW) {
-  const DPI = 300 / 25.4,
-    M = Math.round(12 * DPI),
-    G = Math.round(8 * DPI),
-    TH = Math.round(DIARY[diary].h * DPI),
-    w0 = Math.round(mmW * DPI),
-    pieces = [];
-  let split = 0,
-    minS = 1;
-  cs.forEach(c => {
-    const k = w0 / c.width,
-      full = c.height * k;
-    if (full <= TH) pieces.push({ src: c, off: 0, h: c.height, w: w0, ho: Math.round(full) });
-    else if (TH / full >= 0.8) {
-      const s = TH / full;
-      minS = Math.min(minS, s);
-      pieces.push({ src: c, off: 0, h: c.height, w: Math.round(w0 * s), ho: Math.round(full * s) });
-    } else {
-      split++;
-      const bk = (c._brk || []).filter(b => b > 0 && b < c.height),
-        lim = TH / k;
-      let off = 0;
-      while (off < c.height) {
-        let end = Math.min(c.height, off + lim);
-        if (end < c.height) {
-          const cut = bk.filter(b => b > off + lim * 0.3 && b <= end).pop();
-          if (cut) end = cut;
-        }
-        pieces.push({ src: c, off, h: end - off, w: w0, ho: Math.round((end - off) * k) });
-        off = end;
-      }
-    }
-  });
-  const pages = packA4(pieces, M, G);
-  pages._split = split;
-  pages._s = minS;
-  return pages;
-}
 /* A4 방향 안내: 인쇄 창이 방향 설정을 무시하는 폰도 있어서 눈에 띄게 */
 const oriNote = () => {
   const o = $('rzOri');
@@ -1422,7 +1387,7 @@ function showReceipt() {
   const dayish = view === 'day' || view === 'clock',
     fm = dayish ? printForm : 'rc',
     a4 = isSheet(),
-    multi = dayish && a4 && fm === 'rc',
+    multi = dayish && a4,
     ds = multi ? pickDays : [sel];
   $('rfmW').hidden = !dayish;
   $('rwkW').hidden = view !== 'week';
@@ -1447,14 +1412,9 @@ function showReceipt() {
       OUT = a4 ? Math.round((dw * 300) / 25.4) : rollMM() * 24;
     const cs = forDates(ds, () => (fm === 'flow' ? drawFlow : drawReview)(PW, OUT / PW));
     if (a4) {
-      cvs = a4Fit(cs, dw);
+      cvs = a4Days(cs);
       a4Orient = cvs._o;
-      const fit = cvs._split
-        ? _t('긴 날은 나눔')
-        : cvs._s < 0.995
-          ? _t('{0}%까지 줄임', Math.floor(cvs._s * 100))
-          : _t('그대로');
-      $('rzHint').textContent = days + _t('{0}장 · {1} · 점선대로 오리기', cvs.length, fit);
+      $('rzHint').textContent = days + dayHint(cvs);
     } else {
       cvs = cs;
       $('rzHint').textContent = days + _t('{0}mm 용지 폭에 맞춤', paper);
@@ -1467,11 +1427,7 @@ function showReceipt() {
     if (multi) {
       cvs = a4Days(cs);
       a4Orient = cvs._o;
-      $('rzHint').textContent =
-        days +
-        (cvs._s < 0.995
-          ? _t('{0}장 · {1} · 점선대로 오리기', cvs.length, _t('{0}%까지 줄임', Math.floor(cvs._s * 100)))
-          : _t('{0}장 · 점선대로 오리기', cvs.length));
+      $('rzHint').textContent = days + dayHint(cvs);
     } else if (a4) {
       cvs = a4Pages(cs);
       a4Orient = cvs._o;
