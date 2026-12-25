@@ -663,6 +663,8 @@ function render() {
     $('mon').textContent = `${D_.md(s.getMonth(), s.getDate())} – ${D_.md(e.getMonth(), e.getDate())}`;
   }
 }
+/* 한달 일정 칩 시안 비교용(m1 모든 날 / m3 오늘부터). 고른 뒤 지움 */
+let moEv = 'm1';
 /* 한달: 달력 + 트래커 */
 function renderMonth() {
   const d = pd(sel),
@@ -690,18 +692,35 @@ function renderMonth() {
     [_t('할 일'), `${done}/${tds.length}`],
     [_t('완료율'), `${tds.length ? Math.round((done / tds.length) * 100) : 0}%`]
   ]);
-  h += `<div class="mh">${[1, 2, 3, 4, 5, 6, 0].map(i => `<span>${WDS[i]}</span>`).join('')}</div><div class="mg">`;
+  h += `<div class="mh">${[1, 2, 3, 4, 5, 6, 0].map(i => `<span>${WDS[i]}</span>`).join('')}</div><div class="mg evs">`;
   for (let i = 0; i < lead; i++) h += '<span class="mc x"></span>';
   for (let dd = 1; dd <= nd; dd++) {
     const k = pre + p2(dd),
       q = st(k),
       pc = q.n ? Math.round((q.d / q.n) * 100) : 0;
     const cs = rest[k] ? 'rest' : !q.n ? '' : q.d === q.n ? 'all' : k > T ? 'fut' : 'part';
-    h += `<button class="mc${k === T ? ' today' : ''}${k === sel ? ' on' : ''}" data-go="${k}" aria-label="${rest[k] ? _t('{0} {1} 쉬는 날', D_.md(m, dd), '') : _t('{0} 할 일 {1}/{2}', D_.md(m, dd), q.d, q.n)}"><span class="md ${cs}">${dd}</span></button>`;
+    /* 그날 한 번 있는 일정(반복 일정·수면 빼고) 칩: m1 모든 날 / m3 오늘부터만. ★ 검정, 나머지 테두리. 두 개까지, 넘치면 +n */
+    const oe =
+        moEv === 'm3' && k < T
+          ? []
+          : mi.filter(i => i.date === k && i.type === 'ev' && !i.sid && !isSleepEv(i)).sort((a, b) => a.start - b.start),
+      chips =
+        oe
+          .slice(0, 2)
+          .map(i => `<span class="mch${i.star ? ' st' : ''}">${esc(i.title)}</span>`)
+          .join('') + (oe.length > 2 ? `<span class="mmo">+${oe.length - 2}</span>` : '');
+    h += `<button class="mc${k === T ? ' today' : ''}${k === sel ? ' on' : ''}" data-go="${k}" aria-label="${rest[k] ? _t('{0} {1} 쉬는 날', D_.md(m, dd), '') : _t('{0} 할 일 {1}/{2}', D_.md(m, dd), q.d, q.n)}${oe.length ? ' · ' + esc(oe.map(i => i.title).join(', ')) : ''}"><span class="md ${cs}">${dd}</span>${chips}</button>`;
   }
   const tail = (7 - ((lead + nd) % 7)) % 7;
   for (let i = 0; i < tail; i++) h += '<span class="mc x"></span>';
   h += `</div><div class="mlg"><span><i class="md all"></i>${_t('다 함')}</span><span><i class="md part"></i>${_t('남음')}</span><span><i class="md rest"></i>${_t('쉬는 날')}</span></div>`;
+  /* 반복 일정은 칸에 안 넣고 달력 밑 한 줄에 이달 횟수만 (출근 23 · 요가 13) */
+  {
+    const rc = {};
+    mi.filter(i => i.type === 'ev' && i.sid && !isSleepEv(i)).forEach(i => (rc[i.title] = (rc[i.title] || 0) + 1));
+    const rl = Object.entries(rc).sort((a, b) => b[1] - a[1]);
+    if (rl.length) h += `<p class="mrep">${_t('반복')} · ${rl.map(([n, c]) => `${esc(n)} ${c}`).join(' · ')}</p>`;
+  }
   /* 이번 달에 가장 많이 한 것 순서 (할 일은 체크한 날, 일정은 지나간 날) */
   const pre2 = pre,
     mon = items.filter(i => i.date.startsWith(pre2)),

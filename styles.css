@@ -3090,3 +3090,46 @@ html[lang='ja'] .calG li {
   font-size: 16px;
   padding: 0;
 }
+
+/* 한달 칸 안 일정 칩 (2026-12-26 시안) */
+.mg.evs .mc {
+  height: auto;
+  min-height: 64px;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 4px 2px 3px;
+  gap: 2px;
+}
+.mg.evs .md {
+  width: 26px;
+  height: 26px;
+  font-size: 11.5px;
+  flex: none;
+}
+.mch {
+  display: block;
+  width: 100%;
+  font-size: 9.5px;
+  line-height: 1.4;
+  font-weight: 700;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  padding: 0 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+  text-align: left;
+}
+.mch.st {
+  background: var(--ink);
+  color: var(--on);
+}
+.mmo {
+  font-size: 9px;
+  line-height: 1;
+}
+.mrep {
+  margin: 6px 0 0;
+  font-size: 12px;
+  text-align: right;
+}
