@@ -82,7 +82,7 @@ const wxIcon = k =>
 const WX_NAME = { sun: '맑음', cloud: '구름 많음', overcast: '흐림', rain: '비', sleet: '비·눈', snow: '눈' };
 const deg = n => (n == null ? '–' : `${n}°`);
 
-function wxBar(date, short) {
+function wxBar(date) {
   if (!WX_URL) return '<span class="wxw"></span>';
   const st = wxLoad();
   if (st.nx == null)
@@ -92,7 +92,7 @@ function wxBar(date, short) {
   const w = wxDay(st.days && st.days[date], date === today ? `${String(now.getHours()).padStart(2, '0')}00` : '1200');
   if (!w || !w.k) return `<button class="wxw" type="button" aria-label="${_t('날씨')}"></button>`;
   const t = w.t == null ? '' : `${Math.round(w.t)}°`;
-  return `<button class="wxw" type="button" aria-label="${_t(WX_NAME[w.k])} ${t}">${wxIcon(w.k)}<span class="wxt">${t}</span>${short ? '' : `<span class="wxs">${_t('최저')} ${deg(w.tmn)} ${_t('최고')} ${deg(w.tmx)}</span>`}</button>`;
+  return `<button class="wxw" type="button" aria-label="${_t(WX_NAME[w.k])} ${t}">${wxIcon(w.k)}<span class="wxt">${t}</span><span class="wxs">${_t('최저')} ${deg(w.tmn)} ${_t('최고')} ${deg(w.tmx)}</span></button>`;
 }
 
 /* 위치 → 격자 칸 저장 → 날씨 받기. 위도·경도는 저장도 전송도 안 함 */

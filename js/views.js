@@ -16,16 +16,13 @@ function sumBar(parts, act = '') {
 /* 하루 윗줄: 이날 메모·날씨를 관리에서 각각 켜고 끔 (2026-12-26 사용자 요청). 기본: 메모 표시, 날씨 끄기 */
 const MEMO_IN = () =>
   `<label class="dmw"><svg class="clip" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.2 3.6v4.8a2.2 2.2 0 0 1-4.4 0V3.2a1.4 1.4 0 0 1 2.8 0v5a.6.6 0 0 1-1.2 0V4" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg><input class="dmemo" id="dmemo" maxlength="40" aria-label="${_t('이날 메모')}" autocomplete="off" enterkeyhint="done" value="${esc(dmemos[sel] || '')}"></label>`;
-let dbarLay = 'b'; /* 둘 다 켰을 때 모양 (시안 비교용, 고른 뒤 하나로 고정) */
 const memoBar = () => {
   const m = dbarOn.memo,
     w = dbarOn.wx,
     R = `<span class="sact">${RCB()}</span>`;
-  if (m && w) {
-    if (dbarLay === 'a') return `<div class="sbar dual-a">${wxBar(sel)}${MEMO_IN()}${R}</div>`;
-    if (dbarLay === 'c') return `<div class="sbar dual-c">${MEMO_IN()}${wxBar(sel, true)}${R}</div>`;
+  /* 둘 다 켜면 두 줄: 윗줄 날씨 + 영수증, 아랫줄 메모 (2026-12-26 사용자 고름) */
+  if (m && w)
     return `<div class="sbar dual-b">${wxBar(sel)}${R}</div><div class="sbar dual-b2">${MEMO_IN()}</div>`;
-  }
   return `<div class="sbar">${m ? MEMO_IN() : w ? wxBar(sel) : '<span class="dmw"></span>'}${R}</div>`;
 };
 const STAMP = (cls = '') =>
