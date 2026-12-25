@@ -1301,7 +1301,7 @@ const forDates = (ds, fn) => {
   return out;
 };
 /* 하루 한 줄: 날마다 세로 한 줄, 원래 크기. 낱장 세로에 들어가는 만큼(보통 3줄)씩 한 장.
-   종이 세로보다 긴 날만 그 날을 줄임. 한 장에 날이 적으면 가운데로 */
+   줄은 종이 끝까지 이어지고(아래는 빈칸) 세로로만 자름. 종이 세로보다 긴 날만 그 날을 줄임. 한 장에 날이 적으면 가운데로 */
 function a4Days(cs) {
   const DPI = 300 / 25.4,
     colW = Math.round(DIARY[diary].w * DPI),
@@ -1327,13 +1327,20 @@ function a4Days(cs) {
         X = x0 + j * (colW + G) + Math.round((colW - w) / 2);
       minS = Math.min(minS, s);
       x.drawImage(c, X, M, w, ho);
-      x.save();
-      x.strokeStyle = '#000';
-      x.lineWidth = 2;
-      x.setLineDash([14, 10]);
-      x.strokeRect(X - 6, M - 6, w + 12, ho + 12);
-      x.restore();
     });
+    /* 자르는 선: 줄 사이 세로 점선만, 종이 위에서 아래 끝까지. 띠 아래는 빈칸으로 이어짐 */
+    x.save();
+    x.strokeStyle = '#000';
+    x.lineWidth = 2;
+    x.setLineDash([14, 10]);
+    for (let j = 0; j <= grp.length; j++) {
+      const L = Math.round(x0 + j * (colW + G) - G / 2);
+      x.beginPath();
+      x.moveTo(L, 0);
+      x.lineTo(L, PH);
+      x.stroke();
+    }
+    x.restore();
     out.push(pg);
   }
   out._o = 'portrait';
