@@ -3133,3 +3133,26 @@ html[lang='ja'] .calG li {
   font-size: 12px;
   text-align: right;
 }
+
+/* 종이 먼슬리 시안: 가로줄만, 칸 안 점선 두 줄에 글씨 */
+.mg.evs.paper {
+  border-left: 0;
+}
+.mg.evs.paper .mc {
+  border-right: 0;
+}
+.mln {
+  display: block;
+  width: 100%;
+  min-height: 13px;
+  font-size: 9.5px;
+  line-height: 12px;
+  border-bottom: 1px dashed color-mix(in srgb, var(--ink) 45%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-align: left;
+  padding: 0 1px;
+}
+.mln.st {
+  font-weight: 800;
+}
