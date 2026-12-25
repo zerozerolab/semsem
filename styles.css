@@ -3156,3 +3156,77 @@ html[lang='ja'] .calG li {
 .mln.st {
   font-weight: 800;
 }
+
+/* 종이 먼슬리 정리 시안 p1·p2·p3: 칸 안 점선 없음, 주마다 가는 실선 한 줄 */
+.mg.evs.paper.p1 .mc,
+.mg.evs.paper.p2 .mc,
+.mg.evs.paper.p3 .mc {
+  border-bottom: 0.5px solid var(--ink);
+  min-height: 60px;
+  gap: 3px;
+}
+.mtx {
+  display: block;
+  width: 100%;
+  font-size: 10px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+.mtx.st {
+  font-weight: 800;
+}
+/* p1: 기록 표시 작게 왼쪽 위, 글씨는 왼쪽 맞춤 */
+.mg.evs.p1 .mc {
+  align-items: flex-start;
+  padding: 5px 3px 4px;
+}
+.mg.evs.p1 .md {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+}
+.mg.evs.p1 .mtx {
+  text-align: left;
+}
+/* p2: 숫자는 동그라미 없이, 기록은 숫자 옆 작은 점(● 다 함 · ○ 남음 · ◎ 쉬는 날) */
+.mg.evs.p2 .mc {
+  align-items: flex-start;
+  padding: 5px 3px 4px;
+}
+.mdn {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+.mdn i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.mdn i.all {
+  background: var(--ink);
+}
+.mdn i.part {
+  border: 1px solid var(--ink);
+}
+.mdn i.rest {
+  border: 1px solid var(--ink);
+  box-shadow: 0 0 0 1px var(--paper), 0 0 0 2px var(--ink);
+  width: 4px;
+  height: 4px;
+}
+.mg.evs.p2 .mtx {
+  text-align: left;
+}
+/* p3: 기록 표시 가운데 그대로, 그 밑 일정 한 줄만 가운데 */
+.mg.evs.p3 .mtx {
+  text-align: center;
+}
+.mg.evs.p3 .mmo {
+  font-size: 9px;
+}

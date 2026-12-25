@@ -663,7 +663,7 @@ function render() {
     $('mon').textContent = `${D_.md(s.getMonth(), s.getDate())} – ${D_.md(e.getMonth(), e.getDate())}`;
   }
 }
-/* 한달 일정 시안 비교용(m1 칩 / m2 종이 먼슬리 / m3 오늘부터 칩). 고른 뒤 지움 */
+/* 한달 일정 시안 비교용(m1 칩 / m2 종이 먼슬리 / p1·p2·p3 종이 먼슬리 정리 / m3 오늘부터 칩). 고른 뒤 지움 */
 let moEv = 'm1';
 /* 한달: 달력 + 트래커 */
 function renderMonth() {
@@ -692,7 +692,7 @@ function renderMonth() {
     [_t('할 일'), `${done}/${tds.length}`],
     [_t('완료율'), `${tds.length ? Math.round((done / tds.length) * 100) : 0}%`]
   ]);
-  h += `<div class="mh">${[1, 2, 3, 4, 5, 6, 0].map(i => `<span>${WDS[i]}</span>`).join('')}</div><div class="mg evs${moEv === 'm2' ? ' paper' : ''}">`;
+  h += `<div class="mh">${[1, 2, 3, 4, 5, 6, 0].map(i => `<span>${WDS[i]}</span>`).join('')}</div><div class="mg evs${moEv[0] === 'p' || moEv === 'm2' ? ' paper' : ''}${moEv[0] === 'p' ? ' ' + moEv : ''}">`;
   for (let i = 0; i < lead; i++) h += '<span class="mc x"></span>';
   for (let dd = 1; dd <= nd; dd++) {
     const k = pre + p2(dd),
@@ -705,7 +705,13 @@ function renderMonth() {
           ? []
           : mi.filter(i => i.date === k && i.type === 'ev' && !i.sid && !isSleepEv(i)).sort((a, b) => a.start - b.start),
       chips =
-        moEv === 'm2'
+        moEv[0] === 'p'
+          ? /* 종이 먼슬리 정리 시안: p1·p2 글씨 두 줄(선 없음), p3 한 줄 + 개수 */
+            (moEv === 'p3' ? oe.slice(0, 1) : oe.slice(0, 2))
+              .map(i => `<span class="mtx${i.star ? ' st' : ''}">${esc(i.title)}</span>`)
+              .join('') +
+            (oe.length > (moEv === 'p3' ? 1 : 2) ? `<span class="mmo">+${oe.length - (moEv === 'p3' ? 1 : 2)}</span>` : '')
+          : moEv === 'm2'
           ? /* 종이 먼슬리: 점선 두 줄에 글씨, ★ 굵게 */
             [0, 1]
               .map(j => {
@@ -717,7 +723,7 @@ function renderMonth() {
               .slice(0, 2)
               .map(i => `<span class="mch${i.star ? ' st' : ''}">${esc(i.title)}</span>`)
               .join('') + (oe.length > 2 ? `<span class="mmo">+${oe.length - 2}</span>` : '');
-    h += `<button class="mc${k === T ? ' today' : ''}${k === sel ? ' on' : ''}" data-go="${k}" aria-label="${rest[k] ? _t('{0} {1} 쉬는 날', D_.md(m, dd), '') : _t('{0} 할 일 {1}/{2}', D_.md(m, dd), q.d, q.n)}${oe.length ? ' · ' + esc(oe.map(i => i.title).join(', ')) : ''}"><span class="md ${cs}">${dd}</span>${chips}</button>`;
+    h += `<button class="mc${k === T ? ' today' : ''}${k === sel ? ' on' : ''}" data-go="${k}" aria-label="${rest[k] ? _t('{0} {1} 쉬는 날', D_.md(m, dd), '') : _t('{0} 할 일 {1}/{2}', D_.md(m, dd), q.d, q.n)}${oe.length ? ' · ' + esc(oe.map(i => i.title).join(', ')) : ''}">${moEv === 'p2' ? `<span class="mdn">${dd}<i class="${cs}"></i></span>` : `<span class="md ${cs}">${dd}</span>`}${chips}</button>`;
   }
   const tail = (7 - ((lead + nd) % 7)) % 7;
   for (let i = 0; i < tail; i++) h += '<span class="mc x"></span>';
