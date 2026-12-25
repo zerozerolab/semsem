@@ -3122,7 +3122,27 @@ html[lang='ja'] .calG li {
 .wxw.wxon .wxs {
   margin-left: 0;
 }
-/* 하루 윗줄에 메모·날씨 둘 다 켰을 때: 두 줄, 윗줄 날씨·아랫줄 메모 (2026-12-26) */
-#dsum .sbar.dual-b {
+/* 하루 윗줄에 메모·날씨 둘 다 켰을 때: 한 줄에 날씨 다음 메모, 메모가 길면 다음 줄로 (2026-12-26) */
+.sbar.dual .wxw {
+  flex: none;
+}
+.sbar.dual .dmw .clip {
+  margin-left: 2px;
+}
+#dsum .sbar.dual.wrap {
   margin-bottom: 0;
+}
+#dsum .sbar.dual2 {
+  min-height: 22px;
+  margin-top: -4px;
+}
+#dsum .sbar.dual2 .dmemo {
+  height: 22px;
+}
+.dmeas {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+  font-size: 12px;
+  font-weight: 500;
 }

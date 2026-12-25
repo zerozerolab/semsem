@@ -20,16 +20,46 @@ const memoBar = () => {
   const m = dbarOn.memo,
     w = dbarOn.wx,
     R = `<span class="sact">${RCB()}</span>`;
-  /* 둘 다 켜면 두 줄: 윗줄 날씨 + 영수증, 아랫줄 메모 (2026-12-26 사용자 고름) */
-  if (m && w)
-    return `<div class="sbar dual-b">${wxBar(sel)}${R}</div><div class="sbar dual-b2">${MEMO_IN()}</div>`;
+  /* 둘 다 켜면 한 줄에 날씨 다음 메모. 메모가 길어 안 들어가면 메모만 다음 줄로 (2026-12-26 사용자 고름) */
+  if (m && w) return `<div class="sbar dual">${wxBar(sel)}${MEMO_IN()}${R}</div>`;
   return `<div class="sbar">${m ? MEMO_IN() : w ? wxBar(sel) : '<span class="dmw"></span>'}${R}</div>`;
 };
 const STAMP = (cls = '') =>
   `<span class="stamp ${cls}" aria-label="${_t('쉬는 날')}"><i>DAY<br>OFF</i></span>`;
+/* 한 줄에 날씨 다음 메모가 안 들어가면 메모 칸을 다음 줄로 옮김 (글자 쓰는 중에는 안 옮기고 다 쓴 뒤에) */
+function dbarFit() {
+  const row = document.querySelector('#dsum .sbar.dual');
+  if (!row || !row.clientWidth) return;
+  const lab = $('dsum').querySelector('.dmw'),
+    inp = $('dmemo');
+  if (!lab || !inp) return;
+  const ms = document.createElement('span');
+  ms.className = 'dmeas';
+  ms.textContent = inp.value;
+  document.body.appendChild(ms);
+  const need = ms.offsetWidth + 30; /* 글자 + 클립 그림·여백 */
+  ms.remove();
+  const wx = row.querySelector('.wxw'),
+    act = row.querySelector('.sact');
+  const room = row.clientWidth - (wx ? wx.offsetWidth : 0) - (act ? act.offsetWidth : 0) - 24;
+  const two = !!inp.value && need > room;
+  let r2 = $('dsum').querySelector('.dual2');
+  if (two && !r2) {
+    r2 = document.createElement('div');
+    r2.className = 'sbar dual2';
+    row.after(r2);
+    r2.appendChild(lab);
+    row.classList.add('wrap');
+  } else if (!two && r2) {
+    row.insertBefore(lab, act);
+    r2.remove();
+    row.classList.remove('wrap');
+  }
+}
 function renderSum() {
   /* 하루 윗줄: 요약 글자("일정 n · 할 일 n/n") 대신 이날 메모 칸 (2026-12-24~25) */
   $('dsum').innerHTML = memoBar() + (rest[sel] ? STAMP('sday') : '');
+  dbarFit();
 }
 function layoutEv(evs) {
   evs.sort((a, b) => a.start - b.start || b.end - a.end);
@@ -862,4 +892,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.target.id === 'dmemo' && e.key === 'Enter') e.target.blur();
+});
+document.addEventListener('focusout', e => {
+  if (e.target.id === 'dmemo') setTimeout(dbarFit, 0);
 });
