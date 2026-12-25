@@ -21,6 +21,13 @@ applyLang();
 if (genSeries()) save();
 render();
 if (view === 'day') scrollToTime(sel === T ? nowMin() : 540);
+/* 날씨: 위치 허용한 적 있으면 하루 한 번 받기. 앱으로 돌아오면 지금 기온 다시 그림 */
+wxRefresh();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  wxRefresh();
+  if (view === 'day') renderSum();
+});
 /* 처음 여는 사람에게 안내 */
 try {
   if (!localStorage.getItem('semsem.intro')) setTimeout(showIntro, 300);

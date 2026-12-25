@@ -65,3 +65,66 @@ async function wxFetch(nx, ny) {
     return st;
   }
 }
+
+/* ── 하루 윗줄 날씨 (2026-12-26, 사용자 고른 ③: 그림 + 지금 기온 + 최저·최고) ──
+   클립 메모 자리. 오늘은 지금 시각 기온, 다른 날은 낮 12시 예보 기온.
+   위치는 처음 한 번 '날씨 켜기'를 눌렀을 때만 물음. 다시 누르면 위치 다시 확인 */
+const WX_IC = {
+  sun: '<circle cx="6" cy="6" r="2.3"/><path d="M6 .8v1.4M6 9.8v1.4M.8 6h1.4M9.8 6h1.4M2.3 2.3l1 1M8.7 8.7l1 1M2.3 9.7l1-1M8.7 3.3l1-1"/>',
+  cloud: '<path d="M3.4 9.5h5.4a2.1 2.1 0 0 0 .2-4.2 3 3 0 0 0-5.7-.6 1.9 1.9 0 0 0 .1 4.8z"/>',
+  overcast: '<path d="M3.4 9.5h5.4a2.1 2.1 0 0 0 .2-4.2 3 3 0 0 0-5.7-.6 1.9 1.9 0 0 0 .1 4.8zM4 7.4h4"/>',
+  rain: '<path d="M3.4 7h5.4a2.1 2.1 0 0 0 .2-4.2 3 3 0 0 0-5.7-.6 1.9 1.9 0 0 0 .1 4.8zM4 9l-.6 1.6M6.3 9l-.6 1.6M8.6 9 8 10.6"/>',
+  sleet: '<path d="M3.4 7h5.4a2.1 2.1 0 0 0 .2-4.2 3 3 0 0 0-5.7-.6 1.9 1.9 0 0 0 .1 4.8zM4 9l-.6 1.6M8.6 9 8 10.6"/><circle cx="6" cy="10" r=".5"/>',
+  snow: '<path d="M6 1v10M1.7 3.5l8.6 5M1.7 8.5l8.6-5"/>',
+};
+const wxIcon = k =>
+  `<svg class="clip" viewBox="0 0 12 12" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">${WX_IC[k] || WX_IC.cloud}</g></svg>`;
+const WX_NAME = { sun: '맑음', cloud: '구름 많음', overcast: '흐림', rain: '비', sleet: '비·눈', snow: '눈' };
+const deg = n => (n == null ? '–' : `${n}°`);
+
+function wxBar(date) {
+  if (!WX_URL) return '<span class="wxw"></span>';
+  const st = wxLoad();
+  if (st.nx == null)
+    return `<button class="wxw wxon" type="button">${wxIcon('sun')}<span class="wxs">${_t('날씨 켜기')}</span></button>`;
+  const now = new Date(),
+    today = now.toLocaleDateString('sv-SE');
+  const w = wxDay(st.days && st.days[date], date === today ? `${String(now.getHours()).padStart(2, '0')}00` : '1200');
+  if (!w || !w.k) return `<button class="wxw" type="button" aria-label="${_t('날씨')}"></button>`;
+  const t = w.t == null ? '' : `${Math.round(w.t)}°`;
+  return `<button class="wxw" type="button" aria-label="${_t(WX_NAME[w.k])} ${t}">${wxIcon(w.k)}<span class="wxt">${t}</span><span class="wxs">${_t('최저')} ${deg(w.tmn)} ${_t('최고')} ${deg(w.tmx)}</span></button>`;
+}
+
+/* 위치 → 격자 칸 저장 → 날씨 받기. 위도·경도는 저장도 전송도 안 함 */
+function wxLocate() {
+  if (!WX_URL || !navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(
+    async p => {
+      const g = wxGrid(p.coords.latitude, p.coords.longitude);
+      const st = wxLoad();
+      if (st.nx !== g.nx || st.ny !== g.ny) {
+        st.nx = g.nx;
+        st.ny = g.ny;
+        st.on = '';
+        try {
+          localStorage.setItem(WX_KEY, JSON.stringify(st));
+        } catch (_) {}
+      }
+      await wxFetch(g.nx, g.ny);
+      if (typeof renderSum === 'function') renderSum();
+    },
+    () => {},
+    { enableHighAccuracy: false, maximumAge: 3600e3, timeout: 15000 }
+  );
+}
+/* 앱 열 때: 위치 허용한 적 있으면 저장된 칸으로 하루 한 번만 받기 (위치는 다시 안 물음) */
+async function wxRefresh() {
+  const st = wxLoad();
+  if (!WX_URL || st.nx == null) return;
+  const before = st.on;
+  const n = await wxFetch(st.nx, st.ny);
+  if (n && n.on !== before && typeof renderSum === 'function') renderSum();
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#dsum .wxw')) wxLocate();
+});

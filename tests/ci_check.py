@@ -187,14 +187,10 @@ def t_long(b, url):
           a.ev("[items[0].title.length, memos['2026-11-23'].length, dmemos['" + TODAY + "'].length]") == [200, 80, 40])
     a.pg.click('[data-v=day]')
     a.pg.wait_for_timeout(150)
-    check('하루 메모(클립) 입력 칸은 40자까지만 받음', a.ev("$('dmemo').maxLength") == 40)
-    a.pg.fill('#dmemo', '')
-    a.pg.type('#dmemo', '나' * 45)
-    a.pg.keyboard.press('Enter')
-    a.pg.wait_for_timeout(150)
+    # 2026-12-26: 하루 윗줄 클립 메모 자리를 날씨로 바꿈(사용자 요청). 메모 데이터·백업은 그대로 둠
+    check('하루 윗줄에 메모 입력 칸 대신 날씨 자리가 있음', a.ev("!$('dmemo') && !!document.querySelector('#dsum .wxw')"))
     s = a.saved() or {}
-    check('하루 메모를 적으면 40자로 저장됨', len((s.get('dmemos') or {}).get(TODAY, '')) == 40,
-          str((s.get('dmemos') or {}).get(TODAY, ''))[:5])
+    check('날씨로 바뀌어도 지난 하루 메모는 저장에 남음', len((s.get('dmemos') or {}).get(TODAY, '')) == 40)
     a.close()
 
 

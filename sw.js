@@ -4,7 +4,7 @@
 // 같은 계정의 다른 앱(kirok 등) 캐시는 건드리지 않음: semsem- 으로 시작하는 캐시만 정리.
 var CACHE = 'semsem-v24';
 var FILES = ['./', 'index.html', 'styles.css',
-  'js/i18n.js', 'js/core.js', 'js/views.js', 'js/edit.js', 'js/print.js', 'js/manage.js', 'js/ics.js', 'js/calin.js', 'js/main.js', 'manifest.webmanifest', 'semsem-calendar.shortcut',
+  'js/i18n.js', 'js/core.js', 'js/wx.js', 'js/views.js', 'js/edit.js', 'js/print.js', 'js/manage.js', 'js/ics.js', 'js/calin.js', 'js/main.js', 'manifest.webmanifest', 'semsem-calendar.shortcut',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/maskable-512.png', 'icons/favicon-32.png',
   'fonts/PretendardVariable.woff2',
   'howto/ko-1.webp', 'howto/ko-2.webp', 'howto/ko-3.webp', 'howto/ko-4.webp',

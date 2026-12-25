@@ -3090,3 +3090,35 @@ html[lang='ja'] .calG li {
   font-size: 16px;
   padding: 0;
 }
+/* 하루 윗줄 날씨: 클립 메모 자리 그대로(그림 가운데 = 시간표 세로선), 지금 기온 + 최저·최고는 회색 (2026-12-26) */
+.wxw {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.wxw .clip {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin: 0 3.5px 0 25.5px;
+}
+.wxw .wxs {
+  margin-left: 8px;
+  color: #888;
+  font-weight: 400;
+}
+.wxw.wxon .wxs {
+  margin-left: 0;
+}
