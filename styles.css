@@ -3081,3 +3081,12 @@ html[lang='ja'] .calG li {
   z-index: 1;
   margin: 0;
 }
+/* 관리 > 중요 표시: 기호만 세 칸 한 줄 (언어 줄과 같은 폭), 이름은 aria-label */
+#impMode {
+  grid-template-columns: repeat(3, 1fr);
+  width: 204px;
+}
+#impMode button {
+  font-size: 16px;
+  padding: 0;
+}
