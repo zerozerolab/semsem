@@ -1,0 +1,25 @@
+# 셈셈 배포 전 자동 시험: 깃허브에 올릴 때마다 tests/ci_check.py를 돌림.
+# 하나라도 틀리면 이 작업이 빨간 X로 끝남.
+name: 셈셈 시험
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 시험 도구 설치
+        run: python -m pip install playwright==1.66.1
+      - name: 시험 돌리기 (경계 조건 · 예외 처리 · 기록 유지 · 백업 왕복)
+        run: python tests/ci_check.py
