@@ -2816,13 +2816,26 @@ body.dopen .app {
 #calSheet .calG {
   margin: 14px 0 0;
 }
-/* 관리: 한 줄 목록. 왼쪽 이름, 오른쪽 고르는 칸이나 화살표 */
-#bkSheet .mgs {
-  padding: 6px 0;
+/* 관리: 한 줄 목록. 왼쪽 이름, 오른쪽 고르는 칸이나 화살표
+   정렬 기준 (12/26, 새 줄을 넣을 때도 이 값으로):
+   - 오른쪽 끝선: 시트 안쪽 여백 끝(오른쪽 18px). 고르는 칸 테두리, 시각 숫자 끝, 화살표 끝이 모두 이 선
+   - 줄 높이 48px, 묶음 위아래 여백 0 → 모든 이름이 위아래 선 사이 한가운데
+   - 묶음 사이 실선, 묶음 안 점선
+   - 고르는 칸: 폭 204px, 높이 34px(테두리 포함), 글자 13px/700 (버튼 개수와 관계없이 같은 폭)
+   - 이름 14px/600, 시각 16px/700
+   - 화살표: 8px 꺾쇠, 끝이 오른쪽 끝선에 닿도록 오른쪽 2px (돌린 꺾쇠가 상자 밖으로 약 1.7px 나옴) */
+#bkSheet {
+  --mgRowH: 48px;
+  --mgSegW: 204px;
+  --mgSegH: 34px;
+}
+#bkSheet .mgs,
+#bkSheet .mgs:first-of-type {
+  padding: 0;
 }
 #bkSheet .mgs .mgr,
 #bkSheet .mgs .mgRow {
-  min-height: 46px;
+  min-height: var(--mgRowH);
   padding: 0;
   margin: 0;
   font-size: 14px;
@@ -2843,19 +2856,37 @@ body.dopen .app {
   border: solid var(--ink);
   border-width: 1.5px 1.5px 0 0;
   transform: rotate(45deg);
-  margin: 0 5px 0 12px;
+  margin: 0 2px 0 12px;
   flex: none;
 }
 #bkSheet .mgRow.armed {
   padding: 8px 12px;
 }
-#bkSheet .lgSeg {
-  width: 204px;
+#bkSheet .slpMode {
+  width: var(--mgSegW);
   margin: 0;
+  flex: none;
 }
-#bkSheet .lgSeg button {
-  font-size: 12.5px;
+#bkSheet .slpMode button {
+  min-height: calc(var(--mgSegH) - 2px);
+  font-size: 13px;
   padding: 0 2px;
+}
+/* 시각: 아이폰은 값을 칸 가운데에 그려서 짧은 시각이 왼쪽에서 끝남 → 값 자체를 오른쪽 끝에 붙임 */
+#bkSheet .mgr input[type='time'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 132px;
+  min-width: 0;
+  height: var(--mgSegH);
+  margin: 0;
+  padding: 0;
+  text-align: right;
+  line-height: var(--mgSegH);
+}
+#bkSheet .mgr input[type='time']::-webkit-date-and-time-value {
+  text-align: right;
+  margin: 0;
 }
 /* 캘린더 가져오기: 왼쪽 번호·이름, 오른쪽 버튼 한 가지 모양 */
 .stp {
@@ -3084,9 +3115,13 @@ html[lang='ja'] .calG li {
 /* 관리 > 중요 표시: 기호만 세 칸 한 줄 (언어 줄과 같은 폭), 이름은 aria-label */
 #impMode {
   grid-template-columns: repeat(3, 1fr);
-  width: 204px;
 }
-#impMode button {
+#bkSheet #impMode button {
   font-size: 16px;
   padding: 0;
+}
+/* 관리 > 언어: 한자·한글이 같은 크기의 영문보다 커 보여서 1px 작게 (시각 보정) */
+#bkSheet .lgSeg [data-lang='ja'],
+#bkSheet .lgSeg [data-lang='ko'] {
+  font-size: 12px;
 }
