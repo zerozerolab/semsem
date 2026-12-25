@@ -164,6 +164,13 @@ const TR = {
   주별: ['By week', '週別'],
   '{0}주': ['Wk {0}', '{0}週'],
   '반복 할 일': ['Repeated to-dos', '繰り返しのやること'],
+  '다 한 날': ['Days all done', '全部済の日'],
+  '평균 수면': ['Avg. sleep', '平均睡眠'],
+  '많이 한 것': ['Done most', 'よくしたこと'],
+  '하루 메모': ['Daily notes', '1日のメモ'],
+  날짜별: ['By date', '日付別'],
+  '쉬는 날 {0}': ['Days off {0}', '休みの日 {0}'],
+  '● 다 함  ○ 남음  ◎ 쉬는 날  {0} 중요': ['● All done  ○ Left  ◎ Day off  {0} Important', '● 全部済  ○ 残り  ◎ 休み  {0} 重要'],
 
   '오늘 한 줄': ['One line for today', '今日のひとこと'],
   '적은 일정이 없어요': ['No plans written', '予定はありません'],

@@ -197,6 +197,8 @@ function rcLines(vv) {
       push({ k: 't', l: `“${memo}”`, c: 1, b: 1 });
       G(8);
     }
+  } else if (moAlt !== 'now') {
+    moLines(d, { push, G, head, summary, pct });
   } else {
     const y = d.getFullYear(),
       m = d.getMonth(),
@@ -263,6 +265,182 @@ function rcLines(vv) {
   push({ k: 'bar', n: sel.replace(/-/g, '') });
   G(6);
   return L;
+}
+/* 한달 영수증 시안 비교용(미리보기): 'now' 지금 / 'a' 달력 / 'b' 날마다 한 줄 / 'c' 주별 돌아보기 */
+let moAlt = 'now';
+/* 한 달 모아 보기: 날마다 할 일·일정·중요·메모·쉬는 날, 많이 한 것, 평균 수면 */
+function moStats(d) {
+  const y = d.getFullYear(),
+    m = d.getMonth(),
+    nd = new Date(y, m + 1, 0).getDate(),
+    pre = `${y}-${p2(m + 1)}-`,
+    mi = items.filter(i => i.date.startsWith(pre)),
+    nowM = nowMin(),
+    days = [];
+  for (let dd = 1; dd <= nd; dd++) {
+    const k = pre + p2(dd),
+      its = mi.filter(i => i.date === k),
+      t = its.filter(i => i.type === 'td'),
+      ev = its.filter(i => i.type === 'ev' && !isSleepEv(i)).sort((a, b) => a.start - b.start);
+    days.push({
+      k,
+      dd,
+      x: new Date(y, m, dd),
+      n: t.length,
+      dn: t.filter(i => i.done).length,
+      ev,
+      star: its.filter(i => i.star).sort((a, b) => a.start - b.start),
+      rest: !!rest[k],
+      memo: dmemos[k] || '',
+      any: its.length > 0
+    });
+  }
+  const tds = mi.filter(i => i.type === 'td'),
+    dn = tds.filter(i => i.done).length,
+    evn = mi.filter(i => i.type === 'ev' && !isSleepEv(i)).length;
+  /* 많이 한 것: 한달 화면 트래커와 같은 셈(할 일은 체크한 날, 일정은 지나간 날, 이름 같아야 같은 것) */
+  const st = {};
+  mi.forEach(i => {
+    if (isSleepEv(i)) return;
+    const o = (st[i.title] = st[i.title] || {}),
+      q = (o[i.date] = o[i.date] || { n: 0, ok: 0 });
+    q.n++;
+    if (i.type === 'td' ? i.done : i.date < T || (i.date === T && i.end <= nowM)) q.ok++;
+  });
+  const top = Object.entries(st)
+    .map(([n, o]) => [n, Object.values(o).filter(q => q.ok === q.n).length])
+    .filter(x => x[1] >= 3)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5);
+  /* 평균 수면: 오늘까지 지난 밤들(어제 취침 → 그날 기상), 하루 영수증과 같은 셈 */
+  let sl = null;
+  if (slp.mode !== 'off') {
+    const ns = days
+      .filter(q => q.k <= T)
+      .map(q => {
+        const pv = addD(q.k, -1);
+        let B = slpOf(pv).bed,
+          W = slpOf(q.k).wake;
+        if (B < 720) B += 1440;
+        items
+          .filter(i => i.date === pv && isSleepEv(i) && i.start >= 720)
+          .forEach(e => (B = Math.min(B, e.start)));
+        items
+          .filter(i => i.date === q.k && isSleepEv(i) && i.start < 720)
+          .forEach(e => (W = Math.max(W, Math.min(e.end, 720))));
+        return W + 1440 - B;
+      });
+    if (ns.length) sl = Math.round(ns.reduce((a, b) => a + b, 0) / ns.length);
+  }
+  return {
+    y,
+    m,
+    nd,
+    days,
+    tds: tds.length,
+    dn,
+    evn,
+    top,
+    sl,
+    full: days.filter(q => q.n && q.dn === q.n).length,
+    off: days.filter(q => q.rest).length
+  };
+}
+function moLines(d, { push, G, head, summary, pct }) {
+  const S = moStats(d),
+    md = q => `${S.m + 1}.${q.dd}`,
+    rows = [
+      [_t('일정'), _t('{0}건', S.evn)],
+      [_t('할 일'), `${S.dn} / ${S.tds}`],
+      [_t('다 한 날'), D_.day(S.full)],
+      ...(S.off ? [[_t('쉬는 날'), D_.day(S.off)]] : []),
+      ...(S.sl != null ? [[_t('평균 수면'), durTxt(S.sl)]] : [])
+    ];
+  head('MONTHLY RECEIPT', D_.ym(S.y, S.m));
+  summary(rows, S.dn, S.tds);
+  const topL = () => {
+    if (!S.top.length) return;
+    push({ k: 'sec', l: _t('많이 한 것') });
+    G(4);
+    S.top.forEach(([n, c]) => push({ k: 'kv', l: n, r: D_.day(c) }));
+    G(10);
+  };
+  const starL = () => {
+    const st = S.days.flatMap(q => q.star.map(i => [q, i]));
+    if (!st.length) return;
+    push({ k: 'sec', l: _t('중요') + ' ' + impC() });
+    G(4);
+    st.forEach(([q, i]) => push({ k: 'ev', tm: md(q), l: i.title, lite: i.type === 'td', box: i.done }));
+    G(10);
+  };
+  const memoL = () => {
+    const ms = S.days.filter(q => q.memo);
+    if (!ms.length) return;
+    push({ k: 'sec', l: _t('하루 메모') });
+    G(4);
+    ms.forEach(q => push({ k: 'ev', tm: md(q), l: q.memo, lite: 1, nb: 1 }));
+    G(10);
+  };
+  if (moAlt === 'a') {
+    /* A 달력: 한달 화면과 같은 동그라미 달력 + 중요 + 많이 한 것 */
+    push({ k: 'cal', days: S.days });
+    G(4);
+    push({ k: 't', l: _t('● 다 함  ○ 남음  ◎ 쉬는 날  {0} 중요', impC()), c: 1, sm: 1 });
+    G(12);
+    starL();
+    topL();
+  } else if (moAlt === 'b') {
+    /* B 날마다 한 줄: 날짜 · 완료 막대 · 개수, 밑에 중요·메모 한 줄 */
+    push({ k: 'sec', l: _t('날짜별') });
+    G(4);
+    S.days.forEach(q => {
+      const lab = `${q.dd} ${WD[q.x.getDay()]}`;
+      if (q.rest) push({ k: 't', l: `${lab}   ◎ DAY OFF`, sm: 1, b: q.k === T });
+      else if (!q.n && !q.ev.length) push({ k: 't', l: `${lab}   ·`, sm: 1, b: q.k === T });
+      else push({ k: 'pb', lab, p: pct(q.dn, q.n), r: q.n ? `${q.dn}/${q.n}` : '–', b: q.k === T, lw: 40 });
+      const sub = [...q.star.map(i => impC() + ' ' + i.title), ...(q.memo ? [`“${q.memo}”`] : [])];
+      if (sub.length) push({ k: 't', l: sub.join(' · '), sm: 1, ind: 40, sep: ' · ' });
+      G(2);
+    });
+    G(10);
+    topL();
+  } else {
+    /* C 주별 돌아보기: 월~일 한 주씩 막대, 밑에 중요 일정·주간 메모. 끝에 하루 메모 모아 보기 */
+    push({ k: 'sec', l: _t('주별') });
+    G(4);
+    let wk = [];
+    const flush = () => {
+      if (!wk.length) return;
+      const a = wk[0],
+        z = wk[wk.length - 1],
+        n = wk.reduce((s, q) => s + q.n, 0),
+        c = wk.reduce((s, q) => s + q.dn, 0);
+      push({
+        k: 'pb',
+        lab: a.dd === z.dd ? `${S.m + 1}.${a.dd}` : `${S.m + 1}.${a.dd}–${z.dd}`,
+        p: pct(c, n),
+        r: `${c}/${n}`,
+        b: wk.some(q => q.k === T),
+        lw: 62
+      });
+      const st = wk.flatMap(q => q.star.map(i => impC() + ' ' + i.title)),
+        off = wk.filter(q => q.rest).length,
+        mo = memos[ymd(weekStart(a.k))];
+      if (st.length) push({ k: 't', l: st.join(' · '), sm: 1, ind: 62, sep: ' · ' });
+      if (off) push({ k: 't', l: _t('쉬는 날 {0}', D_.day(off)), sm: 1, ind: 62 });
+      if (mo) push({ k: 't', l: `“${mo}”`, sm: 1, b: 1, ind: 62 });
+      G(6);
+      wk = [];
+    };
+    S.days.forEach(q => {
+      if (wk.length && q.x.getDay() === 1) flush();
+      wk.push(q);
+    });
+    flush();
+    G(6);
+    memoL();
+    topL();
+  }
 }
 /* 영수증용 원형 시계: 화면 시계와 같은 모양을 캔버스에 직접 그림 (372단위 정사각형) */
 function drawClockC(x, X0, Y0, S) {
@@ -497,9 +675,11 @@ function drawReceipt(W = 240, sc = 1.6, vv) {
   const cv = document.createElement('canvas'),
     x = cv.getContext('2d');
   const fnt = (w, z) => `${w} ${z}px ${F}`;
-  const CS = (W - P * 2) / 372;
+  const CS = (W - P * 2) / 372,
+    CW = Math.min(26, (W - P * 2) / 7); /* 한달 달력 한 칸 높이 */
   const H = {
     clk: () => Math.round(372 * CS),
+    cal: o => 16 + Math.ceil((((o.days[0].x.getDay() + 6) % 7) + o.days.length) / 7) * CW,
     t: o => (o.big ? 24 : o.sm ? 15 : 17),
     kv: () => 17,
     big: () => 28,
@@ -703,7 +883,7 @@ function drawReceipt(W = 240, sc = 1.6, vv) {
     const h = H[o.k](o),
       cy = y + h / 2;
     /* 요일 줄 바로 다음에서는 자르지 않음(요일만 따로 남지 않게) */ const cut =
-      (['ev', 'sec', 'hr', 'big', 'bar', 'clk', 'meta', 'wb', 'wr'].includes(o.k) ||
+      (['ev', 'sec', 'hr', 'big', 'bar', 'clk', 'cal', 'meta', 'wb', 'wr'].includes(o.k) ||
         (o.k === 'pb' && !o.wide) ||
         (o.k === 't' && o.c)) &&
       !(hold && ['wb', 'wr'].includes(o.k)) &&
@@ -736,7 +916,7 @@ function drawReceipt(W = 240, sc = 1.6, vv) {
     } else if (o.k === 'ev') {
       txt(o.tm, P, cy, 'left', o.now ? 800 : 600, 11);
       if (o.lite) {
-        box(P + TC, cy, 10, o.box);
+        if (!o.nb) box(P + TC, cy, 10, o.box);
         txt(o.l, P + TC + 15, cy, 'left', 400, 12.5);
       } else {
         txt(o.l, P + TC, cy, 'left', 700, 13.5);
@@ -808,6 +988,46 @@ function drawReceipt(W = 240, sc = 1.6, vv) {
       if (o.c === '=') hl(P, W - P, cy + 1.5);
       x.restore();
     } else if (o.k === 'clk') drawClockC(x, P, y, CS);
+    else if (o.k === 'cal') {
+      /* 한달 달력: 월요일 시작. 검정 동그라미 = 다 함, 실선 = 남음, 이중선 = 쉬는 날, 점선 = 앞으로, 표시 없음 = 할 일 없음.
+         중요 표시가 있는 날은 오른쪽 위에 표시, 오늘은 밑줄 */
+      const cw = (W - P * 2) / 7,
+        lead = (o.days[0].x.getDay() + 6) % 7,
+        r = Math.min(9.5, cw / 2 - 3);
+      [1, 2, 3, 4, 5, 6, 0].forEach((w, i) => txt(WD[w], P + cw * i + cw / 2, y + 6, 'center', 600, 9.5));
+      o.days.forEach((q, i) => {
+        const j = lead + i,
+          X = P + cw * (j % 7) + cw / 2,
+          Y = y + 16 + CW * Math.floor(j / 7) + CW / 2,
+          cs = q.rest ? 'rest' : !q.n ? '' : q.n === q.dn ? 'all' : q.k > T ? 'fut' : 'part';
+        x.save();
+        if (cs === 'all') {
+          x.beginPath();
+          x.arc(X, Y, r, 0, Math.PI * 2);
+          x.fill();
+        } else if (cs === 'part' || cs === 'fut') {
+          if (cs === 'fut') x.setLineDash([1.6, 1.6]);
+          x.lineWidth = cs === 'part' ? 1.3 : 0.8;
+          x.beginPath();
+          x.arc(X, Y, r - 0.5, 0, Math.PI * 2);
+          x.stroke();
+        } else if (cs === 'rest') {
+          x.lineWidth = 0.8;
+          x.beginPath();
+          x.arc(X, Y, r - 2, 0, Math.PI * 2);
+          x.stroke();
+          x.beginPath();
+          x.arc(X, Y, r + 0.5, 0, Math.PI * 2);
+          x.stroke();
+        }
+        x.restore();
+        x.fillStyle = cs === 'all' ? '#fff' : '#000';
+        txt(String(q.dd), X, Y, 'center', q.k === T ? 800 : 700, 9.5);
+        x.fillStyle = '#000';
+        if (q.star.length) txt(impC(), X + r + 1.5, Y - r + 1, 'center', 700, 7);
+        if (q.k === T) x.fillRect(X - 5, Y + r + 1.5, 10, 1.2);
+      });
+    }
     else if (o.k === 'stp') {
       x.save();
       x.translate(W / 2, cy);
