@@ -267,7 +267,9 @@ function rcLines(vv) {
   return L;
 }
 /* 한달 영수증 시안 비교용(미리보기): 'now' 지금 / 'a' 달력 / 'b' 날마다 한 줄 / 'c' 주별 돌아보기 */
-let moAlt = 'now';
+let moAlt = 'now',
+  moStar = 'tr' /* 중요 표시 자리: tr 오른쪽 위 / tc 위 가운데 / no 없음 (비교용) */,
+  moLeg = 0; /* 달력 밑 범례 (비교용) */
 /* 한 달 모아 보기: 날마다 할 일·일정·중요·메모·쉬는 날, 많이 한 것, 평균 수면 */
 function moStats(d) {
   const y = d.getFullYear(),
@@ -357,7 +359,7 @@ function moLines(d, { push, G, head, summary, pct }) {
       ...(S.sl != null ? [[_t('평균 수면'), durTxt(S.sl)]] : [])
     ];
   head('MONTHLY RECEIPT', D_.ym(S.y, S.m));
-  summary(rows, S.dn, S.tds);
+  if (moAlt[0] !== 's') summary(rows, S.dn, S.tds);
   const topL = () => {
     if (!S.top.length) return;
     push({ k: 'sec', l: _t('많이 한 것') });
@@ -381,6 +383,18 @@ function moLines(d, { push, G, head, summary, pct }) {
     ms.forEach(q => push({ k: 'ev', tm: md(q), l: q.memo, lite: 1, nb: 1 }));
     G(10);
   };
+  if (moAlt[0] === 's') {
+    /* 칸마다 신호 하나, 범례 없음, 밖은 완료율 한 줄 */
+    push({ k: 'cal', days: S.days, v: moAlt });
+    G(10);
+    push({ k: 'hr', c: '_' });
+    G(4);
+    push({ k: 'big', l: _t('완료율'), r: `${pct(S.dn, S.tds)}%` });
+    G(4);
+    push({ k: 'hr', c: '_' });
+    G(10);
+    return;
+  }
   if (moAlt[0] === 'k') {
     /* 달력 안에서만: 칸에 정보를 담고 밖은 범례·합계만 */
     const lg = {
@@ -390,9 +404,11 @@ function moLines(d, { push, G, head, summary, pct }) {
     }[moAlt];
     summary([[_t('할 일'), `${S.dn} / ${S.tds}`], [_t('다 한 날'), D_.day(S.full)]], S.dn, S.tds);
     push({ k: 'cal', days: S.days, v: moAlt });
-    G(4);
-    push({ k: 't', l: lg, c: 1, sm: 1 });
-    G(10);
+    G(moLeg ? 4 : 10);
+    if (moLeg) {
+      push({ k: 't', l: lg, c: 1, sm: 1 });
+      G(10);
+    }
     return;
   }
   if (moAlt === 'a') {
@@ -1025,6 +1041,56 @@ function drawReceipt(W = 240, sc = 1.6, vv) {
           p = q.n ? q.dn / q.n : 0,
           cs = q.rest ? 'rest' : !q.n ? '' : q.n === q.dn ? 'all' : fut ? 'fut' : 'part';
         let white = 0;
+        if (v[0] === 's') {
+          /* s1 한 만큼 고리 / s2 한 만큼 아래부터 채움 / s3 다 한 날만 검정. 다른 표시 없음 */
+          x.save();
+          let fillH = 0;
+          if (v === 's3' || p === 1) {
+            if (q.n && p === 1) {
+              circ(X, Y, r);
+              x.fill();
+              white = 1;
+            }
+          } else if (q.n && !fut && v === 's1') {
+            x.lineWidth = 0.6;
+            circ(X, Y, r - 0.5);
+            x.stroke();
+            if (p > 0) {
+              x.lineWidth = 2.4;
+              x.beginPath();
+              x.arc(X, Y, r - 0.7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
+              x.stroke();
+            }
+          } else if (q.n && !fut && v === 's2') {
+            x.lineWidth = 0.8;
+            circ(X, Y, r - 0.4);
+            x.stroke();
+            circ(X, Y, r);
+            x.clip();
+            fillH = 2 * r * p;
+            x.fillRect(X - r, Y + r - fillH, 2 * r, fillH);
+          }
+          x.restore();
+          x.fillStyle = white ? '#fff' : '#000';
+          txt(String(q.dd), X, Y, 'center', q.k === T ? 800 : 700, 9.5);
+          if (fillH) {
+            /* 채운 부분에 걸친 글자: 흰 테두리 위에 검정 글자 */
+            x.save();
+            x.font = fnt(q.k === T ? 800 : 700, 9.5);
+            x.textAlign = 'center';
+            x.lineJoin = 'round';
+            x.lineWidth = 2.6;
+            x.strokeStyle = '#fff';
+            x.strokeText(String(q.dd), X, Y + off(q.k === T ? 800 : 700, 9.5));
+            x.restore();
+            x.fillStyle = '#000';
+            txt(String(q.dd), X, Y, 'center', q.k === T ? 800 : 700, 9.5);
+          }
+          x.fillStyle = '#000';
+          if (q.star.length && moStar !== 'no') txt(impC(), X + r + 1.5, Y - r + 1, 'center', 700, 7);
+          if (q.k === T) x.fillRect(X - 5, Y + r + 1.5, 10, 1.2);
+          return;
+        }
         x.save();
         if (v === 'k2') {
           /* 칸: 가는 네모, 날짜 위, 아래 작은 막대(한 만큼) */
@@ -1038,7 +1104,8 @@ function drawReceipt(W = 240, sc = 1.6, vv) {
           x.setLineDash([]);
           x.restore();
           txt(String(q.dd), bx + 3, by + 7, 'left', q.k === T ? 800 : 700, 9);
-          if (q.star.length) txt(impC(), bx + bw - 3, by + 7, 'right', 700, 7);
+          if (q.star.length && moStar !== 'no')
+            moStar === 'tc' ? txt(impC(), bx + bw / 2 + 3, by + 7, 'center', 700, 7) : txt(impC(), bx + bw - 3, by + 7, 'right', 700, 7);
           if (q.rest) txt('OFF', X, by + bh - 9, 'center', 800, 8);
           else if (q.n) {
             x.lineWidth = 0.8;
@@ -1112,7 +1179,10 @@ function drawReceipt(W = 240, sc = 1.6, vv) {
         x.fillStyle = white ? '#fff' : '#000';
         txt(String(q.dd), X, Y, 'center', q.k === T ? 800 : 700, 9.5);
         x.fillStyle = '#000';
-        if (q.star.length) txt(impC(), X + r + 1.5, Y - r + 1, 'center', 700, 7);
+        if (q.star.length && (v === 'a' || moStar !== 'no'))
+          moStar === 'tc' && v !== 'a'
+            ? txt(impC(), X, Y - r - 2.5, 'center', 700, 6.5)
+            : txt(impC(), X + r + 1.5, Y - r + 1, 'center', 700, 7);
         if (q.k === T) x.fillRect(X - 5, v === 'k3' ? top + CW + 6.5 : Y + r + 1.5, 10, 1.2);
       });
     }
