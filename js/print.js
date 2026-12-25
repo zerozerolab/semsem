@@ -381,6 +381,20 @@ function moLines(d, { push, G, head, summary, pct }) {
     ms.forEach(q => push({ k: 'ev', tm: md(q), l: q.memo, lite: 1, nb: 1 }));
     G(10);
   };
+  if (moAlt[0] === 'k') {
+    /* 달력 안에서만: 칸에 정보를 담고 밖은 범례·합계만 */
+    const lg = {
+      k1: _t('● 다 함  고리 굵게 = 한 만큼  ◎ 쉬는 날  {0} 중요', impC()),
+      k2: _t('막대 한 만큼  OFF 쉬는 날  {0} 중요', impC()),
+      k3: _t('● 한 일  ○ 남은 일  ◎ 쉬는 날  {0} 중요', impC())
+    }[moAlt];
+    summary([[_t('할 일'), `${S.dn} / ${S.tds}`], [_t('다 한 날'), D_.day(S.full)]], S.dn, S.tds);
+    push({ k: 'cal', days: S.days, v: moAlt });
+    G(4);
+    push({ k: 't', l: lg, c: 1, sm: 1 });
+    G(10);
+    return;
+  }
   if (moAlt === 'a') {
     /* A 달력: 한달 화면과 같은 동그라미 달력 + 중요 + 많이 한 것 */
     push({ k: 'cal', days: S.days });
@@ -679,7 +693,8 @@ function drawReceipt(W = 240, sc = 1.6, vv) {
     CW = Math.min(26, (W - P * 2) / 7); /* 한달 달력 한 칸 높이 */
   const H = {
     clk: () => Math.round(372 * CS),
-    cal: o => 16 + Math.ceil((((o.days[0].x.getDay() + 6) % 7) + o.days.length) / 7) * CW,
+    cal: o =>
+      16 + Math.ceil((((o.days[0].x.getDay() + 6) % 7) + o.days.length) / 7) * (CW + (o.v === 'k2' ? 8 : o.v === 'k3' ? 9 : 0)),
     t: o => (o.big ? 24 : o.sm ? 15 : 17),
     kv: () => 17,
     big: () => 28,
@@ -989,43 +1004,116 @@ function drawReceipt(W = 240, sc = 1.6, vv) {
       x.restore();
     } else if (o.k === 'clk') drawClockC(x, P, y, CS);
     else if (o.k === 'cal') {
-      /* 한달 달력: 월요일 시작. 검정 동그라미 = 다 함, 실선 = 남음, 이중선 = 쉬는 날, 점선 = 앞으로, 표시 없음 = 할 일 없음.
-         중요 표시가 있는 날은 오른쪽 위에 표시, 오늘은 밑줄 */
-      const cw = (W - P * 2) / 7,
+      /* 한달 달력(월요일 시작). v 없음·A: 검정 동그라미 = 다 함, 실선 = 남음, 이중선 = 쉬는 날, 점선 = 앞으로.
+         k1 한 만큼 고리 / k2 칸 막대 / k3 날짜 밑 점. 중요 표시는 오른쪽 위, 오늘은 밑줄 */
+      const v = o.v || 'a',
+        cw = (W - P * 2) / 7,
+        RH = CW + (v === 'k2' ? 8 : v === 'k3' ? 9 : 0),
         lead = (o.days[0].x.getDay() + 6) % 7,
-        r = Math.min(9.5, cw / 2 - 3);
+        r = Math.min(9.5, cw / 2 - 3),
+        circ = (X, Y, R) => {
+          x.beginPath();
+          x.arc(X, Y, R, 0, Math.PI * 2);
+        };
       [1, 2, 3, 4, 5, 6, 0].forEach((w, i) => txt(WD[w], P + cw * i + cw / 2, y + 6, 'center', 600, 9.5));
       o.days.forEach((q, i) => {
         const j = lead + i,
           X = P + cw * (j % 7) + cw / 2,
-          Y = y + 16 + CW * Math.floor(j / 7) + CW / 2,
-          cs = q.rest ? 'rest' : !q.n ? '' : q.n === q.dn ? 'all' : q.k > T ? 'fut' : 'part';
+          top = y + 16 + RH * Math.floor(j / 7),
+          Y = top + CW / 2,
+          fut = q.k > T,
+          p = q.n ? q.dn / q.n : 0,
+          cs = q.rest ? 'rest' : !q.n ? '' : q.n === q.dn ? 'all' : fut ? 'fut' : 'part';
+        let white = 0;
         x.save();
-        if (cs === 'all') {
-          x.beginPath();
-          x.arc(X, Y, r, 0, Math.PI * 2);
-          x.fill();
-        } else if (cs === 'part' || cs === 'fut') {
-          if (cs === 'fut') x.setLineDash([1.6, 1.6]);
-          x.lineWidth = cs === 'part' ? 1.3 : 0.8;
-          x.beginPath();
-          x.arc(X, Y, r - 0.5, 0, Math.PI * 2);
-          x.stroke();
-        } else if (cs === 'rest') {
-          x.lineWidth = 0.8;
-          x.beginPath();
-          x.arc(X, Y, r - 2, 0, Math.PI * 2);
-          x.stroke();
-          x.beginPath();
-          x.arc(X, Y, r + 0.5, 0, Math.PI * 2);
-          x.stroke();
+        if (v === 'k2') {
+          /* 칸: 가는 네모, 날짜 위, 아래 작은 막대(한 만큼) */
+          const bx = X - cw / 2 + 1.5,
+            bw = cw - 3,
+            by = top + 1,
+            bh = RH - 2;
+          x.lineWidth = q.k === T ? 1.6 : 0.5;
+          if (fut) x.setLineDash([1.6, 1.6]);
+          x.strokeRect(bx, by, bw, bh);
+          x.setLineDash([]);
+          x.restore();
+          txt(String(q.dd), bx + 3, by + 7, 'left', q.k === T ? 800 : 700, 9);
+          if (q.star.length) txt(impC(), bx + bw - 3, by + 7, 'right', 700, 7);
+          if (q.rest) txt('OFF', X, by + bh - 9, 'center', 800, 8);
+          else if (q.n) {
+            x.lineWidth = 0.8;
+            const mw = bw - 8,
+              mx = bx + 4,
+              my = by + bh - 12;
+            x.strokeRect(mx, my, mw, 4.5);
+            x.fillRect(mx, my, mw * p, 4.5);
+            txt(`${q.dn}/${q.n}`, X, by + bh - 4, 'center', 600, 6.5);
+          }
+          return;
+        }
+        if (v === 'k1') {
+          /* 한 만큼 고리: 다 하면 검정 동그라미, 아니면 가는 고리 위에 한 만큼 굵게 */
+          if (cs === 'all') {
+            circ(X, Y, r);
+            x.fill();
+            white = 1;
+          } else if (cs === 'rest') {
+            x.lineWidth = 0.8;
+            circ(X, Y, r - 2);
+            x.stroke();
+            circ(X, Y, r + 0.5);
+            x.stroke();
+          } else if (q.n) {
+            x.lineWidth = 0.6;
+            if (fut) x.setLineDash([1.6, 1.6]);
+            circ(X, Y, r - 0.5);
+            x.stroke();
+            x.setLineDash([]);
+            if (p > 0) {
+              x.lineWidth = 2.4;
+              x.beginPath();
+              x.arc(X, Y, r - 0.7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
+              x.stroke();
+            }
+          }
+        } else {
+          if (cs === 'all') {
+            circ(X, Y, r);
+            x.fill();
+            white = 1;
+          } else if (cs === 'part' || cs === 'fut') {
+            if (cs === 'fut') x.setLineDash([1.6, 1.6]);
+            x.lineWidth = cs === 'part' ? 1.3 : 0.8;
+            circ(X, Y, r - 0.5);
+            x.stroke();
+          } else if (cs === 'rest') {
+            x.lineWidth = 0.8;
+            circ(X, Y, r - 2);
+            x.stroke();
+            circ(X, Y, r + 0.5);
+            x.stroke();
+          }
+          if (v === 'k3' && q.n && !q.rest) {
+            /* 날짜 밑 점: 한 일 검정, 남은 일 빈 점. 6개 넘으면 6개까지 */
+            const k = Math.min(q.n, 6),
+              d = Math.min(4.2, (cw - 6) / k),
+              sx = X - ((k - 1) * d) / 2,
+              sy = top + CW + 3;
+            x.setLineDash([]);
+            x.lineWidth = 0.7;
+            for (let t = 0; t < k; t++) {
+              circ(sx + t * d, sy, 1.4);
+              if (t < Math.round((q.dn / q.n) * k)) x.fill();
+              else x.stroke();
+            }
+          }
         }
         x.restore();
-        x.fillStyle = cs === 'all' ? '#fff' : '#000';
+        x.fillStyle = white ? '#fff' : '#000';
         txt(String(q.dd), X, Y, 'center', q.k === T ? 800 : 700, 9.5);
         x.fillStyle = '#000';
         if (q.star.length) txt(impC(), X + r + 1.5, Y - r + 1, 'center', 700, 7);
-        if (q.k === T) x.fillRect(X - 5, Y + r + 1.5, 10, 1.2);
+        if (q.k === T) x.fillRect(X - 5, v === 'k3' ? top + CW + 6.5 : Y + r + 1.5, 10, 1.2);
       });
     }
     else if (o.k === 'stp') {
