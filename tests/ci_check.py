@@ -255,13 +255,16 @@ def t_bad_storage(b, url):
 def t_save_fail(b, url):
     print('[예외: 저장 실패]')
     a = App(b, url, {'items': [item(1)]})
-    a.ev("window.__set=Storage.prototype.setItem;Storage.prototype.setItem=function(){throw new DOMException('full','QuotaExceededError')}")
-    thrown = a.ev("(()=>{try{items.push({id:'n1',type:'td',date:'" + TODAY + "',start:600,end:600,title:'새 할 일',cat:'c1',done:false,parent:null});save();render();return ''}catch(e){return String(e.stack||e)}})()")
-    a.pg.wait_for_timeout(150)
-    check('저장이 안 돼도 앱 코드가 멈추지 않음', not thrown, thrown[:400])
-    check('저장이 안 되면 "저장 안 됨" 알림이 뜸', a.ev("!!$('noSave')"))
+    # 저장소를 잠깐 꽉 찬 것처럼 만들고(한 번에 처리해 시험 도구 쪽엔 영향 없게) 새 항목 저장 → 알림 확인 → 원래대로
+    r = a.ev("""(()=>{const set=Storage.prototype.setItem,out={};
+      Storage.prototype.setItem=function(){throw new DOMException('full','QuotaExceededError')};
+      try{items.push({id:'n1',type:'td',date:'""" + TODAY + """',start:600,end:600,title:'새 할 일',cat:'c1',done:false,parent:null});save();render();out.thrown=''}
+      catch(e){out.thrown=String(e.stack||e)}
+      out.warn=!!$('noSave');Storage.prototype.setItem=set;return out})()""")
+    check('저장이 안 돼도 앱 코드가 멈추지 않음', not r['thrown'], r['thrown'][:400])
+    check('저장이 안 되면 "저장 안 됨" 알림이 뜸', r['warn'])
     check('저장이 안 돼도 화면 오류 없음', not a.errs, '; '.join(a.errs))
-    a.ev("Storage.prototype.setItem=window.__set;save()")
+    a.ev("save()")
     a.pg.wait_for_timeout(150)
     check('다시 저장되면 알림이 사라짐', a.ev("!$('noSave')"))
     check('다시 저장되면 새 항목까지 저장됨', len(a.saved()['items']) == 2)
