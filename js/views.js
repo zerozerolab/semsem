@@ -677,7 +677,7 @@ function renderMonth() {
     done = tds.filter(i => i.done).length,
     evn = mi.length - tds.length;
   $('mon').textContent = D_.ym(y, m);
-  $('vMonth').classList.toggle('vmon-s', moFr[0] === 's'); /* 시안: 셈셈 결 맞춤 */
+  $('vMonth').classList.toggle('vmon-s', 'sr'.includes(moFr[0])); /* 시안: 셈셈 결 맞춤 */
   const st = k => {
     const t = tds.filter(i => i.date === k);
     return {
@@ -697,7 +697,7 @@ function renderMonth() {
   /* 날짜 칸: 위에 날짜 표시, 밑에 이달 중요 이벤트(한달 화면에서 적은 것) 두 줄까지 (2026-12-26) */
   const gw = GW.includes(moFr);
   if (mWrite && gw) h += `<p class="mhint">${_t('눌러서 하루, 끌어서 여러 날')}</p>`;
-  h += `<div class="mh${gw ? ' fr-g' : ''} fr-${moFr}">${[1, 2, 3, 4, 5, 6, 0].map(i => `<span>${WDS[i]}</span>`).join('')}</div>`;
+  h += `<div class="mh${gw ? ' fr-g' : ''} fr-${moFr}${moFr[0] === 'r' ? ' fr-s' + moFr[1] : ''}">${[1, 2, 3, 4, 5, 6, 0].map(i => `<span>${WDS[i]}</span>`).join('')}</div>`;
   if (gw) h += monthWeeks(y, m, lead, nd, st);
   else h += `<div class="mg mev mk-${moMk} fr-${moFr}">`;
   if (!gw) {
@@ -743,8 +743,9 @@ function renderMonth() {
     .sort((x, y) => y[1] - x[1] || y[2] - x[2])
     .slice(0, 6)
     .map(x => x[0]);
-  h += `<div class="trk"><div class="tk-h"><span class="lbl">${_t('이번 달 많이 한 것')}</span><span class="tk-l"><i class="q all"></i>${_t('함')}<i class="q none"></i>${T_NOT}</span></div><div class="tkg">`;
-  rep.forEach(name => {
+  const fold = moFr[0] === 'r' && !tkOpen; /* 시안 r: 이번 달 많이 한 것은 접어 두고 펴기 */
+  h += `<div class="trk"><div class="tk-h"><span class="lbl">${_t('이번 달 많이 한 것')}</span>${moFr[0] === 'r' ? `<button class="wvb" id="tkf" aria-expanded="${!fold}">${_t(fold ? '펴기' : '접기')}</button>` : `<span class="tk-l"><i class="q all"></i>${_t('함')}<i class="q none"></i>${T_NOT}</span>`}</div><div class="tkg">`;
+  (fold ? [] : rep).forEach(name => {
     let dn = 0,
       past = 0,
       cells = '';
@@ -762,16 +763,22 @@ function renderMonth() {
     h += `<div class="tkc"><div class="tkc-h"><b>${esc(name)}</b><span>${dn}/${past} · ${pc}%</span></div><div class="tkw">${[1, 2, 3, 4, 5, 6, 0].map(i => `<span>${WDS[i]}</span>`).join('')}</div><div class="tkd">${cells}</div></div>`;
   });
   h += '</div>';
-  if (!rep.length)
+  if (!rep.length && !fold)
     h += `<p class="tk-note">${_t('이번 달에 세 번 이상 한 일정·할 일이 많이 한 순서로 여기 생겨요')}</p>`;
   h += '</div>';
   $('vMonth').innerHTML = h;
 }
 /* 한달 날짜 표시 비교용(미리보기): h 형광펜 / b 굵기 / h2·hb·b2·hb2 다듬기 (c·u·k 남겨 둠). 고른 뒤 지움 */
-const GW = ['g', 't1', 't2', 't3', 's1', 's2']; /* 주 한 줄 달력(여러 날 막대) 쓰는 시안 */
-let moFr = 's1', moMk = 'b',
+const GW = ['g', 't1', 't2', 't3', 's1', 's2', 'r1', 'r2']; /* 주 한 줄 달력(여러 날 막대) 쓰는 시안 */
+let moFr = 'r1', moMk = 'b',
+  tkOpen = false,
   mWrite = false; /* 적기 켜면 날짜를 눌러 그날 중요 이벤트 적기, 끄면 하루 화면으로 */
 $('vMonth').addEventListener('click', e => {
+  if (e.target.closest('#tkf')) {
+    tkOpen = !tkOpen;
+    renderMonth();
+    return;
+  }
   if (e.target.closest('#mwr')) {
     mWrite = !mWrite;
     renderMonth();
@@ -789,8 +796,8 @@ function monthWeeks(y, m, lead, nd, st) {
   const start = new Date(y, m, 1 - lead),
     weeks = Math.ceil((lead + nd) / 7),
     pre = `${y}-${p2(m + 1)}-`,
-    LANES = 3;
-  let h = `<div class="mg mev mk-${moMk} fr-g fr-${moFr} gw${mWrite ? ' wr' : ''}">`;
+    LANES = moFr[0] === 'r' ? 2 : 3;
+  let h = `<div class="mg mev mk-${moMk} fr-g fr-${moFr}${moFr[0] === 'r' ? ' fr-s' + moFr[1] : ''} gw${mWrite ? ' wr' : ''}">`;
   for (let w = 0; w < weeks; w++) {
     const days = [...Array(7)].map((_, c) => {
       const d = new Date(start);

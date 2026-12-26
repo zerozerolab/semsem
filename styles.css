@@ -3729,3 +3729,38 @@ html[lang='ja'] .calG li {
 .vmon-s .mwr[aria-pressed='true'] {
   text-decoration: none;
 }
+/* r1·r2 (셈셈 1·2 다듬음, 2026-12-26): 칸 낮게, 이벤트 두 줄까지, 여러 날은 하루 시간표처럼 끝이 둥근 굵은 선 */
+.fr-r1 .mwk,
+.fr-r2 .mwk {
+  grid-template-rows: 26px repeat(2, 17px) 14px;
+  min-height: 0;
+}
+.fr-r1 .mbar.sp,
+.fr-r2 .mbar.sp {
+  border-bottom: 0;
+  position: relative;
+  padding-bottom: 4px;
+  line-height: 11px;
+  overflow: visible;
+}
+.fr-r1 .mbar.sp::after,
+.fr-r2 .mbar.sp::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.fr-r1 .mbar.sp.cl::after,
+.fr-r2 .mbar.sp.cl::after {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.fr-r1 .mbar.sp.cr::after,
+.fr-r2 .mbar.sp.cr::after {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
