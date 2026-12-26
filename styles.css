@@ -4031,3 +4031,19 @@ html[lang='ja'] .calG li {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+/* 공휴일 글자: 숫자와 세로 가운데 맞춤, 한 줄(넘치면 …) */
+.mtop {
+  align-items: center;
+  gap: 1px;
+}
+.mhol {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-line-clamp: unset;
+  padding-top: 0;
+  font-size: 7.5px;
+  line-height: 19px;
+  letter-spacing: -0.5px;
+  min-width: 0;
+}
