@@ -2878,13 +2878,65 @@ body.dopen .app {
 #calSheet .calG {
   margin: 14px 0 0;
 }
-/* 관리: 한 줄 목록. 왼쪽 이름, 오른쪽 고르는 칸이나 화살표 */
-#bkSheet .mgs {
-  padding: 6px 0;
+/* 관리: 한 줄 목록. 왼쪽 이름, 오른쪽 고르는 칸이나 화살표
+   정렬 기준 (12/26, 새 줄을 넣을 때도 이 값으로):
+   - 오른쪽 끝선: 상자 안쪽 여백 끝(상자 테두리에서 12px). 고르는 칸 테두리, 시각 숫자 끝, 화살표 끝이 모두 이 선
+   - 줄 높이 48px, 묶음 위아래 여백 0 → 모든 이름이 위아래 선 사이 한가운데
+   - 묶음 사이 실선, 묶음 안 점선
+   - 고르는 칸: 폭 204px, 높이 34px(테두리 포함), 글자 13px/700 (버튼 개수와 관계없이 같은 폭)
+   - 이름 14px/600, 시각 16px/700
+   - 화살표: 8px 꺾쇠, 끝이 오른쪽 끝선에 닿도록 오른쪽 2px (돌린 꺾쇠가 상자 밖으로 약 1.7px 나옴) */
+#bkSheet {
+  --mgRowH: 48px;
+  --mgSegW: 204px;
+  --mgSegH: 34px;
+}
+/* 묶음: 둥근 상자. 제목은 꼭 필요한 두 곳(화면·기록)만, 상자 밖 위에 작게 */
+#bkSheet .mgs,
+#bkSheet .mgs:first-of-type {
+  border: 1px solid var(--ink);
+  border-radius: 12px;
+  padding: 0 12px;
+  margin-top: 10px;
+}
+#bkSheet .mgh {
+  margin: 22px 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  color: var(--ink);
+  color: color-mix(in srgb, var(--ink) 55%, transparent);
+}
+#bkSheet .mgh:first-of-type {
+  margin-top: 8px;
+}
+#bkSheet .mgh + .mgs {
+  margin-top: 0;
+}
+/* 모두 지우기: 상자 없이 멀리 떼어 둠 */
+#bkSheet .mgs.dz {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin-top: 28px;
+}
+/* 취침·기상: 수면 시간 아래 칸으로 들여씀 */
+#bkSheet .mgr.sub > label {
+  padding-left: 14px;
+}
+#bkSheet .mgr.sub > label::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border: solid var(--ink);
+  border-width: 0 0 1.5px 1.5px;
+  margin: 0 7px 3px -14px;
+  opacity: 0.5;
 }
 #bkSheet .mgs .mgr,
 #bkSheet .mgs .mgRow {
-  min-height: 46px;
+  min-height: var(--mgRowH);
   padding: 0;
   margin: 0;
   font-size: 14px;
@@ -2905,19 +2957,40 @@ body.dopen .app {
   border: solid var(--ink);
   border-width: 1.5px 1.5px 0 0;
   transform: rotate(45deg);
-  margin: 0 5px 0 12px;
+  margin: 0 2px 0 12px;
   flex: none;
 }
 #bkSheet .mgRow.armed {
   padding: 8px 12px;
 }
-#bkSheet .lgSeg {
-  width: 204px;
+#bkSheet .slpMode {
+  width: var(--mgSegW);
   margin: 0;
+  flex: none;
 }
-#bkSheet .lgSeg button {
-  font-size: 12.5px;
+#bkSheet .slpMode button {
+  min-height: calc(var(--mgSegH) - 2px);
+  font-size: 13px;
   padding: 0 2px;
+}
+/* 시각: 아이폰은 값을 칸 가운데에 그려서 짧은 시각이 왼쪽에서 끝남 → 값 자체를 오른쪽 끝에 붙임.
+   기본 모양(appearance)은 그대로 둠: none으로 바꾸면 아이폰이 시각을 파란 글자로 그림. 색은 검정으로 못 박음 */
+#bkSheet .mgr input[type='time'] {
+  width: 132px;
+  color: var(--ink);
+  -webkit-text-fill-color: var(--ink);
+  min-width: 0;
+  height: var(--mgSegH);
+  margin: 0;
+  padding: 0;
+  text-align: right;
+  line-height: var(--mgSegH);
+}
+#bkSheet .mgr input[type='time']::-webkit-date-and-time-value {
+  text-align: right;
+  margin: 0;
+  color: var(--ink);
+  -webkit-text-fill-color: var(--ink);
 }
 /* 캘린더 가져오기: 왼쪽 번호·이름, 오른쪽 버튼 한 가지 모양 */
 .stp {
@@ -3146,9 +3219,19 @@ html[lang='ja'] .calG li {
 /* 관리 > 중요 표시: 기호만 세 칸 한 줄 (언어 줄과 같은 폭), 이름은 aria-label */
 #impMode {
   grid-template-columns: repeat(3, 1fr);
-  width: 204px;
 }
-#impMode button {
+#bkSheet #impMode button {
   font-size: 16px;
   padding: 0;
+}
+/* 관리 > 언어: 한자·한글이 같은 크기의 영문보다 커 보여서 1px 작게 (시각 보정) */
+#bkSheet .lgSeg [data-lang='ja'],
+#bkSheet .lgSeg [data-lang='ko'] {
+  font-size: 12px;
+}
+/* 아주 좁은 폰(폭 340px 이하): 상자 안에 이름과 고르는 칸이 같이 들어가게 칸 폭만 줄임 */
+@media (max-width: 340px) {
+  #bkSheet {
+    --mgSegW: 176px;
+  }
 }

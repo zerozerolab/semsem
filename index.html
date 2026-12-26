@@ -96,17 +96,15 @@
 <dialog class="sheet mgsh" id="bkSheet" aria-labelledby="bkT">
  <div class="grab" aria-hidden="true"></div>
  <div class="sh-head"><h2 id="bkT" tabindex="-1" autofocus>관리</h2><button type="button" class="lk" id="bkClose">닫기</button></div>
+ <h3 class="mgh">화면</h3>
  <section class="mgs">
   <div class="mgr"><span>언어</span><div class="slpMode lgSeg" role="group" aria-label="언어"><button data-lang="ko">한국어</button><button data-lang="en">English</button><button data-lang="ja">日本語</button></div></div>
- </section>
- <section class="mgs">
   <div class="mgr"><span>중요 표시</span><div class="slpMode" id="impMode" role="group" aria-label="중요 표시"><button data-im="dot" aria-label="작은 점">•</button><button data-im="line" aria-label="선 별">☆</button><button data-im="star" aria-label="검은 별">★</button></div></div>
- </section>
- <section class="mgs">
   <div class="mgr"><span>수면 시간</span><div class="slpMode" id="slpMode"><button data-sm="fold">표시</button><button data-sm="off">끄기</button></div></div>
-  <div class="mgr"><label for="slpBed">취침</label><input type="time" id="slpBed" step="900"></div>
-  <div class="mgr"><label for="slpWake">기상</label><input type="time" id="slpWake" step="900"></div>
+  <div class="mgr sub"><label for="slpBed">취침</label><input type="time" id="slpBed" step="900"></div>
+  <div class="mgr sub"><label for="slpWake">기상</label><input type="time" id="slpWake" step="900"></div>
  </section>
+ <h3 class="mgh">기록</h3>
  <section class="mgs">
   <button type="button" class="mgRow" id="bvOpen"><span>백업 · 다른 기기로 옮기기</span></button>
   <button type="button" class="mgRow" id="calOpen"><span>캘린더로 보내기</span></button>
@@ -116,7 +114,7 @@
   <button type="button" class="mgRow" id="howAgain"><span>사용법 보기</span></button>
   <button type="button" class="mgRow" id="inAgain"><span>처음 안내 다시 보기</span></button>
  </section>
- <section class="mgs">
+ <section class="mgs dz">
   <button type="button" class="mgRow clr danger">모두 지우기</button>
  </section>
 </dialog>
