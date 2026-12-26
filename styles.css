@@ -3315,3 +3315,32 @@ html[lang='ja'] .calG li {
   color: var(--ink);
   border: 1.3px solid var(--ink);
 }
+/* e1 동그라미 크기 비교 (시안): e1b 18px, e1c 15px */
+.mg.evs.e1b .mc,
+.mg.evs.e1c .mc {
+  align-items: flex-start;
+  padding: 5px 3px 4px;
+}
+.mg.evs.e1b .md {
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+}
+.mg.evs.e1c .md {
+  width: 15px;
+  height: 15px;
+  font-size: 8.5px;
+}
+.mg.evs.e1c .md.part {
+  border-width: 1px;
+}
+.mg.evs.e1b .md.rest,
+.mg.evs.e1c .md.rest {
+  box-shadow:
+    0 0 0 1.5px var(--paper),
+    0 0 0 2.5px var(--ink);
+}
+.mg.evs.e1b .mtx,
+.mg.evs.e1c .mtx {
+  text-align: left;
+}
