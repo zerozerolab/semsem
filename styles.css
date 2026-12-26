@@ -3961,3 +3961,51 @@ html[lang='ja'] .calG li {
   font-size: 10px !important;
   letter-spacing: -0.3px;
 }
+/* 확정 방향(2026-12-26): 새 2 + 회색 원. 디테일 다듬기 — 숫자는 모두 같은 19px 원 자리(줄 맞춤), 오늘은 검정 원(하루 화면 날짜 줄과 같은 모양), 첫 줄 높여 원과 이벤트가 안 겹치게, 여러 날 선은 칸 끝에서 조금 띄움, 요일 글자는 숫자 원 위에 */
+.fr-r2.mk-n2 .mwk {
+  grid-template-rows: 24px repeat(3, 14px) 12px;
+}
+.fr-r2.mk-n2 .md {
+  width: 19px !important;
+  height: 19px !important;
+  min-width: 19px !important;
+  padding: 0 !important;
+  justify-content: center;
+  border-radius: 50% !important;
+  font-size: 10.5px !important;
+  letter-spacing: -0.3px;
+}
+.fr-r2.mk-n2 .mc {
+  padding: 2px 2px !important;
+}
+.fr-r2.mk-n2 .mc.today .md {
+  background: var(--ink) !important;
+  color: var(--on) !important;
+  font-weight: 800 !important;
+}
+.mh.fr-r2 span {
+  padding-left: 7px;
+}
+.fr-r2.mk-n2 .mbar {
+  margin: 0 2px;
+}
+.fr-r2.mk-n2 .mbar.sp {
+  margin: 0 4px;
+}
+.fr-r2.mk-n2 .mbar.sp.cl {
+  margin-left: 0;
+}
+.fr-r2.mk-n2 .mbar.sp.cr {
+  margin-right: 0;
+}
+.fr-r2.mk-n2 .mmo {
+  padding-left: 4px;
+}
+.fr-r2.mk-n2 .md,
+.fr-r2.mk-n2 .md.all {
+  font-size: 10.5px !important;
+  line-height: 19px !important;
+}
+.fr-r2.mk-n2 .mc.today .md {
+  border-radius: 50% !important;
+}
