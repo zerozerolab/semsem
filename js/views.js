@@ -770,7 +770,7 @@ function renderMonth() {
 }
 /* 한달 날짜 표시 비교용(미리보기): h 형광펜 / b 굵기 / h2·hb·b2·hb2 다듬기 (c·u·k 남겨 둠). 고른 뒤 지움 */
 const GW = ['g', 't1', 't2', 't3', 's1', 's2', 'r1', 'r2']; /* 주 한 줄 달력(여러 날 막대) 쓰는 시안 */
-let moFr = 'r1', moMk = 'b',
+let moFr = 'r2', moMk = 'b2',
   tkOpen = false,
   mWrite = false; /* 적기 켜면 날짜를 눌러 그날 중요 이벤트 적기, 끄면 하루 화면으로 */
 $('vMonth').addEventListener('click', e => {
@@ -813,7 +813,7 @@ function monthWeeks(y, m, lead, nd, st) {
       const q = st(k),
         cs = rest[k] ? 'rest' : !q.n ? '' : q.d === q.n ? 'all' : k > T ? 'fut' : 'part',
         names = [...(mevs[k] || []), ...mrng.filter(r => r.s <= k && r.e >= k).map(r => r.t)];
-      h += `<button class="mc${k === T ? ' today' : ''}${k === sel ? ' on' : ''}" style="grid-column:${c + 1}" data-go="${k}" aria-label="${rest[k] ? _t('{0} {1} 쉬는 날', D_.md(m, dd), '') : _t('{0} 할 일 {1}/{2}', D_.md(m, dd), q.d, q.n)}${names.length ? ' · ' + esc(names.join(', ')) : ''}"><span class="md ${cs}">${dd}</span></button>`;
+      h += `<button class="mc${cs ? ' c-' + cs : ''}${k === T ? ' today' : ''}${k === sel ? ' on' : ''}" style="grid-column:${c + 1}" data-go="${k}" aria-label="${rest[k] ? _t('{0} {1} 쉬는 날', D_.md(m, dd), '') : _t('{0} 할 일 {1}/{2}', D_.md(m, dd), q.d, q.n)}${names.length ? ' · ' + esc(names.join(', ')) : ''}"><span class="md ${cs}">${dd}</span></button>`;
     });
     /* 막대 자리 정하기: 여러 날 먼저(이른 것, 긴 것 순), 그다음 하루짜리 */
     const ev = [];

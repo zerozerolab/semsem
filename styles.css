@@ -3813,3 +3813,85 @@ html[lang='ja'] .calG li {
   font-size: 9px;
   padding-left: 3px;
 }
+/* 새 2 + 다 한 날 표시 다듬기 (2026-12-26): b2 굵2 / ag 칸 회색 / agb 칸 회색 + 굵2 / gr 칸 초록(아이콘 색) */
+.fr-r1 .mk-b2 .md,
+.fr-r2.mk-b2 .md {
+  font-size: 10px !important;
+}
+.fr-r2.mk-b2 .md.all {
+  font-size: 13px !important;
+}
+.mk-ag .md,
+.mk-agb .md,
+.mk-gr .md {
+  background: none;
+  color: var(--ink);
+  border: 0;
+  box-shadow: none;
+}
+.mk-ag .md.rest,
+.mk-agb .md.rest,
+.mk-gr .md.rest {
+  opacity: 0.35;
+  text-decoration: line-through;
+}
+.mk-ag .mc.c-all,
+.mk-agb .mc.c-all {
+  background: color-mix(in srgb, var(--ink) 13%, transparent);
+}
+.mk-gr .mc.c-all {
+  background: #c8f53a;
+}
+.mk-agb .md {
+  font-weight: 400;
+  opacity: 0.45;
+  font-size: 10px !important;
+}
+.mk-agb .md.all {
+  font-weight: 900;
+  opacity: 1;
+  font-size: 13px !important;
+}
+.mk-ag .md.all,
+.mk-gr .md.all {
+  font-weight: 800;
+}
+/* 범례: 칸 칠하는 표시는 작은 네모로 */
+.mlg.mk-ag .md.all,
+.mlg.mk-agb .md.all {
+  background: color-mix(in srgb, var(--ink) 13%, transparent);
+  padding: 0 4px;
+}
+.mlg.mk-gr .md.all {
+  background: #c8f53a;
+  padding: 0 4px;
+}
+.mlg.mk-ag .md,
+.mlg.mk-agb .md,
+.mlg.mk-gr .md {
+  width: auto;
+  height: 14px;
+  font-size: 10px !important;
+  font-style: normal;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0;
+  margin: 0;
+}
+.mlg.mk-b2 .md {
+  width: auto;
+  height: 14px;
+  font-style: normal;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+}
+.mlg.mk-ag .md.rest,
+.mlg.mk-agb .md.rest,
+.mlg.mk-gr .md.rest {
+  border: 0;
+  box-shadow: none;
+}
