@@ -462,6 +462,7 @@ document.addEventListener('click', e => {
     inbox = [];
     memos = {};
     dmemos = {};
+    mevs = {};
     sample = false;
     save();
     render();

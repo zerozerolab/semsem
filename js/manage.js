@@ -90,7 +90,7 @@ $('bkOut').onclick = async () => {
   const d = new Date(),
     stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
   const body = JSON.stringify(
-    { app: 'daytl', v: 1, exported: d.toISOString(), items, inbox, memos, dmemos, cats, series, rest, slp },
+    { app: 'daytl', v: 1, exported: d.toISOString(), items, inbox, memos, dmemos, mevs, cats, series, rest, slp },
     null,
     1
   );
@@ -169,6 +169,9 @@ const bkApply = merge => {
     Object.entries(o.dmemos).forEach(([k, v]) => {
       if (!dmemos[k]) dmemos[k] = v;
     });
+    Object.entries(o.mevs).forEach(([k, v]) => {
+      mevs[k] = [...new Set([...(mevs[k] || []), ...v])].slice(0, 10);
+    });
     o.cats.forEach(c => {
       if (!cats.some(k => k.id === c.id)) cats.push(c);
     });
@@ -183,6 +186,7 @@ const bkApply = merge => {
     inbox = o.inbox;
     memos = o.memos;
     dmemos = o.dmemos;
+    mevs = o.mevs;
     rest = o.rest;
     if (o.cats.length) cats = o.cats;
     if (os) slp = os;

@@ -3090,148 +3090,45 @@ html[lang='ja'] .calG li {
   font-size: 16px;
   padding: 0;
 }
-
-/* 한달 칸 안 일정 칩 (2026-12-26 시안) */
-.mg.evs .mc {
-  height: auto;
-  min-height: 64px;
-  flex-direction: column;
-  justify-content: flex-start;
-  padding: 4px 2px 3px;
-  gap: 2px;
-}
-.mg.evs .md {
-  width: 26px;
-  height: 26px;
-  font-size: 11.5px;
-  flex: none;
-}
-.mch {
-  display: block;
-  width: 100%;
-  font-size: 9.5px;
-  line-height: 1.4;
-  font-weight: 700;
-  border: 1px solid var(--ink);
-  border-radius: 3px;
-  padding: 0 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: clip;
-  text-align: left;
-}
-.mch.st {
-  background: var(--ink);
-  color: var(--on);
-}
-.mmo {
-  font-size: 9px;
-  line-height: 1;
-}
-.mrep {
-  margin: 6px 0 0;
-  font-size: 12px;
-  text-align: right;
-}
-
-/* 종이 먼슬리 시안: 가로줄만, 칸 안 점선 두 줄에 글씨 */
-.mg.evs.paper {
+/* 한달: 날짜 칸에 중요 이벤트 글씨 (2026-12-26). 세로선 없이 가로줄만, 날짜 표시는 왼쪽 위 작게 */
+.mg.mev {
   border-left: 0;
 }
-.mg.evs.paper .mc {
-  border-right: 0;
-}
-.mln {
-  display: block;
-  width: 100%;
-  min-height: 13px;
-  font-size: 9.5px;
-  line-height: 12px;
-  border-bottom: 1px dashed color-mix(in srgb, var(--ink) 45%, transparent);
-  white-space: nowrap;
-  overflow: hidden;
-  text-align: left;
-  padding: 0 1px;
-}
-.mln.st {
-  font-weight: 800;
-}
-
-/* 종이 먼슬리 정리 시안 p1·p2·p3: 칸 안 점선 없음, 주마다 가는 실선 한 줄 */
-.mg.evs.paper.p1 .mc,
-.mg.evs.paper.p2 .mc,
-.mg.evs.paper.p3 .mc {
-  border-bottom: 0.5px solid var(--ink);
+.mg.mev .mc {
+  height: auto;
   min-height: 60px;
+  border-right: 0;
+  border-bottom: 0.5px solid var(--ink);
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
   gap: 3px;
+  padding: 5px 3px 4px;
+}
+.mg.mev .md {
+  width: auto;
+  height: 15px;
+  min-width: 15px;
+  padding: 0 2px;
+  border-radius: 0;
+  font-size: 11px;
+  font-weight: 700;
+  flex: none;
 }
 .mtx {
   display: block;
   width: 100%;
   font-size: 10px;
   line-height: 1.25;
+  text-align: left;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: clip;
 }
-.mtx.st {
-  font-weight: 800;
-}
-/* p1: 기록 표시 작게 왼쪽 위, 글씨는 왼쪽 맞춤 */
-.mg.evs.p1 .mc {
-  align-items: flex-start;
-  padding: 5px 3px 4px;
-}
-.mg.evs.p1 .md {
-  width: 22px;
-  height: 22px;
-  font-size: 11px;
-}
-.mg.evs.p1 .mtx {
-  text-align: left;
-}
-/* p2: 숫자는 동그라미 없이, 기록은 숫자 옆 작은 점(● 다 함 · ○ 남음 · ◎ 쉬는 날) */
-.mg.evs.p2 .mc {
-  align-items: flex-start;
-  padding: 5px 3px 4px;
-}
-.mdn {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 12px;
-  font-weight: 800;
+.mmo {
+  font-size: 9px;
   line-height: 1;
 }
-.mdn i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-.mdn i.all {
-  background: var(--ink);
-}
-.mdn i.part {
-  border: 1px solid var(--ink);
-}
-.mdn i.rest {
-  border: 1px solid var(--ink);
-  box-shadow: 0 0 0 1px var(--paper), 0 0 0 2px var(--ink);
-  width: 4px;
-  height: 4px;
-}
-.mg.evs.p2 .mtx {
-  text-align: left;
-}
-/* p3: 기록 표시 가운데 그대로, 그 밑 일정 한 줄만 가운데 */
-.mg.evs.p3 .mtx {
-  text-align: center;
-}
-.mg.evs.p3 .mmo {
-  font-size: 9px;
-}
-
-/* 한달 중요 이벤트 적기 (시안) */
+/* 적기 버튼 */
 .mwr {
   font: inherit;
   font-size: 12px;
@@ -3248,19 +3145,76 @@ html[lang='ja'] .calG li {
   background: var(--ink);
   color: var(--on);
 }
-.mg.evs.e1 .mc {
-  align-items: flex-start;
-  padding: 5px 3px 4px;
+/* 날짜 표시 시안: c 작은 동그라미(15) */
+.mk-c .md {
+  width: 15px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  font-size: 8.5px !important;
 }
-.mg.evs.e1 .md {
-  width: 22px;
-  height: 22px;
-  font-size: 11px;
+.mk-c .md.part {
+  border-width: 1px;
 }
-.mg.evs.e1 .mtx,
-.mg.evs.e2 .mtx {
-  text-align: left;
+.mk-c .md.rest {
+  box-shadow:
+    0 0 0 1px var(--paper),
+    0 0 0 1.8px var(--ink);
 }
+/* u 밑줄: 다 한 날만 굵은 밑줄, 쉬는 날은 흐리게 */
+.mk-u .md,
+.mk-h .md,
+.mk-k .md,
+.mk-b .md {
+  background: none;
+  color: var(--ink);
+  border: 0;
+  box-shadow: none;
+}
+.mk-u .md.all {
+  box-shadow: inset 0 -2.5px 0 var(--ink);
+}
+/* h 형광펜: 다 한 날만 숫자 뒤 검정 띠 */
+.mk-h .md.all {
+  background: var(--ink);
+  color: var(--on);
+  border-radius: 2px;
+}
+/* k 체크: 다 한 날만 숫자 옆 ✓ */
+.mk-k .md.all::after {
+  content: '✓';
+  margin-left: 1px;
+  font-size: 10px;
+}
+/* b 굵기: 다 한 날만 굵고 진하게, 나머지 가늘고 흐리게 */
+.mk-b .md {
+  font-weight: 400;
+  opacity: 0.45;
+}
+.mk-b .md.all {
+  font-weight: 900;
+  opacity: 1;
+}
+.mk-u .md.rest,
+.mk-h .md.rest,
+.mk-k .md.rest,
+.mk-b .md.rest {
+  opacity: 0.35;
+  text-decoration: line-through;
+}
+/* 범례: 표시 모양에 숫자 7을 넣어 보여 줌 */
+.mlg.mk-u .md,
+.mlg.mk-h .md,
+.mlg.mk-k .md,
+.mlg.mk-b .md {
+  width: auto;
+  height: 14px;
+  padding: 0 2px;
+  font-size: 10px;
+  font-style: normal;
+  display: inline-flex;
+  align-items: center;
+}
+/* 중요 이벤트 적는 창 */
 .mevh {
   font-size: 17px;
   margin: 4px 0 10px;
@@ -3315,60 +3269,23 @@ html[lang='ja'] .calG li {
   color: var(--ink);
   border: 1.3px solid var(--ink);
 }
-/* e1 동그라미 크기 비교 (시안): e1b 18px, e1c 15px */
-.mg.evs.e1b .mc,
-.mg.evs.e1c .mc {
-  align-items: flex-start;
-  padding: 5px 3px 4px;
+.mlg.mk-u .md,
+.mlg.mk-h .md,
+.mlg.mk-k .md,
+.mlg.mk-b .md {
+  border-radius: 0;
+  margin: 0;
 }
-.mg.evs.e1b .md {
-  width: 18px;
-  height: 18px;
-  font-size: 10px;
+.mlg.mk-u .md.rest,
+.mlg.mk-h .md.rest,
+.mlg.mk-k .md.rest,
+.mlg.mk-b .md.rest {
+  border: 0;
+  box-shadow: none;
 }
-.mg.evs.e1c .md {
-  width: 15px;
-  height: 15px;
-  font-size: 8.5px;
+.mlg.mk-h .md.all {
+  border-radius: 2px;
 }
-.mg.evs.e1c .md.part {
-  border-width: 1px;
-}
-.mg.evs.e1b .md.rest,
-.mg.evs.e1c .md.rest {
-  box-shadow:
-    0 0 0 1.5px var(--paper),
-    0 0 0 2.5px var(--ink);
-}
-.mg.evs.e1b .mtx,
-.mg.evs.e1c .mtx {
-  text-align: left;
-}
-/* e1 동그라미 더 작게 (시안): e1d 13px, e1e 11px */
-.mg.evs.e1d .mc,
-.mg.evs.e1e .mc {
-  align-items: flex-start;
-  padding: 5px 3px 4px;
-}
-.mg.evs.e1d .md {
-  width: 13px;
-  height: 13px;
-  font-size: 7.5px;
-  border-width: 1px;
-}
-.mg.evs.e1e .md {
-  width: 11px;
-  height: 11px;
-  font-size: 6.5px;
-  border-width: 0.8px;
-}
-.mg.evs.e1d .md.rest,
-.mg.evs.e1e .md.rest {
-  box-shadow:
-    0 0 0 1px var(--paper),
-    0 0 0 1.8px var(--ink);
-}
-.mg.evs.e1d .mtx,
-.mg.evs.e1e .mtx {
-  text-align: left;
+.mlg.mk-u .md.all {
+  box-shadow: inset 0 -2px 0 var(--ink);
 }

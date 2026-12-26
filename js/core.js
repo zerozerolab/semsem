@@ -128,6 +128,7 @@ function fillSample() {
   inbox = ['우표 사기', '겨울 이불 꺼내기', '달력 주문'].map(x => ({ id: uid(), title: _t(x), done: false }));
   memos = {};
   dmemos = {};
+  mevs = {};
 }
 /* 예시 데이터: 화면에서는 안 쓰고 테스트·홍보 이미지용으로만 씀(fillSample). 만든 예시일 뿐, 실제 사람의 기록이 아님 */
 function seed() {
@@ -296,6 +297,13 @@ const cleanAll = o => {
         .filter(([k, v]) => DRE.test(k) && S(v, 40))
         .map(([k, v]) => [k, S(v, 40)])
     ),
+    /* 한달 중요 이벤트: 날짜마다 짧은 글 여러 개(각 40자, 날짜당 10개까지). 일정과 따로 (2026-12-26) */
+    mevs: Object.fromEntries(
+      Object.entries(o.mevs && typeof o.mevs === 'object' ? o.mevs : {})
+        .filter(([k, v]) => DRE.test(k) && Array.isArray(v))
+        .map(([k, v]) => [k, v.map(t => S(t, 40)).filter(Boolean).slice(0, 10)])
+        .filter(([, v]) => v.length)
+    ),
     cats: arr(o.cats)
       .filter(c => c && S(c.id))
       .map(c => ({
@@ -330,6 +338,7 @@ const cleanAll = o => {
 let inbox = [],
   memos = {},
   dmemos = {},
+  mevs = {},
   view = 'day',
   dumpOpen = false;
 let slp = { mode: 'fold', bed: 1410, wake: 420 };
@@ -377,13 +386,14 @@ try {
     inbox = c.inbox;
     memos = c.memos;
     dmemos = c.dmemos;
+    mevs = c.mevs;
     if (c.cats.length) cats = c.cats;
     view = ['day', 'clock', 'week', 'month'].includes(o.view) ? o.view : 'day';
   }
 } catch (_) {}
 const save = () => {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ items, sample, inbox, memos, dmemos, view, cats, series, rest }));
+    localStorage.setItem(KEY, JSON.stringify({ items, sample, inbox, memos, dmemos, mevs, view, cats, series, rest }));
     saveWarn(false);
   } catch (_) {
     saveWarn(true);
