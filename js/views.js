@@ -692,7 +692,7 @@ function renderMonth() {
       [_t('할 일'), `${done}/${tds.length}`],
       [_t('완료율'), `${tds.length ? Math.round((done / tds.length) * 100) : 0}%`]
     ],
-    moFr[0] === 'r' ? (mTap === 'day' ? PEN() : '') /* 시안 r: 펜은 그날 칸 제목 줄에 (B는 임시로 위 줄) */ : `<button class="mwr" id="mwr" aria-pressed="${mWrite}">${_t(mWrite ? '적는 중' : '적기|이벤트')}</button>`
+    moFr[0] === 'r' ? (mTap === 'day' || mPen === 'top' ? PEN() : '') /* 시안 r: 펜은 그날 칸 제목 줄에 (B는 임시로 위 줄) */ : `<button class="mwr" id="mwr" aria-pressed="${mWrite}">${_t(mWrite ? '적는 중' : '적기|이벤트')}</button>`
   );
   /* 날짜 칸: 위에 날짜 표시, 밑에 이달 중요 이벤트(한달 화면에서 적은 것) 두 줄까지 (2026-12-26) */
   const gw = GW.includes(moFr);
@@ -748,7 +748,7 @@ function renderMonth() {
     tabd = mTk === 'tab' ? mTab : 'day',
     fold = rr && (mTk === 'none' || (mTk === 'tab' && mTab === 'day'));
   if (rr) {
-    if (mTk === 'tab') h += `<div class="mtab"><button data-mtab="day" aria-pressed="${mTab === 'day'}">${_t('그날')}</button><button data-mtab="mon" aria-pressed="${mTab === 'mon'}">${_t('이번 달')}</button></div>`;
+    if (mTk === 'tab') h += `<div class="mtab"><button data-mtab="day" aria-pressed="${mTab === 'day'}">${_t('그날')}</button><button data-mtab="mon" aria-pressed="${mTab === 'mon'}">${_t('이번 달')}</button>${mPen === 'tab' ? PEN() : ''}</div>`;
     if (tabd === 'day') {
       const its = items.filter(i => i.date === sel),
         evs = its.filter(i => i.type === 'ev').sort((a, b) => a.start - b.start),
@@ -786,7 +786,7 @@ function renderMonth() {
 /* 한달 밑 칸 '그날' 목록 (2026-12-26 시안 mDl): 머리는 주간 칸처럼 '24 목 ›' + 펜. d1 한 목록 칸 맞춤 / d2 구역 나눔 / d3 시간순 */
 function monthDay(k, sd, dm, evs, tdl) {
   const hol = HOL[k] && LANG === 'ko' ? `<small>${HOL[k]}</small>` : '';
-  let h = `<div class="mday md-${mDl}"><div class="mdh"><button class="mdt" data-go="${k}" aria-label="${_t('하루 보기')}"><b>${sd.getDate()}</b><span class="mwd">${WD[sd.getDay()]}</span>${hol}<span class="mgo" aria-hidden="true">›</span></button>${PEN()}</div>`;
+  let h = `<div class="mday md-${mDl}"><div class="mdh"><button class="mdt" data-go="${k}" aria-label="${_t('하루 보기')}"><b>${sd.getDate()}</b><span class="mwd">${WD[sd.getDay()]}</span>${hol}<span class="mgo" aria-hidden="true">›</span></button>${mPen === 'day' ? PEN() : ''}</div>`;
   if (!dm.length && !evs.length && !tdl.length) return h + `<p class="mdn">${_t('일정·할 일 없음')}</p></div>`;
   const rowE = t => `<li class="mr me"><span class="mc1"><i class="mbr"></i></span><span class="mt"><b>${esc(t)}</b></span></li>`,
     rowV = i => `<li class="mr mv"><span class="mc1 tm">${hm(i.start)}</span><button class="mt" data-id="${esc(i.id)}">${esc(nm(i))}</button></li>`,
@@ -807,7 +807,8 @@ const GW = ['g', 't1', 't2', 't3', 's1', 's2', 'r1', 'r2']; /* 주 한 줄 달�
 let moFr = 'r2', moMk = 'n2',
   mTab = 'day' /* 시안 r 밑 칸: day 그날 / mon 이번 달 */,
   mDl = 'd2' /* 그날 목록: 구역 나눔으로 정함(2026-12-26) */,
-  mTk = 'tab' /* 이번 달 많이 한 것: tab 그날|이번 달 / below 그날 밑에 이어서 / none 뺌. 고른 뒤 지움 */,
+  mTk = 'tab' /* 이번 달 많이 한 것: 탭으로 정함(2026-12-26) */,
+  mPen = 'day' /* 펜 자리 비교: day 그날 제목 줄 / top 맨 위 줄 영수증 옆 / tab 탭 줄 오른쪽. 고른 뒤 지움 */,
   mTap = 'panel' /* 날짜 누르면: panel 밑에 그날(A) / day 하루 화면(B). 고른 뒤 지움 */,
   mWrite = false; /* 적기 켜면 날짜를 눌러 그날 중요 이벤트 적기, 끄면 하루 화면으로 */
 $('vMonth').addEventListener('click', e => {
