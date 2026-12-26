@@ -212,11 +212,8 @@ function renderTL() {
   evs.forEach(e => {
     const [t0, t1] = rt[e.id] || [yAt(e.start), yAt(e.end)],
       bot = Math.max(yAt(e.end), t1);
-    /* 시작·끝 가로선에 딱 맞게 (선 1px 포함). 바로 이어지는 일정(끝 = 다음 시작)이 있으면 그 시작 4px 앞에서 끊어 구분 (2026-12-26) */
-    let ht = Math.max(bot - t0 + 1, 6);
-    const nx = evs.find(o => o !== e && o.start === e.end);
-    if (nx) ht = Math.max(Math.min(ht, (rt[nx.id] || [yAt(nx.start)])[0] - 4 - t0), 6);
-    h += `<i class="lane" style="left:30px;top:${t0}px;height:${ht}px"></i>`;
+    /* 둥근 끝: 위아래 2px씩 띄워 붙은 일정도 끊겨 보이게 (2026-12-26 사용자 선택, 12/24 전 모양) */
+    h += `<i class="lane" style="left:30px;top:${t0 + 2}px;height:${Math.max(bot - t0 - 4, 6)}px"></i>`;
   });
   /* 끌어다 놓을 때 '보이는 자리'로 소속 일정을 정하려고 줄 위치 기억 */
   hitRows = rows
