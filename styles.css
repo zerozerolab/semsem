@@ -3895,3 +3895,69 @@ html[lang='ja'] .calG li {
   border: 0;
   box-shadow: none;
 }
+/* 새 2 날짜 숫자에 붙는 다 한 날 표시 (2026-12-26): n1 회색 네모 / n2 회색 동그라미 / n3 초록 네모(아이콘 색). 나머지 날은 그대로 */
+.mk-n1 .md,
+.mk-n2 .md,
+.mk-n3 .md {
+  background: none;
+  color: var(--ink);
+  border: 0;
+  box-shadow: none;
+}
+.mk-n1 .md.all,
+.mk-n2 .md.all {
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+  font-weight: 800;
+}
+.mk-n3 .md.all {
+  background: #c8f53a;
+  font-weight: 800;
+}
+.fr-r2.mk-n1 .md.all,
+.fr-r2.mk-n3 .md.all {
+  border-radius: 4px !important;
+}
+.fr-r2.mk-n2 .md.all {
+  width: 17px !important;
+  height: 17px !important;
+  padding: 0 !important;
+  justify-content: center;
+  border-radius: 50% !important;
+}
+.mk-n1 .md.rest,
+.mk-n2 .md.rest,
+.mk-n3 .md.rest {
+  opacity: 0.35;
+  text-decoration: line-through;
+}
+.mlg.mk-n1 .md,
+.mlg.mk-n2 .md,
+.mlg.mk-n3 .md {
+  width: auto;
+  height: 15px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-style: normal;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 4px;
+  margin: 0;
+}
+.mlg.mk-n2 .md.all {
+  width: 15px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+}
+.mlg.mk-n1 .md.rest,
+.mlg.mk-n2 .md.rest,
+.mlg.mk-n3 .md.rest {
+  border: 0;
+  box-shadow: none;
+}
+.fr-r2.mk-n2 .md.all {
+  width: 19px !important;
+  height: 19px !important;
+  font-size: 10px !important;
+  letter-spacing: -0.3px;
+}
