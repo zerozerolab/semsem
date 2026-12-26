@@ -3344,3 +3344,31 @@ html[lang='ja'] .calG li {
 .mg.evs.e1c .mtx {
   text-align: left;
 }
+/* e1 동그라미 더 작게 (시안): e1d 13px, e1e 11px */
+.mg.evs.e1d .mc,
+.mg.evs.e1e .mc {
+  align-items: flex-start;
+  padding: 5px 3px 4px;
+}
+.mg.evs.e1d .md {
+  width: 13px;
+  height: 13px;
+  font-size: 7.5px;
+  border-width: 1px;
+}
+.mg.evs.e1e .md {
+  width: 11px;
+  height: 11px;
+  font-size: 6.5px;
+  border-width: 0.8px;
+}
+.mg.evs.e1d .md.rest,
+.mg.evs.e1e .md.rest {
+  box-shadow:
+    0 0 0 1px var(--paper),
+    0 0 0 1.8px var(--ink);
+}
+.mg.evs.e1d .mtx,
+.mg.evs.e1e .mtx {
+  text-align: left;
+}
