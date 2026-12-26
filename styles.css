@@ -3289,3 +3289,68 @@ html[lang='ja'] .calG li {
 .mlg.mk-u .md.all {
   box-shadow: inset 0 -2px 0 var(--ink);
 }
+/* 형광펜·굵기 다듬기 시안 (2026-12-26): h2 반 높이 회색 띠 / hb 형광펜 + 나머지 흐리게 / b2 굵기 + 크기 차이 / hb2 반 높이 띠 + 굵기 + 나머지 흐리게 */
+.mk-h2 .md,
+.mk-hb .md,
+.mk-b2 .md,
+.mk-hb2 .md {
+  background: none;
+  color: var(--ink);
+  border: 0;
+  box-shadow: none;
+}
+.mk-h2 .md.all,
+.mk-hb2 .md.all {
+  background: linear-gradient(transparent 50%, color-mix(in srgb, var(--ink) 30%, transparent) 50%);
+}
+.mk-hb .md.all {
+  background: var(--ink);
+  color: var(--on);
+  border-radius: 2px;
+}
+.mk-hb .md,
+.mk-hb2 .md {
+  font-weight: 400;
+  opacity: 0.45;
+}
+.mk-hb .md.all,
+.mk-hb2 .md.all {
+  font-weight: 900;
+  opacity: 1;
+}
+.mk-b2 .md {
+  font-weight: 400;
+  font-size: 10px;
+  opacity: 0.45;
+}
+.mk-b2 .md.all {
+  font-weight: 900;
+  font-size: 14px;
+  opacity: 1;
+}
+.mk-h2 .md.rest,
+.mk-hb .md.rest,
+.mk-b2 .md.rest,
+.mk-hb2 .md.rest {
+  opacity: 0.35;
+  text-decoration: line-through;
+}
+.mlg.mk-h2 .md,
+.mlg.mk-hb .md,
+.mlg.mk-b2 .md,
+.mlg.mk-hb2 .md {
+  width: auto;
+  height: 14px;
+  padding: 0 2px;
+  font-size: 10px;
+  font-style: normal;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+}
+.mlg.mk-hb .md.all {
+  border-radius: 2px;
+}

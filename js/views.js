@@ -758,8 +758,8 @@ function renderMonth() {
   h += '</div>';
   $('vMonth').innerHTML = h;
 }
-/* 한달 날짜 표시 비교용(미리보기): c 작은 동그라미 / u 밑줄 / h 형광펜 / k 체크 / b 굵기. 고른 뒤 지움 */
-let moMk = 'u',
+/* 한달 날짜 표시 비교용(미리보기): h 형광펜 / b 굵기 / h2·hb·b2·hb2 다듬기 (c·u·k 남겨 둠). 고른 뒤 지움 */
+let moMk = 'h',
   mWrite = false; /* 적기 켜면 날짜를 눌러 그날 중요 이벤트 적기, 끄면 하루 화면으로 */
 $('vMonth').addEventListener('click', e => {
   if (e.target.closest('#mwr')) {
