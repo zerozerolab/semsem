@@ -463,6 +463,7 @@ document.addEventListener('click', e => {
     memos = {};
     dmemos = {};
     mevs = {};
+    mrng = [];
     sample = false;
     save();
     render();

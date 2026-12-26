@@ -167,6 +167,7 @@ const TR = {
   '적는 중': ['Writing', '書き中'],
   지우기: ['Delete', '消す'],
   '중요한 일 적기': ['Add an important event', '大事なことを書く'],
+  '눌러서 하루, 끌어서 여러 날': ['Tap for one day, drag for several', 'タップで一日、ドラッグで数日'],
   '반복 할 일': ['Repeated to-dos', '繰り返しのやること'],
 
   '오늘 한 줄': ['One line for today', '今日のひとこと'],

@@ -3490,3 +3490,71 @@ html[lang='ja'] .calG li {
   padding-left: 4px;
   opacity: 0.6;
 }
+/* g 주 한 줄: 위 날짜 칸, 밑 이벤트 막대 세 줄 + n (여러 날은 칸을 건너 이어짐) */
+.gw {
+  display: block !important;
+}
+.gw.wr {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mwk {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: 26px repeat(3, 17px) 13px;
+  min-height: 74px;
+}
+.mwk .mc {
+  grid-row: 1 / -1;
+  min-height: 0 !important;
+}
+.mbar {
+  z-index: 1;
+  pointer-events: none;
+  margin: 1px 3px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  font-size: 9.5px;
+  line-height: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  align-self: start;
+}
+.mbar.sp {
+  background: var(--ink);
+  color: var(--on);
+  font-weight: 700;
+}
+.mbar.cl {
+  margin-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.mbar.cr {
+  margin-right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.mwk .mmo {
+  z-index: 1;
+  pointer-events: none;
+  font-size: 9px;
+  padding-left: 5px;
+  align-self: center;
+}
+.gw .mc.dr {
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.mhint {
+  font-size: 11px;
+  opacity: 0.6;
+  margin: 0 0 6px;
+}
+.mevr small {
+  font-size: 11px;
+  opacity: 0.6;
+  margin-left: 4px;
+}

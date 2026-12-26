@@ -694,7 +694,11 @@ function renderMonth() {
     `<button class="mwr" id="mwr" aria-pressed="${mWrite}">${_t(mWrite ? '적는 중' : '적기|이벤트')}</button>`
   );
   /* 날짜 칸: 위에 날짜 표시, 밑에 이달 중요 이벤트(한달 화면에서 적은 것) 두 줄까지 (2026-12-26) */
-  h += `<div class="mh fr-${moFr}">${[1, 2, 3, 4, 5, 6, 0].map(i => `<span>${WDS[i]}</span>`).join('')}</div><div class="mg mev mk-${moMk} fr-${moFr}">`;
+  if (mWrite && moFr === 'g') h += `<p class="mhint">${_t('눌러서 하루, 끌어서 여러 날')}</p>`;
+  h += `<div class="mh fr-${moFr}">${[1, 2, 3, 4, 5, 6, 0].map(i => `<span>${WDS[i]}</span>`).join('')}</div>`;
+  if (moFr === 'g') h += monthWeeks(y, m, lead, nd, st);
+  else h += `<div class="mg mev mk-${moMk} fr-${moFr}">`;
+  if (moFr !== 'g') {
   const pnd = new Date(y, m, 0).getDate(); /* 앞뒤 달 날짜는 흐리게(구글 캘린더 느낌 시안에서만 보임) */
   for (let i = 0; i < lead; i++) h += `<span class="mc x"><span class="md">${pnd - lead + 1 + i}</span></span>`;
   for (let dd = 1; dd <= nd; dd++) {
@@ -710,7 +714,9 @@ function renderMonth() {
   }
   const tail = (7 - ((lead + nd) % 7)) % 7;
   for (let i = 0; i < tail; i++) h += `<span class="mc x"><span class="md">${i + 1}</span></span>`;
-  h += `</div><div class="mlg mk-${moMk}"><span><i class="md all">7</i>${_t('다 함')}</span>${moMk === 'c' ? `<span><i class="md part">7</i>${_t('남음')}</span>` : ''}<span><i class="md rest">7</i>${_t('쉬는 날')}</span></div>`;
+  h += '</div>';
+  }
+  h += `<div class="mlg mk-${moMk}"><span><i class="md all">7</i>${_t('다 함')}</span>${moMk === 'c' ? `<span><i class="md part">7</i>${_t('남음')}</span>` : ''}<span><i class="md rest">7</i>${_t('쉬는 날')}</span></div>`;
   /* 이번 달에 가장 많이 한 것 순서 (할 일은 체크한 날, 일정은 지나간 날) */
   const pre2 = pre,
     mon = items.filter(i => i.date.startsWith(pre2)),
@@ -770,13 +776,100 @@ $('vMonth').addEventListener('click', e => {
   }
   const b = e.target.closest('[data-go]');
   if (b) {
-    if (mWrite && b.classList.contains('mc')) return openMev(b.dataset.go);
+    if (mWrite && b.classList.contains('mc')) return moFr === 'g' ? undefined : openMev(b.dataset.go);
     sel = b.dataset.go;
     setView('day');
   }
 });
+/* 구글 캘린더 느낌(g): 주마다 한 줄. 칸 위에 날짜, 밑에 이벤트 막대(여러 날 이어지면 칸을 건너 쭉), 세 줄까지 + n (2026-12-26) */
+function monthWeeks(y, m, lead, nd, st) {
+  const start = new Date(y, m, 1 - lead),
+    weeks = Math.ceil((lead + nd) / 7),
+    pre = `${y}-${p2(m + 1)}-`,
+    LANES = 3;
+  let h = `<div class="mg mev mk-${moMk} fr-g gw${mWrite ? ' wr' : ''}">`;
+  for (let w = 0; w < weeks; w++) {
+    const days = [...Array(7)].map((_, c) => {
+      const d = new Date(start);
+      d.setDate(start.getDate() + w * 7 + c);
+      return ymd(d);
+    });
+    const ws = days[0],
+      we = days[6];
+    h += '<div class="mwk">';
+    days.forEach((k, c) => {
+      const dd = +k.slice(8);
+      if (!k.startsWith(pre)) return (h += `<span class="mc x" style="grid-column:${c + 1}"><span class="md">${dd}</span></span>`);
+      const q = st(k),
+        cs = rest[k] ? 'rest' : !q.n ? '' : q.d === q.n ? 'all' : k > T ? 'fut' : 'part',
+        names = [...(mevs[k] || []), ...mrng.filter(r => r.s <= k && r.e >= k).map(r => r.t)];
+      h += `<button class="mc${k === T ? ' today' : ''}${k === sel ? ' on' : ''}" style="grid-column:${c + 1}" data-go="${k}" aria-label="${rest[k] ? _t('{0} {1} 쉬는 날', D_.md(m, dd), '') : _t('{0} 할 일 {1}/{2}', D_.md(m, dd), q.d, q.n)}${names.length ? ' · ' + esc(names.join(', ')) : ''}"><span class="md ${cs}">${dd}</span></button>`;
+    });
+    /* 막대 자리 정하기: 여러 날 먼저(이른 것, 긴 것 순), 그다음 하루짜리 */
+    const ev = [];
+    mrng
+      .filter(r => r.s <= we && r.e >= ws)
+      .sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : b.e.localeCompare(a.e)))
+      .forEach(r => ev.push({ a: days.indexOf(r.s < ws ? ws : r.s), b: days.indexOf(r.e > we ? we : r.e), t: r.t, sp: 1, cl: r.s < ws, cr: r.e > we }));
+    days.forEach((k, c) => {
+      if (k.startsWith(pre)) (mevs[k] || []).forEach(t => ev.push({ a: c, b: c, t }));
+    });
+    const occ = [],
+      hid = Array(7).fill(0);
+    ev.forEach(e => {
+      let l = 0;
+      while (occ[l] && occ[l].slice(e.a, e.b + 1).some(Boolean)) l++;
+      if (l >= LANES) {
+        for (let c = e.a; c <= e.b; c++) hid[c]++;
+        return;
+      }
+      occ[l] = occ[l] || Array(7).fill(false);
+      for (let c = e.a; c <= e.b; c++) occ[l][c] = true;
+      h += `<span class="mbar${e.sp ? ' sp' : ''}${e.cl ? ' cl' : ''}${e.cr ? ' cr' : ''}" style="grid-column:${e.a + 1}/${e.b + 2};grid-row:${l + 2}">${esc(e.t)}</span>`;
+    });
+    hid.forEach((n, c) => {
+      if (n) h += `<span class="mmo" style="grid-column:${c + 1};grid-row:${LANES + 2}">+${n}</span>`;
+    });
+    h += '</div>';
+  }
+  return h + '</div>';
+}
+/* 적기 켠 채로 끌면 여러 날 고르기 (구글 캘린더 느낌에서만) */
+let mDrag = null;
+const mDragPaint = () =>
+  document.querySelectorAll('.gw .mc[data-go]').forEach(c => {
+    const k = c.dataset.go,
+      [a, b] = mDrag ? [mDrag.s, mDrag.e].sort() : ['', ''];
+    c.classList.toggle('dr', !!mDrag && k >= a && k <= b);
+  });
+$('vMonth').addEventListener('pointerdown', e => {
+  const c = mWrite && e.target.closest('.gw .mc[data-go]');
+  if (!c) return;
+  mDrag = { s: c.dataset.go, e: c.dataset.go };
+  mDragPaint();
+});
+document.addEventListener('pointermove', e => {
+  if (!mDrag) return;
+  const c = document.elementFromPoint(e.clientX, e.clientY)?.closest('.gw .mc[data-go]');
+  if (c && c.dataset.go !== mDrag.e) {
+    mDrag.e = c.dataset.go;
+    mDragPaint();
+  }
+});
+const mDragEnd = () => {
+  if (!mDrag) return;
+  const [a, b] = [mDrag.s, mDrag.e].sort();
+  mDrag = null;
+  mDragPaint();
+  openMev(a, b);
+};
+document.addEventListener('pointerup', mDragEnd);
+document.addEventListener('pointercancel', () => {
+  mDrag = null;
+  mDragPaint();
+});
 /* 중요 이벤트 적는 창: 그날 목록(× 지우기) + 40자 입력 + 추가 */
-function openMev(k) {
+function openMev(k, ke = k) {
   let dg = $('mevSheet');
   if (!dg) {
     dg = document.createElement('dialog');
@@ -785,6 +878,14 @@ function openMev(k) {
     document.body.appendChild(dg);
     dg.addEventListener('click', e => {
       if (e.target === dg || e.target.closest('#mevClose')) return dg.close();
+      const r = e.target.closest('[data-dr]');
+      if (r) {
+        mrng.splice(+r.dataset.dr, 1);
+        save();
+        drawMev();
+        renderMonth();
+        return;
+      }
       const x = e.target.closest('[data-del]');
       if (x) {
         const key = dg.dataset.k;
@@ -799,9 +900,16 @@ function openMev(k) {
       e.preventDefault();
       const i = $('mevIn'),
         t = i.value.trim(),
-        key = dg.dataset.k;
-      if (!t || (mevs[key] || []).length >= 10) return;
-      (mevs[key] = mevs[key] || []).push(t.slice(0, 40));
+        key = dg.dataset.k,
+        ke = dg.dataset.e;
+      if (!t) return;
+      if (ke !== key) {
+        if (mrng.length >= 200) return;
+        mrng.push({ s: key, e: ke, t: t.slice(0, 40) });
+      } else {
+        if ((mevs[key] || []).length >= 10) return;
+        (mevs[key] = mevs[key] || []).push(t.slice(0, 40));
+      }
       save();
       i.value = '';
       drawMev();
@@ -809,6 +917,7 @@ function openMev(k) {
     });
   }
   dg.dataset.k = k;
+  dg.dataset.e = ke;
   drawMev();
   if (!dg.open) dg.showModal();
   $('mevIn').focus();
@@ -816,8 +925,12 @@ function openMev(k) {
 function drawMev() {
   const dg = $('mevSheet'),
     k = dg.dataset.k,
-    L = mevs[k] || [];
-  dg.innerHTML = `<div class="grab"></div><h2 class="mevh">${D_.full(pd(k))}</h2>${L.map((t, i) => `<div class="mevr"><span>${esc(t)}</span><button type="button" data-del="${i}" aria-label="${_t('지우기')}">×</button></div>`).join('')}<form class="mevf"><input id="mevIn" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="${_t('중요한 일 적기')}" aria-label="${_t('중요한 일 적기')}"><button>${_t('추가')}</button></form><button type="button" class="mevx" id="mevClose">${_t('닫기')}</button>`;
+    ke = dg.dataset.e,
+    one = k === ke,
+    L = one ? mevs[k] || [] : [],
+    dmd = x => D_.md(pd(x).getMonth(), pd(x).getDate()),
+    R = mrng.map((r, i) => [r, i]).filter(([r]) => (one ? r.s <= k && r.e >= k : r.s === k && r.e === ke));
+  dg.innerHTML = `<div class="grab"></div><h2 class="mevh">${one ? D_.full(pd(k)) : `${dmd(k)} ~ ${dmd(ke)}`}</h2>${R.map(([r, i]) => `<div class="mevr"><span>${esc(r.t)} <small>${dmd(r.s)} ~ ${dmd(r.e)}</small></span><button type="button" data-dr="${i}" aria-label="${_t('지우기')}">×</button></div>`).join('')}${L.map((t, i) => `<div class="mevr"><span>${esc(t)}</span><button type="button" data-del="${i}" aria-label="${_t('지우기')}">×</button></div>`).join('')}<form class="mevf"><input id="mevIn" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="${_t('중요한 일 적기')}" aria-label="${_t('중요한 일 적기')}"><button>${_t('추가')}</button></form><button type="button" class="mevx" id="mevClose">${_t('닫기')}</button>`;
 }
 const setView = v => {
   view = v;
