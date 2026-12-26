@@ -791,7 +791,25 @@ function monthDay(k, sd, dm, evs, tdl) {
   const rowE = t => `<li class="mr me"><span class="mc1"><i class="mbr"></i></span><span class="mt"><b>${esc(t)}</b></span></li>`,
     rowV = i => `<li class="mr mv"><span class="mc1 tm">${hm(i.start)}</span><button class="mt" data-id="${esc(i.id)}">${esc(nm(i))}</button></li>`,
     rowT = (t, tm) => `<li class="mr mtd${t.done ? ' done' : ''}"><span class="mc1${tm ? ' tm' : ''}">${tm ? hm(t.start) : `<button class="ck" data-ck="${esc(t.id)}" aria-label="${T_DONE}">${CHK}</button>`}</span>${tm ? `<button class="ck" data-ck="${esc(t.id)}" aria-label="${T_DONE}">${CHK}</button>` : ''}<button class="mt" data-id="${esc(t.id)}">${esc(nm(t))}</button></li>`;
-  if (mDl === 'd2') {
+  const ckb = t => `<button class="ck" data-ck="${esc(t.id)}" aria-label="${T_DONE}">${CHK}</button>`,
+    imp = dm.length ? `<p class="mim"><i class="mbr"></i>${dm.map(t => `<b>${esc(t)}</b>`).join('<span class="msp">·</span>')}</p>` : '',
+    chipT = t => `<span class="mch${t.done ? ' done' : ''}">${ckb(t)}<button class="mt" data-id="${esc(t.id)}">${esc(nm(t))}</button></span>`,
+    chipV = i => `<span class="mch"><span class="tm">${hm(i.start)}</span><button class="mt" data-id="${esc(i.id)}">${esc(nm(i))}</button></span>`;
+  if (mDl === 'e1') {
+    h += imp + `<div class="m2c"><div><p class="msl">${_t('일정')}</p>${evs.map(i => `<p class="m2r"><span class="tm">${hm(i.start)}</span><button class="mt" data-id="${esc(i.id)}">${esc(nm(i))}</button></p>`).join('') || '<p class="m2r mdn">-</p>'}</div><div><p class="msl">${_t('할 일')}</p>${tdl.map(t => `<p class="m2r${t.done ? ' done' : ''}">${ckb(t)}<button class="mt" data-id="${esc(t.id)}">${esc(nm(t))}</button></p>`).join('') || '<p class="m2r mdn">-</p>'}</div></div>`;
+  } else if (mDl === 'e2') {
+    h += imp + (evs.length ? `<p class="msl">${_t('일정')}</p><div class="mfl">${evs.map(chipV).join('')}</div>` : '') + (tdl.length ? `<p class="msl">${_t('할 일')}</p><div class="mfl">${tdl.map(chipT).join('')}</div>` : '');
+  } else if (mDl === 'e3') {
+    const S0 = 360,
+      SPAN = 1080,
+      pos = m => Math.max(0, Math.min(100, ((m - S0) / SPAN) * 100));
+    h +=
+      imp +
+      (evs.length
+        ? `<p class="msl">${_t('일정')}</p><div class="mtl"><div class="mtlb">${evs.map(i => `<i style="left:${pos(i.start)}%;width:${Math.max(1.5, pos(i.end ?? i.start + 60) - pos(i.start))}%"></i>`).join('')}</div><div class="mtll">${evs.map(i => `<button class="mt" data-id="${esc(i.id)}" style="${pos(i.start) > 55 ? 'right:0;text-align:right' : `left:${pos(i.start)}%`}"><span class="tm">${hm(i.start)}</span> ${esc(nm(i))}</button>`).join('')}</div><div class="mtlx"><span>6</span><span>12</span><span>18</span><span>24</span></div></div>`
+        : '') +
+      (tdl.length ? `<p class="msl">${_t('할 일')}</p><div class="mfl">${tdl.map(chipT).join('')}</div>` : '');
+  } else if (mDl === 'd2') {
     const sec = (l, rows) => (rows ? `<p class="msl">${l}</p><ul class="mdl2">${rows}</ul>` : '');
     h += sec(_t('중요'), dm.map(rowE).join('')) + sec(_t('일정'), evs.map(rowV).join('')) + sec(_t('할 일'), tdl.map(t => rowT(t)).join(''));
   } else if (mDl === 'd3') {
@@ -806,7 +824,7 @@ const PEN = () =>
 const GW = ['g', 't1', 't2', 't3', 's1', 's2', 'r1', 'r2']; /* 주 한 줄 달력(여러 날 막대) 쓰는 시안 */
 let moFr = 'r2', moMk = 'n2',
   mTab = 'day' /* 시안 r 밑 칸: day 그날 / mon 이번 달 */,
-  mDl = 'd2' /* 그날 목록: 구역 나눔으로 정함(2026-12-26) */,
+  mDl = 'e1' /* 그날 목록: 구역 나눔(d2) 바탕, 덜 나열식 비교 e1 두 칸 / e2 흐름 / e3 시간 막대. 고른 뒤 지움 */,
   mTk = 'tab' /* 이번 달 많이 한 것: 탭으로 정함(2026-12-26) */,
   mPen = 'day' /* 펜 자리 비교: day 그날 제목 줄 / top 맨 위 줄 영수증 옆 / tab 탭 줄 오른쪽. 고른 뒤 지움 */,
   mTap = 'panel' /* 날짜 누르면: panel 밑에 그날(A) / day 하루 화면(B). 고른 뒤 지움 */,

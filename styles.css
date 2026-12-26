@@ -4332,3 +4332,137 @@ html[lang='ja'] .calG li {
 .vmon-s .mwr.pen {
   margin-right: 6px;
 }
+/* 그날 목록 덜 나열식 (2026-12-26): 중요는 한 줄, e1 일정|할 일 두 칸 / e2 흐르는 칩 / e3 일정 시간 막대 */
+.mim {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  font-size: 13px;
+  margin: 10px 0 2px;
+}
+.mim .mbr {
+  display: block;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--ink);
+  margin-right: 2px;
+}
+.msp {
+  opacity: 0.4;
+}
+.m2c {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: var(--s, 1px) solid var(--ink);
+  margin-top: 10px;
+}
+.m2c > div {
+  padding: 0 8px 6px 0;
+  min-width: 0;
+}
+.m2c > div + div {
+  border-left: var(--s, 1px) solid var(--ink);
+  padding-left: 8px;
+}
+.m2r {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  margin: 0;
+  font-size: 12.5px;
+}
+.m2r .mt,
+.mch .mt,
+.mtll .mt {
+  font: inherit;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  padding: 0;
+  text-align: left;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m2r .tm,
+.mch .tm,
+.mtll .tm {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.55;
+  flex: none;
+}
+.m2r .ck,
+.mch .ck {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  background: none;
+  padding: 0;
+}
+.m2r.done .ck,
+.mch.done .ck {
+  background: var(--ink);
+}
+.m2r.done .ck svg,
+.mch.done .ck svg {
+  display: block;
+}
+.m2r.done .mt,
+.mch.done .mt {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+.mfl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.mch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 0 10px;
+  border: var(--s, 1px) solid var(--ink);
+  border-radius: 15px;
+  font-size: 12.5px;
+}
+.mtl {
+  margin-top: 6px;
+}
+.mtlb {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.mtlb i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: var(--ink);
+}
+.mtll {
+  position: relative;
+  height: 22px;
+}
+.mtll .mt {
+  position: absolute;
+  top: 4px;
+  font-size: 12px;
+  max-width: 50%;
+}
+.mtlx {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  opacity: 0.4;
+}
