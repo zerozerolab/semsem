@@ -694,11 +694,12 @@ function renderMonth() {
     `<button class="mwr" id="mwr" aria-pressed="${mWrite}">${_t(mWrite ? '적는 중' : '적기|이벤트')}</button>`
   );
   /* 날짜 칸: 위에 날짜 표시, 밑에 이달 중요 이벤트(한달 화면에서 적은 것) 두 줄까지 (2026-12-26) */
-  if (mWrite && moFr === 'g') h += `<p class="mhint">${_t('눌러서 하루, 끌어서 여러 날')}</p>`;
-  h += `<div class="mh fr-${moFr}">${[1, 2, 3, 4, 5, 6, 0].map(i => `<span>${WDS[i]}</span>`).join('')}</div>`;
-  if (moFr === 'g') h += monthWeeks(y, m, lead, nd, st);
+  const gw = GW.includes(moFr);
+  if (mWrite && gw) h += `<p class="mhint">${_t('눌러서 하루, 끌어서 여러 날')}</p>`;
+  h += `<div class="mh${gw ? ' fr-g' : ''} fr-${moFr}">${[1, 2, 3, 4, 5, 6, 0].map(i => `<span>${WDS[i]}</span>`).join('')}</div>`;
+  if (gw) h += monthWeeks(y, m, lead, nd, st);
   else h += `<div class="mg mev mk-${moMk} fr-${moFr}">`;
-  if (moFr !== 'g') {
+  if (!gw) {
   const pnd = new Date(y, m, 0).getDate(); /* 앞뒤 달 날짜는 흐리게(구글 캘린더 느낌 시안에서만 보임) */
   for (let i = 0; i < lead; i++) h += `<span class="mc x"><span class="md">${pnd - lead + 1 + i}</span></span>`;
   for (let dd = 1; dd <= nd; dd++) {
@@ -766,7 +767,8 @@ function renderMonth() {
   $('vMonth').innerHTML = h;
 }
 /* 한달 날짜 표시 비교용(미리보기): h 형광펜 / b 굵기 / h2·hb·b2·hb2 다듬기 (c·u·k 남겨 둠). 고른 뒤 지움 */
-let moFr = 'g', moMk = 'hb',
+const GW = ['g', 't1', 't2', 't3']; /* 주 한 줄 달력(여러 날 막대) 쓰는 시안 */
+let moFr = 't1', moMk = 'b',
   mWrite = false; /* 적기 켜면 날짜를 눌러 그날 중요 이벤트 적기, 끄면 하루 화면으로 */
 $('vMonth').addEventListener('click', e => {
   if (e.target.closest('#mwr')) {
@@ -776,7 +778,7 @@ $('vMonth').addEventListener('click', e => {
   }
   const b = e.target.closest('[data-go]');
   if (b) {
-    if (mWrite && b.classList.contains('mc')) return moFr === 'g' ? undefined : openMev(b.dataset.go);
+    if (mWrite && b.classList.contains('mc')) return GW.includes(moFr) ? undefined : openMev(b.dataset.go);
     sel = b.dataset.go;
     setView('day');
   }
@@ -787,7 +789,7 @@ function monthWeeks(y, m, lead, nd, st) {
     weeks = Math.ceil((lead + nd) / 7),
     pre = `${y}-${p2(m + 1)}-`,
     LANES = 3;
-  let h = `<div class="mg mev mk-${moMk} fr-g gw${mWrite ? ' wr' : ''}">`;
+  let h = `<div class="mg mev mk-${moMk} fr-g fr-${moFr} gw${mWrite ? ' wr' : ''}">`;
   for (let w = 0; w < weeks; w++) {
     const days = [...Array(7)].map((_, c) => {
       const d = new Date(start);
@@ -796,7 +798,7 @@ function monthWeeks(y, m, lead, nd, st) {
     });
     const ws = days[0],
       we = days[6];
-    h += '<div class="mwk">';
+    h += `<div class="mwk${we < T ? ' past' : ws <= T && T <= we ? ' now' : ''}">`;
     days.forEach((k, c) => {
       const dd = +k.slice(8);
       if (!k.startsWith(pre)) return (h += `<span class="mc x" style="grid-column:${c + 1}"><span class="md">${dd}</span></span>`);

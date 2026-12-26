@@ -3558,3 +3558,71 @@ html[lang='ja'] .calG li {
   opacity: 0.6;
   margin-left: 4px;
 }
+/* 가는 선 + 굵1 바탕, 한눈에 시안 (2026-12-26): t1 조용 / t2 이벤트 크게 / t3 이번 주만 또렷. 세로선 없음, 주마다 흐린 가는 선 */
+.mh.fr-t1,
+.mh.fr-t2,
+.mh.fr-t3 {
+  border: 0;
+  padding-bottom: 4px;
+}
+.mh.fr-t1 span,
+.mh.fr-t2 span,
+.mh.fr-t3 span {
+  border: 0;
+  opacity: 0.45;
+}
+.mg.mev.fr-t1,
+.mg.mev.fr-t2,
+.mg.mev.fr-t3 {
+  border-left: 0;
+  border-top: 0.5px solid color-mix(in srgb, var(--ink) 18%, transparent);
+}
+.fr-t1 .mc,
+.fr-t2 .mc,
+.fr-t3 .mc {
+  border-right: 0 !important;
+  border-bottom: 0 !important;
+}
+.fr-t1 .mwk,
+.fr-t2 .mwk,
+.fr-t3 .mwk {
+  border-bottom: 0.5px solid color-mix(in srgb, var(--ink) 18%, transparent);
+}
+/* 하루 이벤트: 바탕 없이 글자만 (t1·t3), 여러 날은 검정 막대 그대로 */
+.fr-t1 .mbar:not(.sp),
+.fr-t3 .mbar:not(.sp) {
+  background: none;
+  padding: 0 2px;
+  font-size: 10px;
+}
+/* t2: 이벤트가 주인공. 글자 크고 굵게, 날짜는 작게 */
+.fr-t2 .mwk {
+  grid-template-rows: 22px repeat(3, 18px) 13px;
+}
+.fr-t2 .md {
+  font-size: 10px !important;
+}
+.fr-t2 .md.all {
+  font-size: 12px !important;
+}
+.fr-t2 .mbar {
+  background: none;
+  padding: 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+}
+.fr-t2 .mbar.sp {
+  background: var(--ink);
+  padding: 0 4px;
+}
+/* t3: 지난주는 물러나고 이번 주만 또렷 */
+.fr-t3 .mwk.past {
+  opacity: 0.3;
+}
+.fr-t3 .mwk.now {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.mbar {
+  text-align: left;
+}
