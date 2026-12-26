@@ -3424,3 +3424,69 @@ html[lang='ja'] .calG li {
 .fr-f3 .mc.today .md {
   opacity: 1;
 }
+/* 앞뒤 달 날짜: 구글 캘린더 느낌(g)에서만 흐리게 보임 */
+.mc.x .md {
+  visibility: hidden;
+}
+/* g 구글 캘린더 느낌 (2026-12-26): 흐린 격자, 날짜는 칸 위 가운데, 오늘은 검정 원, 이벤트는 회색 막대 한 줄 */
+.mh.fr-g {
+  font-size: 10px;
+  padding: 6px 0 0;
+  border-top: 0.5px solid color-mix(in srgb, var(--ink) 22%, transparent);
+  border-left: 0.5px solid color-mix(in srgb, var(--ink) 22%, transparent);
+}
+.mh.fr-g span {
+  border-right: 0.5px solid color-mix(in srgb, var(--ink) 22%, transparent);
+  opacity: 0.6;
+}
+.mg.mev.fr-g {
+  border-top: 0;
+  border-left: 0.5px solid color-mix(in srgb, var(--ink) 22%, transparent);
+}
+.fr-g .mc {
+  border-right: 0.5px solid color-mix(in srgb, var(--ink) 22%, transparent) !important;
+  border-bottom: 0.5px solid color-mix(in srgb, var(--ink) 22%, transparent) !important;
+  align-items: stretch !important;
+  min-height: 64px !important;
+  padding: 3px 2px 4px !important;
+  gap: 2px !important;
+}
+.fr-g .md {
+  align-self: center;
+  height: 20px !important;
+  min-width: 20px;
+  justify-content: center;
+}
+.fr-g .mc.x .md {
+  visibility: visible;
+  font-weight: 400 !important;
+  opacity: 0.3 !important;
+  background: none !important;
+}
+.fr-g .mc.on {
+  box-shadow: none;
+}
+.fr-g .mc.today::after {
+  display: none;
+}
+.fr-g .mc.today .md {
+  width: 20px !important;
+  border-radius: 50% !important;
+  background: var(--ink) !important;
+  color: var(--on) !important;
+  opacity: 1 !important;
+  text-decoration: none !important;
+}
+.fr-g .mtx {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-size: 9.5px;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+}
+.fr-g .mmo {
+  padding-left: 4px;
+  opacity: 0.6;
+}

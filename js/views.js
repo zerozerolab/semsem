@@ -695,7 +695,8 @@ function renderMonth() {
   );
   /* 날짜 칸: 위에 날짜 표시, 밑에 이달 중요 이벤트(한달 화면에서 적은 것) 두 줄까지 (2026-12-26) */
   h += `<div class="mh fr-${moFr}">${[1, 2, 3, 4, 5, 6, 0].map(i => `<span>${WDS[i]}</span>`).join('')}</div><div class="mg mev mk-${moMk} fr-${moFr}">`;
-  for (let i = 0; i < lead; i++) h += '<span class="mc x"></span>';
+  const pnd = new Date(y, m, 0).getDate(); /* 앞뒤 달 날짜는 흐리게(구글 캘린더 느낌 시안에서만 보임) */
+  for (let i = 0; i < lead; i++) h += `<span class="mc x"><span class="md">${pnd - lead + 1 + i}</span></span>`;
   for (let dd = 1; dd <= nd; dd++) {
     const k = pre + p2(dd),
       q = st(k),
@@ -708,7 +709,7 @@ function renderMonth() {
       .join('')}${me.length > 2 ? `<span class="mmo">+${me.length - 2}</span>` : ''}</button>`;
   }
   const tail = (7 - ((lead + nd) % 7)) % 7;
-  for (let i = 0; i < tail; i++) h += '<span class="mc x"></span>';
+  for (let i = 0; i < tail; i++) h += `<span class="mc x"><span class="md">${i + 1}</span></span>`;
   h += `</div><div class="mlg mk-${moMk}"><span><i class="md all">7</i>${_t('다 함')}</span>${moMk === 'c' ? `<span><i class="md part">7</i>${_t('남음')}</span>` : ''}<span><i class="md rest">7</i>${_t('쉬는 날')}</span></div>`;
   /* 이번 달에 가장 많이 한 것 순서 (할 일은 체크한 날, 일정은 지나간 날) */
   const pre2 = pre,
@@ -759,7 +760,7 @@ function renderMonth() {
   $('vMonth').innerHTML = h;
 }
 /* 한달 날짜 표시 비교용(미리보기): h 형광펜 / b 굵기 / h2·hb·b2·hb2 다듬기 (c·u·k 남겨 둠). 고른 뒤 지움 */
-let moFr = 'f1', moMk = 'hb',
+let moFr = 'g', moMk = 'hb',
   mWrite = false; /* 적기 켜면 날짜를 눌러 그날 중요 이벤트 적기, 끄면 하루 화면으로 */
 $('vMonth').addEventListener('click', e => {
   if (e.target.closest('#mwr')) {
