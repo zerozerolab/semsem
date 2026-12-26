@@ -692,7 +692,7 @@ function renderMonth() {
       [_t('할 일'), `${done}/${tds.length}`],
       [_t('완료율'), `${tds.length ? Math.round((done / tds.length) * 100) : 0}%`]
     ],
-    moFr[0] === 'r' ? '' /* 시안 r: 펜은 그날 칸 제목 줄에 */ : `<button class="mwr" id="mwr" aria-pressed="${mWrite}">${_t(mWrite ? '적는 중' : '적기|이벤트')}</button>`
+    moFr[0] === 'r' ? (mTap === 'day' ? PEN() : '') /* 시안 r: 펜은 그날 칸 제목 줄에 (B는 임시로 위 줄) */ : `<button class="mwr" id="mwr" aria-pressed="${mWrite}">${_t(mWrite ? '적는 중' : '적기|이벤트')}</button>`
   );
   /* 날짜 칸: 위에 날짜 표시, 밑에 이달 중요 이벤트(한달 화면에서 적은 것) 두 줄까지 (2026-12-26) */
   const gw = GW.includes(moFr);
@@ -743,11 +743,8 @@ function renderMonth() {
     .sort((x, y) => y[1] - x[1] || y[2] - x[2])
     .slice(0, 6)
     .map(x => x[0]);
-  /* 펜 버튼: 그날 칸 제목 줄 오른쪽. 켜면 달력 날짜를 눌러(끌어) 중요 이벤트 적기 */
-  const PEN = () =>
-    `<button class="mwr pen" id="mwr" aria-pressed="${mWrite}" aria-label="${_t(mWrite ? '적는 중' : '적기|이벤트')}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15l.8-3.4L12.2 3.2a1.4 1.4 0 0 1 2 0l.6.6a1.4 1.4 0 0 1 0 2L6.4 14.2 3 15z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10.8 4.6l2.6 2.6" stroke="currentColor" stroke-width="1.5"/></svg></button>`;
   /* 시안 r: 달력 밑 칸 = 그날 | 이번 달. 그날은 고른 날의 중요 이벤트·일정·할 일, 이번 달은 많이 한 것 (2026-12-26) */
-  const rr = moFr[0] === 'r',
+  const rr = moFr[0] === 'r' && mTap === 'panel',
     fold = rr && mTab === 'day';
   if (rr) {
     h += `<div class="mtab"><button data-mtab="day" aria-pressed="${mTab === 'day'}">${_t('그날')}</button><button data-mtab="mon" aria-pressed="${mTab === 'mon'}">${_t('이번 달')}</button></div>`;
@@ -787,9 +784,13 @@ function renderMonth() {
   $('vMonth').innerHTML = h;
 }
 /* 한달 날짜 표시 비교용(미리보기): h 형광펜 / b 굵기 / h2·hb·b2·hb2 다듬기 (c·u·k 남겨 둠). 고른 뒤 지움 */
+/* 펜 버튼: 그날 칸 제목 줄 오른쪽. 켜면 달력 날짜를 눌러(끌어) 중요 이벤트 적기 */
+const PEN = () =>
+  `<button class="mwr pen" id="mwr" aria-pressed="${mWrite}" aria-label="${_t(mWrite ? '적는 중' : '적기|이벤트')}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15l.8-3.4L12.2 3.2a1.4 1.4 0 0 1 2 0l.6.6a1.4 1.4 0 0 1 0 2L6.4 14.2 3 15z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10.8 4.6l2.6 2.6" stroke="currentColor" stroke-width="1.5"/></svg></button>`;
 const GW = ['g', 't1', 't2', 't3', 's1', 's2', 'r1', 'r2']; /* 주 한 줄 달력(여러 날 막대) 쓰는 시안 */
 let moFr = 'r2', moMk = 'n2',
   mTab = 'day' /* 시안 r 밑 칸: day 그날 / mon 이번 달 */,
+  mTap = 'panel' /* 날짜 누르면: panel 밑에 그날(A) / day 하루 화면(B). 고른 뒤 지움 */,
   mWrite = false; /* 적기 켜면 날짜를 눌러 그날 중요 이벤트 적기, 끄면 하루 화면으로 */
 $('vMonth').addEventListener('click', e => {
   const tb = e.target.closest('[data-mtab]');
@@ -823,7 +824,7 @@ $('vMonth').addEventListener('click', e => {
   const b = e.target.closest('[data-go]');
   if (b) {
     if (mWrite && b.classList.contains('mc')) return GW.includes(moFr) ? undefined : openMev(b.dataset.go);
-    if (moFr[0] === 'r' && b.classList.contains('mc')) {
+    if (moFr[0] === 'r' && mTap === 'panel' && b.classList.contains('mc')) {
       sel = b.dataset.go; /* 시안 r: 날짜 누르면 밑 칸에 그날 보기 */
       mTab = 'day';
       save();
