@@ -163,6 +163,8 @@ const TR = {
   요일별: ['By day', '曜日別'],
   주별: ['By week', '週別'],
   '{0}주': ['Wk {0}', '{0}週'],
+  '적는 중': ['Writing', '書き中'],
+  '중요한 일 적기': ['Add an important event', '大事なことを書く'],
   '반복 할 일': ['Repeated to-dos', '繰り返しのやること'],
 
   '오늘 한 줄': ['One line for today', '今日のひとこと'],

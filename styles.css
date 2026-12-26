@@ -3230,3 +3230,88 @@ html[lang='ja'] .calG li {
 .mg.evs.p3 .mmo {
   font-size: 9px;
 }
+
+/* 한달 중요 이벤트 적기 (시안) */
+.mwr {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  min-height: 30px;
+  padding: 0 10px;
+  margin-right: 8px;
+  border: 1.3px solid var(--ink);
+  border-radius: 15px;
+  background: none;
+  color: var(--ink);
+}
+.mwr[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--on);
+}
+.mg.evs.e1 .mc {
+  align-items: flex-start;
+  padding: 5px 3px 4px;
+}
+.mg.evs.e1 .md {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+}
+.mg.evs.e1 .mtx,
+.mg.evs.e2 .mtx {
+  text-align: left;
+}
+.mevh {
+  font-size: 17px;
+  margin: 4px 0 10px;
+}
+.mevr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px dashed var(--ink);
+  padding: 8px 0;
+  font-size: 15px;
+}
+.mevr button {
+  font: inherit;
+  font-size: 18px;
+  min-width: 44px;
+  min-height: 36px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+.mevf {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.mevf input {
+  flex: 1;
+  font: inherit;
+  font-size: 16px;
+  padding: 10px 12px;
+  border: 1.3px solid var(--ink);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.mevf button,
+.mevx {
+  font: inherit;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--on);
+}
+.mevx {
+  width: 100%;
+  margin-top: 10px;
+  background: none;
+  color: var(--ink);
+  border: 1.3px solid var(--ink);
+}
