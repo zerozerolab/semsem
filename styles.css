@@ -4047,3 +4047,84 @@ html[lang='ja'] .calG li {
   letter-spacing: -0.5px;
   min-width: 0;
 }
+/* 시안 r 밑 칸: 그날 | 이번 달 (2026-12-26) */
+.trk.x {
+  display: none;
+}
+.mtab {
+  display: flex;
+  margin: 14px 0 8px;
+  border: var(--s, 1px) solid var(--ink);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.mtab button {
+  flex: 1;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 34px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+.mtab button + button {
+  border-left: var(--s, 1px) solid var(--ink);
+}
+.mtab button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--on);
+}
+.mdh {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+.mdh small {
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.55;
+  margin-left: 4px;
+}
+.mdl li.mde,
+.mdl li.mdv {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  font-size: 13px;
+}
+.mdl .mtm {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+  width: 36px;
+}
+.mde b {
+  border-bottom: 2.5px solid var(--ink);
+  border-radius: 1px;
+}
+.fr-r2 .mc.on {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+/* 펜 아이콘 적기 버튼 */
+.vmon-s .mwr.pen {
+  text-decoration: none;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  border-radius: 7px;
+}
+/* 겹치는 여러 날 이벤트 선: st0 실선, st1 긴 점선, st2 짧은 점선 */
+.fr-r1 .mbar.sp.st1::after,
+.fr-r2 .mbar.sp.st1::after {
+  background: repeating-linear-gradient(90deg, var(--ink) 0 7px, transparent 7px 10px);
+}
+.fr-r1 .mbar.sp.st2::after,
+.fr-r2 .mbar.sp.st2::after {
+  background: repeating-linear-gradient(90deg, var(--ink) 0 2.5px, transparent 2.5px 5px);
+}

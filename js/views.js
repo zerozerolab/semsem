@@ -692,7 +692,9 @@ function renderMonth() {
       [_t('할 일'), `${done}/${tds.length}`],
       [_t('완료율'), `${tds.length ? Math.round((done / tds.length) * 100) : 0}%`]
     ],
-    `<button class="mwr" id="mwr" aria-pressed="${mWrite}">${_t(mWrite ? '적는 중' : '적기|이벤트')}</button>`
+    moFr[0] === 'r'
+      ? `<button class="mwr pen" id="mwr" aria-pressed="${mWrite}" aria-label="${_t(mWrite ? '적는 중' : '적기|이벤트')}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15l.8-3.4L12.2 3.2a1.4 1.4 0 0 1 2 0l.6.6a1.4 1.4 0 0 1 0 2L6.4 14.2 3 15z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10.8 4.6l2.6 2.6" stroke="currentColor" stroke-width="1.5"/></svg></button>`
+      : `<button class="mwr" id="mwr" aria-pressed="${mWrite}">${_t(mWrite ? '적는 중' : '적기|이벤트')}</button>`
   );
   /* 날짜 칸: 위에 날짜 표시, 밑에 이달 중요 이벤트(한달 화면에서 적은 것) 두 줄까지 (2026-12-26) */
   const gw = GW.includes(moFr);
@@ -743,8 +745,23 @@ function renderMonth() {
     .sort((x, y) => y[1] - x[1] || y[2] - x[2])
     .slice(0, 6)
     .map(x => x[0]);
-  const fold = moFr[0] === 'r' && !tkOpen; /* 시안 r: 이번 달 많이 한 것은 접어 두고 펴기 */
-  h += `<div class="trk"><div class="tk-h"><span class="lbl">${_t('이번 달 많이 한 것')}</span>${moFr[0] === 'r' ? `<button class="wvb" id="tkf" aria-expanded="${!fold}">${_t(fold ? '펴기' : '접기')}</button>` : `<span class="tk-l"><i class="q all"></i>${_t('함')}<i class="q none"></i>${T_NOT}</span>`}</div><div class="tkg">`;
+  /* 시안 r: 달력 밑 칸 = 그날 | 이번 달. 그날은 고른 날의 중요 이벤트·일정·할 일, 이번 달은 많이 한 것 (2026-12-26) */
+  const rr = moFr[0] === 'r',
+    fold = rr && mTab === 'day';
+  if (rr) {
+    h += `<div class="mtab"><button data-mtab="day" aria-pressed="${mTab === 'day'}">${_t('그날')}</button><button data-mtab="mon" aria-pressed="${mTab === 'mon'}">${_t('이번 달')}</button></div>`;
+    if (mTab === 'day') {
+      const its = items.filter(i => i.date === sel),
+        evs = its.filter(i => i.type === 'ev').sort((a, b) => a.start - b.start),
+        tdl = its.filter(i => i.type === 'td'),
+        dm = [...mrng.filter(r => r.s <= sel && r.e >= sel).map(r => r.t), ...(mevs[sel] || [])],
+        sd = pd(sel);
+      h += `<div class="mday"><div class="mdh"><b>${D_.full(sd)}${HOL[sel] && LANG === 'ko' ? ` <small>${HOL[sel]}</small>` : ''}</b><button class="wvb" data-go="${sel}">${_t('하루 보기')}</button></div>`;
+      if (!dm.length && !its.length) h += `<p class="tk-note">${_t('일정·할 일 없음')}</p>`;
+      h += `<ul class="wl mdl">${dm.map(t => `<li class="mde"><b>${esc(t)}</b></li>`).join('')}${evs.map(i => `<li class="mdv"><span class="mtm">${hm(i.start)}</span><button class="t" data-id="${esc(i.id)}">${esc(nm(i))}</button></li>`).join('')}${tdl.map(t => `<li class="${t.done ? 'done' : ''}"><button class="ck" data-ck="${esc(t.id)}" aria-label="${T_DONE}">${CHK}</button><button class="t" data-id="${esc(t.id)}">${esc(nm(t))}</button></li>`).join('')}</ul></div>`;
+    }
+  }
+  h += `<div class="trk${fold ? ' x' : ''}"><div class="tk-h"><span class="lbl">${_t('이번 달 많이 한 것')}</span><span class="tk-l"><i class="q all"></i>${_t('함')}<i class="q none"></i>${T_NOT}</span></div><div class="tkg">`;
   (fold ? [] : rep).forEach(name => {
     let dn = 0,
       past = 0,
@@ -771,12 +788,29 @@ function renderMonth() {
 /* 한달 날짜 표시 비교용(미리보기): h 형광펜 / b 굵기 / h2·hb·b2·hb2 다듬기 (c·u·k 남겨 둠). 고른 뒤 지움 */
 const GW = ['g', 't1', 't2', 't3', 's1', 's2', 'r1', 'r2']; /* 주 한 줄 달력(여러 날 막대) 쓰는 시안 */
 let moFr = 'r2', moMk = 'n2',
-  tkOpen = false,
+  mTab = 'day' /* 시안 r 밑 칸: day 그날 / mon 이번 달 */,
   mWrite = false; /* 적기 켜면 날짜를 눌러 그날 중요 이벤트 적기, 끄면 하루 화면으로 */
 $('vMonth').addEventListener('click', e => {
-  if (e.target.closest('#tkf')) {
-    tkOpen = !tkOpen;
+  const tb = e.target.closest('[data-mtab]');
+  if (tb) {
+    mTab = tb.dataset.mtab;
     renderMonth();
+    return;
+  }
+  const ck = e.target.closest('[data-ck]');
+  if (ck) {
+    const it = items.find(i => i.id === ck.dataset.ck);
+    if (it) {
+      it.done = !it.done;
+      save();
+      render();
+    }
+    return;
+  }
+  const o = e.target.closest('[data-id]');
+  if (o) {
+    const it = items.find(i => i.id === o.dataset.id);
+    if (it) openSheet(it);
     return;
   }
   if (e.target.closest('#mwr')) {
@@ -787,6 +821,13 @@ $('vMonth').addEventListener('click', e => {
   const b = e.target.closest('[data-go]');
   if (b) {
     if (mWrite && b.classList.contains('mc')) return GW.includes(moFr) ? undefined : openMev(b.dataset.go);
+    if (moFr[0] === 'r' && b.classList.contains('mc')) {
+      sel = b.dataset.go; /* 시안 r: 날짜 누르면 밑 칸에 그날 보기 */
+      mTab = 'day';
+      save();
+      renderMonth();
+      return;
+    }
     sel = b.dataset.go;
     setView('day');
   }
@@ -809,6 +850,16 @@ function monthWeeks(y, m, lead, nd, st) {
     weeks = Math.ceil((lead + nd) / 7),
     pre = `${y}-${p2(m + 1)}-`,
     LANES = 3;
+  /* 여러 날 이벤트 선 모양: 날짜가 겹치는 것끼리 다르게(실선·긴 점선·짧은 점선) */
+  const sty = new Map();
+  [...mrng]
+    .sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : b.e.localeCompare(a.e)))
+    .forEach(r => {
+      const used = [...sty].filter(([o]) => o.s <= r.e && r.s <= o.e).map(([, v]) => v);
+      let v = 0;
+      while (used.includes(v) && v < 2) v++;
+      sty.set(r, v);
+    });
   let h = `<div class="mg mev mk-${moMk} fr-g fr-${moFr}${moFr[0] === 'r' ? ' fr-s' + moFr[1] : ''} gw${mWrite ? ' wr' : ''}">`;
   for (let w = 0; w < weeks; w++) {
     const days = [...Array(7)].map((_, c) => {
@@ -833,7 +884,7 @@ function monthWeeks(y, m, lead, nd, st) {
     mrng
       .filter(r => r.s <= we && r.e >= ws)
       .sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : b.e.localeCompare(a.e)))
-      .forEach(r => ev.push({ a: days.indexOf(r.s < ws ? ws : r.s), b: days.indexOf(r.e > we ? we : r.e), t: r.t, sp: 1, cl: r.s < ws, cr: r.e > we }));
+      .forEach(r => ev.push({ a: days.indexOf(r.s < ws ? ws : r.s), b: days.indexOf(r.e > we ? we : r.e), t: r.t, sp: 1, cl: r.s < ws, cr: r.e > we, st: sty.get(r) }));
     days.forEach((k, c) => {
       if (k.startsWith(pre)) (mevs[k] || []).forEach(t => ev.push({ a: c, b: c, t }));
     });
@@ -848,7 +899,7 @@ function monthWeeks(y, m, lead, nd, st) {
       }
       occ[l] = occ[l] || Array(7).fill(false);
       for (let c = e.a; c <= e.b; c++) occ[l][c] = true;
-      h += `<span class="mbar${e.sp ? ' sp' : ''}${e.cl ? ' cl' : ''}${e.cr ? ' cr' : ''}" style="grid-column:${e.a + 1}/${e.b + 2};grid-row:${l + 2}">${esc(e.t)}</span>`;
+      h += `<span class="mbar${e.sp ? ' sp st' + e.st : ''}${e.cl ? ' cl' : ''}${e.cr ? ' cr' : ''}" style="grid-column:${e.a + 1}/${e.b + 2};grid-row:${l + 2}">${esc(e.t)}</span>`;
     });
     hid.forEach((n, c) => {
       if (n) h += `<span class="mmo" style="grid-column:${c + 1};grid-row:${LANES + 2}">+${n}</span>`;
