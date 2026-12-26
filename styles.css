@@ -4009,3 +4009,25 @@ html[lang='ja'] .calG li {
 .fr-r2.mk-n2 .mc.today .md {
   border-radius: 50% !important;
 }
+/* 공휴일: 날짜 숫자 옆 작은 회색 글자, 두 줄까지 (2026-12-26) */
+.mtop {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  width: 100%;
+}
+.mhol {
+  font-size: 8px;
+  line-height: 9px;
+  letter-spacing: -0.3px;
+  opacity: 0.55;
+  text-align: left;
+  padding-top: 1px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
