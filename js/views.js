@@ -692,9 +692,7 @@ function renderMonth() {
       [_t('할 일'), `${done}/${tds.length}`],
       [_t('완료율'), `${tds.length ? Math.round((done / tds.length) * 100) : 0}%`]
     ],
-    moFr[0] === 'r'
-      ? `<button class="mwr pen" id="mwr" aria-pressed="${mWrite}" aria-label="${_t(mWrite ? '적는 중' : '적기|이벤트')}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15l.8-3.4L12.2 3.2a1.4 1.4 0 0 1 2 0l.6.6a1.4 1.4 0 0 1 0 2L6.4 14.2 3 15z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10.8 4.6l2.6 2.6" stroke="currentColor" stroke-width="1.5"/></svg></button>`
-      : `<button class="mwr" id="mwr" aria-pressed="${mWrite}">${_t(mWrite ? '적는 중' : '적기|이벤트')}</button>`
+    moFr[0] === 'r' ? '' /* 시안 r: 펜은 그날 칸 제목 줄에 */ : `<button class="mwr" id="mwr" aria-pressed="${mWrite}">${_t(mWrite ? '적는 중' : '적기|이벤트')}</button>`
   );
   /* 날짜 칸: 위에 날짜 표시, 밑에 이달 중요 이벤트(한달 화면에서 적은 것) 두 줄까지 (2026-12-26) */
   const gw = GW.includes(moFr);
@@ -745,6 +743,9 @@ function renderMonth() {
     .sort((x, y) => y[1] - x[1] || y[2] - x[2])
     .slice(0, 6)
     .map(x => x[0]);
+  /* 펜 버튼: 그날 칸 제목 줄 오른쪽. 켜면 달력 날짜를 눌러(끌어) 중요 이벤트 적기 */
+  const PEN = () =>
+    `<button class="mwr pen" id="mwr" aria-pressed="${mWrite}" aria-label="${_t(mWrite ? '적는 중' : '적기|이벤트')}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15l.8-3.4L12.2 3.2a1.4 1.4 0 0 1 2 0l.6.6a1.4 1.4 0 0 1 0 2L6.4 14.2 3 15z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10.8 4.6l2.6 2.6" stroke="currentColor" stroke-width="1.5"/></svg></button>`;
   /* 시안 r: 달력 밑 칸 = 그날 | 이번 달. 그날은 고른 날의 중요 이벤트·일정·할 일, 이번 달은 많이 한 것 (2026-12-26) */
   const rr = moFr[0] === 'r',
     fold = rr && mTab === 'day';
@@ -756,7 +757,7 @@ function renderMonth() {
         tdl = its.filter(i => i.type === 'td'),
         dm = [...mrng.filter(r => r.s <= sel && r.e >= sel).map(r => r.t), ...(mevs[sel] || [])],
         sd = pd(sel);
-      h += `<div class="mday"><div class="mdh"><b>${D_.full(sd)}${HOL[sel] && LANG === 'ko' ? ` <small>${HOL[sel]}</small>` : ''}</b><button class="wvb" data-go="${sel}">${_t('하루 보기')}</button></div>`;
+      h += `<div class="mday"><div class="mdh"><button class="mdt" data-go="${sel}" aria-label="${_t('하루 보기')}"><b>${D_.full(sd)}</b>${HOL[sel] && LANG === 'ko' ? `<small>${HOL[sel]}</small>` : ''}<span class="mgo" aria-hidden="true">›</span></button>${PEN()}</div>`;
       if (!dm.length && !its.length) h += `<p class="tk-note">${_t('일정·할 일 없음')}</p>`;
       h += `<ul class="wl mdl">${dm.map(t => `<li class="mde"><b>${esc(t)}</b></li>`).join('')}${evs.map(i => `<li class="mdv"><span class="mtm">${hm(i.start)}</span><button class="t" data-id="${esc(i.id)}">${esc(nm(i))}</button></li>`).join('')}${tdl.map(t => `<li class="${t.done ? 'done' : ''}"><button class="ck" data-ck="${esc(t.id)}" aria-label="${T_DONE}">${CHK}</button><button class="t" data-id="${esc(t.id)}">${esc(nm(t))}</button></li>`).join('')}</ul></div>`;
     }
@@ -794,6 +795,7 @@ $('vMonth').addEventListener('click', e => {
   const tb = e.target.closest('[data-mtab]');
   if (tb) {
     mTab = tb.dataset.mtab;
+    if (mTab === 'mon') mWrite = false;
     renderMonth();
     return;
   }

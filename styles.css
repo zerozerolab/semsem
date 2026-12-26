@@ -4128,3 +4128,80 @@ html[lang='ja'] .calG li {
 .fr-r2 .mbar.sp.st2::after {
   background: repeating-linear-gradient(90deg, var(--ink) 0 2.5px, transparent 2.5px 5px);
 }
+/* 다듬기 (2026-12-26 사용자: 셋 다 정신없음): 탭은 글자만, 그날 제목 자체가 하루 화면으로, 펜은 그날 제목 줄 오른쪽, 겹친 선은 점선 대신 회색 톤 */
+.mtab {
+  border: 0;
+  border-radius: 0;
+  gap: 16px;
+  margin: 16px 0 6px;
+}
+.mtab button {
+  flex: none;
+  min-height: 30px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 400;
+  opacity: 0.45;
+  background: none !important;
+  color: var(--ink) !important;
+}
+.mtab button + button {
+  border-left: 0;
+}
+.mtab button[aria-pressed='true'] {
+  opacity: 1;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 2px;
+}
+.mdt {
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  padding: 0;
+  min-height: 34px;
+  font-size: 14px;
+}
+.mdt small {
+  font-size: 11px;
+  opacity: 0.55;
+}
+.mgo {
+  font-size: 18px;
+  line-height: 1;
+  opacity: 0.5;
+  margin-left: 2px;
+}
+.mday .mwr.pen {
+  border: 0;
+  margin: 0;
+  min-height: 34px;
+  min-width: 34px;
+  padding: 0;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  color: var(--ink);
+}
+.mday .mwr.pen[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--on);
+}
+.fr-r1 .mbar.sp.st1::after,
+.fr-r2 .mbar.sp.st1::after {
+  background: color-mix(in srgb, var(--ink) 42%, transparent);
+}
+.fr-r1 .mbar.sp.st2::after,
+.fr-r2 .mbar.sp.st2::after {
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+}
+.fr-r2 .mbar.sp.st1 {
+  color: color-mix(in srgb, var(--ink) 70%, transparent);
+}
