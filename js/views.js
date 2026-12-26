@@ -745,18 +745,17 @@ function renderMonth() {
     .map(x => x[0]);
   /* 시안 r: 달력 밑 칸 = 그날 | 이번 달. 그날은 고른 날의 중요 이벤트·일정·할 일, 이번 달은 많이 한 것 (2026-12-26) */
   const rr = moFr[0] === 'r' && mTap === 'panel',
-    fold = rr && mTab === 'day';
+    tabd = mTk === 'tab' ? mTab : 'day',
+    fold = rr && (mTk === 'none' || (mTk === 'tab' && mTab === 'day'));
   if (rr) {
-    h += `<div class="mtab"><button data-mtab="day" aria-pressed="${mTab === 'day'}">${_t('그날')}</button><button data-mtab="mon" aria-pressed="${mTab === 'mon'}">${_t('이번 달')}</button></div>`;
-    if (mTab === 'day') {
+    if (mTk === 'tab') h += `<div class="mtab"><button data-mtab="day" aria-pressed="${mTab === 'day'}">${_t('그날')}</button><button data-mtab="mon" aria-pressed="${mTab === 'mon'}">${_t('이번 달')}</button></div>`;
+    if (tabd === 'day') {
       const its = items.filter(i => i.date === sel),
         evs = its.filter(i => i.type === 'ev').sort((a, b) => a.start - b.start),
         tdl = its.filter(i => i.type === 'td'),
         dm = [...mrng.filter(r => r.s <= sel && r.e >= sel).map(r => r.t), ...(mevs[sel] || [])],
         sd = pd(sel);
-      h += `<div class="mday"><div class="mdh"><button class="mdt" data-go="${sel}" aria-label="${_t('하루 보기')}"><b>${D_.full(sd)}</b>${HOL[sel] && LANG === 'ko' ? `<small>${HOL[sel]}</small>` : ''}<span class="mgo" aria-hidden="true">›</span></button>${PEN()}</div>`;
-      if (!dm.length && !its.length) h += `<p class="tk-note">${_t('일정·할 일 없음')}</p>`;
-      h += `<ul class="wl mdl">${dm.map(t => `<li class="mde"><b>${esc(t)}</b></li>`).join('')}${evs.map(i => `<li class="mdv"><span class="mtm">${hm(i.start)}</span><button class="t" data-id="${esc(i.id)}">${esc(nm(i))}</button></li>`).join('')}${tdl.map(t => `<li class="${t.done ? 'done' : ''}"><button class="ck" data-ck="${esc(t.id)}" aria-label="${T_DONE}">${CHK}</button><button class="t" data-id="${esc(t.id)}">${esc(nm(t))}</button></li>`).join('')}</ul></div>`;
+      h += monthDay(sel, sd, dm, evs, tdl);
     }
   }
   h += `<div class="trk${fold ? ' x' : ''}"><div class="tk-h"><span class="lbl">${_t('이번 달 많이 한 것')}</span><span class="tk-l"><i class="q all"></i>${_t('함')}<i class="q none"></i>${T_NOT}</span></div><div class="tkg">`;
@@ -784,12 +783,31 @@ function renderMonth() {
   $('vMonth').innerHTML = h;
 }
 /* 한달 날짜 표시 비교용(미리보기): h 형광펜 / b 굵기 / h2·hb·b2·hb2 다듬기 (c·u·k 남겨 둠). 고른 뒤 지움 */
+/* 한달 밑 칸 '그날' 목록 (2026-12-26 시안 mDl): 머리는 주간 칸처럼 '24 목 ›' + 펜. d1 한 목록 칸 맞춤 / d2 구역 나눔 / d3 시간순 */
+function monthDay(k, sd, dm, evs, tdl) {
+  const hol = HOL[k] && LANG === 'ko' ? `<small>${HOL[k]}</small>` : '';
+  let h = `<div class="mday md-${mDl}"><div class="mdh"><button class="mdt" data-go="${k}" aria-label="${_t('하루 보기')}"><b>${sd.getDate()}</b><span class="mwd">${WD[sd.getDay()]}</span>${hol}<span class="mgo" aria-hidden="true">›</span></button>${PEN()}</div>`;
+  if (!dm.length && !evs.length && !tdl.length) return h + `<p class="mdn">${_t('일정·할 일 없음')}</p></div>`;
+  const rowE = t => `<li class="mr me"><span class="mc1"><i class="mbr"></i></span><span class="mt"><b>${esc(t)}</b></span></li>`,
+    rowV = i => `<li class="mr mv"><span class="mc1 tm">${hm(i.start)}</span><button class="mt" data-id="${esc(i.id)}">${esc(nm(i))}</button></li>`,
+    rowT = (t, tm) => `<li class="mr mtd${t.done ? ' done' : ''}"><span class="mc1${tm ? ' tm' : ''}">${tm ? hm(t.start) : `<button class="ck" data-ck="${esc(t.id)}" aria-label="${T_DONE}">${CHK}</button>`}</span>${tm ? `<button class="ck" data-ck="${esc(t.id)}" aria-label="${T_DONE}">${CHK}</button>` : ''}<button class="mt" data-id="${esc(t.id)}">${esc(nm(t))}</button></li>`;
+  if (mDl === 'd2') {
+    const sec = (l, rows) => (rows ? `<p class="msl">${l}</p><ul class="mdl2">${rows}</ul>` : '');
+    h += sec(_t('중요'), dm.map(rowE).join('')) + sec(_t('일정'), evs.map(rowV).join('')) + sec(_t('할 일'), tdl.map(t => rowT(t)).join(''));
+  } else if (mDl === 'd3') {
+    const all = [...evs.map(i => ['v', i]), ...tdl.map(t => ['t', t])].sort((a, b) => (a[1].start ?? 9999) - (b[1].start ?? 9999));
+    h += `<ul class="mdl2">${dm.map(rowE).join('')}${all.map(([x, i]) => (x === 'v' ? rowV(i) : rowT(i, true))).join('')}</ul>`;
+  } else h += `<ul class="mdl2">${dm.map(rowE).join('')}${evs.map(rowV).join('')}${tdl.map(t => rowT(t)).join('')}</ul>`;
+  return h + '</div>';
+}
 /* 펜 버튼: 그날 칸 제목 줄 오른쪽. 켜면 달력 날짜를 눌러(끌어) 중요 이벤트 적기 */
 const PEN = () =>
   `<button class="mwr pen" id="mwr" aria-pressed="${mWrite}" aria-label="${_t(mWrite ? '적는 중' : '적기|이벤트')}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15l.8-3.4L12.2 3.2a1.4 1.4 0 0 1 2 0l.6.6a1.4 1.4 0 0 1 0 2L6.4 14.2 3 15z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10.8 4.6l2.6 2.6" stroke="currentColor" stroke-width="1.5"/></svg></button>`;
 const GW = ['g', 't1', 't2', 't3', 's1', 's2', 'r1', 'r2']; /* 주 한 줄 달력(여러 날 막대) 쓰는 시안 */
 let moFr = 'r2', moMk = 'n2',
   mTab = 'day' /* 시안 r 밑 칸: day 그날 / mon 이번 달 */,
+  mDl = 'd1' /* 그날 목록 모양 비교. 고른 뒤 지움 */,
+  mTk = 'tab' /* 이번 달 많이 한 것: tab 그날|이번 달 / below 그날 밑에 이어서 / none 뺌. 고른 뒤 지움 */,
   mTap = 'panel' /* 날짜 누르면: panel 밑에 그날(A) / day 하루 화면(B). 고른 뒤 지움 */,
   mWrite = false; /* 적기 켜면 날짜를 눌러 그날 중요 이벤트 적기, 끄면 하루 화면으로 */
 $('vMonth').addEventListener('click', e => {
