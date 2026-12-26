@@ -694,7 +694,7 @@ function renderMonth() {
     `<button class="mwr" id="mwr" aria-pressed="${mWrite}">${_t(mWrite ? '적는 중' : '적기|이벤트')}</button>`
   );
   /* 날짜 칸: 위에 날짜 표시, 밑에 이달 중요 이벤트(한달 화면에서 적은 것) 두 줄까지 (2026-12-26) */
-  h += `<div class="mh">${[1, 2, 3, 4, 5, 6, 0].map(i => `<span>${WDS[i]}</span>`).join('')}</div><div class="mg mev mk-${moMk}">`;
+  h += `<div class="mh fr-${moFr}">${[1, 2, 3, 4, 5, 6, 0].map(i => `<span>${WDS[i]}</span>`).join('')}</div><div class="mg mev mk-${moMk} fr-${moFr}">`;
   for (let i = 0; i < lead; i++) h += '<span class="mc x"></span>';
   for (let dd = 1; dd <= nd; dd++) {
     const k = pre + p2(dd),
@@ -759,7 +759,7 @@ function renderMonth() {
   $('vMonth').innerHTML = h;
 }
 /* 한달 날짜 표시 비교용(미리보기): h 형광펜 / b 굵기 / h2·hb·b2·hb2 다듬기 (c·u·k 남겨 둠). 고른 뒤 지움 */
-let moMk = 'h',
+let moFr = 'f1', moMk = 'hb',
   mWrite = false; /* 적기 켜면 날짜를 눌러 그날 중요 이벤트 적기, 끄면 하루 화면으로 */
 $('vMonth').addEventListener('click', e => {
   if (e.target.closest('#mwr')) {

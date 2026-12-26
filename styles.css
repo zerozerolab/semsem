@@ -3354,3 +3354,73 @@ html[lang='ja'] .calG li {
 .mlg.mk-hb .md.all {
   border-radius: 2px;
 }
+/* 달력 틀 깔끔하게 시안 (2026-12-26): f0 지금 / f1 선 없이 여백 / f2 흐린 가는 선 / f3 위아래 선만. 셋 다 오늘은 숫자 밑 짧은 선, 고른 날 상자 없음, 긴 이벤트는 … */
+.mh.fr-f1,
+.mh.fr-f2,
+.mh.fr-f3 {
+  font-size: 10px;
+  opacity: 0.5;
+  padding-bottom: 8px;
+}
+.mg.mev.fr-f1,
+.mg.mev.fr-f2,
+.mg.mev.fr-f3 {
+  border-top: 0;
+}
+.fr-f1 .mc,
+.fr-f2 .mc,
+.fr-f3 .mc {
+  border-bottom: 0 !important;
+  min-height: 58px !important;
+  padding: 4px 3px 6px 4px !important;
+  gap: 2px !important;
+}
+.fr-f2 .mc {
+  border-top: 0.5px solid color-mix(in srgb, var(--ink) 18%, transparent) !important;
+}
+.mh.fr-f3 {
+  opacity: 1;
+  border-bottom: 1px solid var(--ink);
+  padding-bottom: 6px;
+}
+.mh.fr-f3 span {
+  opacity: 0.5;
+}
+.mg.mev.fr-f3 {
+  border-bottom: 1px solid var(--ink);
+  padding: 4px 0;
+}
+.fr-f1 .mc.on,
+.fr-f2 .mc.on,
+.fr-f3 .mc.on {
+  box-shadow: none;
+}
+.fr-f1 .mc.today::after,
+.fr-f2 .mc.today::after,
+.fr-f3 .mc.today::after {
+  display: none;
+}
+.fr-f1 .mc.today .md,
+.fr-f2 .mc.today .md,
+.fr-f3 .mc.today .md {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.fr-f1 .mtx,
+.fr-f2 .mtx,
+.fr-f3 .mtx {
+  text-overflow: ellipsis;
+  padding-left: 2px;
+}
+.fr-f1 .mmo,
+.fr-f2 .mmo,
+.fr-f3 .mmo {
+  padding-left: 2px;
+  opacity: 0.6;
+}
+.fr-f1 .mc.today .md,
+.fr-f2 .mc.today .md,
+.fr-f3 .mc.today .md {
+  opacity: 1;
+}
