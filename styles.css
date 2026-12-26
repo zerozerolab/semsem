@@ -3764,3 +3764,52 @@ html[lang='ja'] .calG li {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
+/* r 촘촘하게 (2026-12-26 사용자: 칸·숫자 너무 큼, 이벤트 3줄): 숫자 11, 이벤트 9.5 세 줄, 칸 여백 줄임 */
+.mh.fr-r1,
+.mh.fr-r2 {
+  font-size: 10px;
+  padding-bottom: 3px;
+}
+.mh.fr-r1 span,
+.mh.fr-r2 span {
+  padding-left: 3px;
+}
+.fr-r1 .mwk,
+.fr-r2 .mwk {
+  grid-template-rows: 18px repeat(3, 14px) 11px;
+}
+.fr-r1 .mc,
+.fr-r2 .mc {
+  padding: 2px 1px !important;
+}
+.fr-r1 .md,
+.fr-r2 .md {
+  font-size: 11px !important;
+  height: 15px !important;
+  padding: 0 3px !important;
+}
+.fr-r1 .mc.today .md,
+.fr-r2 .mc.today .md {
+  border-radius: 4px !important;
+}
+.fr-r1 .mbar,
+.fr-r2 .mbar {
+  margin: 0 1px;
+  padding: 0 2px;
+  font-size: 9.5px;
+  line-height: 13px;
+}
+.fr-r1 .mbar.sp,
+.fr-r2 .mbar.sp {
+  line-height: 10px;
+  padding: 0 1px 3px;
+}
+.fr-r1 .mbar.sp::after,
+.fr-r2 .mbar.sp::after {
+  height: 2.5px;
+}
+.fr-r1 .mmo,
+.fr-r2 .mmo {
+  font-size: 9px;
+  padding-left: 3px;
+}

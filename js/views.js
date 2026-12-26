@@ -796,7 +796,7 @@ function monthWeeks(y, m, lead, nd, st) {
   const start = new Date(y, m, 1 - lead),
     weeks = Math.ceil((lead + nd) / 7),
     pre = `${y}-${p2(m + 1)}-`,
-    LANES = moFr[0] === 'r' ? 2 : 3;
+    LANES = 3;
   let h = `<div class="mg mev mk-${moMk} fr-g fr-${moFr}${moFr[0] === 'r' ? ' fr-s' + moFr[1] : ''} gw${mWrite ? ' wr' : ''}">`;
   for (let w = 0; w < weeks; w++) {
     const days = [...Array(7)].map((_, c) => {
