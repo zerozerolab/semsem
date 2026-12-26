@@ -677,6 +677,7 @@ function renderMonth() {
     done = tds.filter(i => i.done).length,
     evn = mi.length - tds.length;
   $('mon').textContent = D_.ym(y, m);
+  $('vMonth').classList.toggle('vmon-s', moFr[0] === 's'); /* 시안: 셈셈 결 맞춤 */
   const st = k => {
     const t = tds.filter(i => i.date === k);
     return {
@@ -767,8 +768,8 @@ function renderMonth() {
   $('vMonth').innerHTML = h;
 }
 /* 한달 날짜 표시 비교용(미리보기): h 형광펜 / b 굵기 / h2·hb·b2·hb2 다듬기 (c·u·k 남겨 둠). 고른 뒤 지움 */
-const GW = ['g', 't1', 't2', 't3']; /* 주 한 줄 달력(여러 날 막대) 쓰는 시안 */
-let moFr = 't1', moMk = 'b',
+const GW = ['g', 't1', 't2', 't3', 's1', 's2']; /* 주 한 줄 달력(여러 날 막대) 쓰는 시안 */
+let moFr = 's1', moMk = 'b',
   mWrite = false; /* 적기 켜면 날짜를 눌러 그날 중요 이벤트 적기, 끄면 하루 화면으로 */
 $('vMonth').addEventListener('click', e => {
   if (e.target.closest('#mwr')) {

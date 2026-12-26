@@ -3626,3 +3626,106 @@ html[lang='ja'] .calG li {
 .mbar {
   text-align: left;
 }
+/* 셈셈 다른 화면 결 맞춤 시안 (2026-12-26): s1 가로 검정 선만(하루 화면처럼) / s2 검정 격자(주간 화면처럼).
+   날짜는 칸 왼쪽 위 굵게(주간처럼), 오늘은 검정 네모, 하루 이벤트는 글자만, 여러 날은 굵은 선 위 글자, 더 있으면 밑줄 'n개 더' 느낌의 +n */
+.mh.fr-s1,
+.mh.fr-s2 {
+  border: 0;
+  padding: 0 0 6px;
+  font-size: 11px;
+}
+.mh.fr-s1 span,
+.mh.fr-s2 span {
+  border: 0;
+  opacity: 1;
+  text-align: left;
+  padding-left: 5px;
+}
+.mg.mev.fr-s1,
+.mg.mev.fr-s2 {
+  border-left: 0;
+  border-top: var(--s, 1px) solid var(--ink);
+}
+.mg.mev.fr-s2 {
+  border-left: var(--s, 1px) solid var(--ink);
+}
+.fr-s1 .mwk,
+.fr-s2 .mwk {
+  border-bottom: var(--s, 1px) solid var(--ink);
+  grid-template-rows: 28px repeat(3, 17px) 14px;
+}
+.fr-s1 .mc,
+.fr-s2 .mc {
+  border-bottom: 0 !important;
+  border-right: 0 !important;
+  padding: 4px 4px 4px !important;
+}
+.fr-s2 .mc {
+  border-right: var(--s, 1px) solid var(--ink) !important;
+}
+.fr-s1 .md,
+.fr-s2 .md {
+  align-self: flex-start !important;
+  font-size: 13px !important;
+  height: 20px !important;
+  min-width: 0 !important;
+  padding: 0 4px !important;
+}
+.fr-s1 .mc.x .md,
+.fr-s2 .mc.x .md {
+  visibility: hidden;
+}
+.fr-s1 .mc.today .md,
+.fr-s2 .mc.today .md {
+  width: auto !important;
+  border-radius: 5px !important;
+  font-weight: 800 !important;
+}
+.fr-s1 .mbar,
+.fr-s2 .mbar {
+  background: none;
+  color: var(--ink);
+  padding: 0 3px;
+  margin: 1px 4px;
+  font-size: 10px;
+  line-height: 15px;
+  font-weight: 400;
+  border-radius: 0;
+}
+.fr-s1 .mbar.sp,
+.fr-s2 .mbar.sp {
+  background: none;
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 12px;
+  padding: 0 1px 1px;
+  border-bottom: 3px solid var(--ink);
+}
+.fr-s1 .mbar.cl,
+.fr-s2 .mbar.cl {
+  margin-left: 0;
+}
+.fr-s1 .mbar.cr,
+.fr-s2 .mbar.cr {
+  margin-right: 0;
+}
+.fr-s1 .mmo,
+.fr-s2 .mmo {
+  opacity: 1;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  padding-left: 7px;
+}
+/* 적기 버튼: 주간 '일정 펴기'처럼 밑줄 글자, 켜지면 검정 네모 */
+.vmon-s .mwr {
+  border: 0;
+  border-radius: 5px;
+  padding: 0 6px;
+  min-height: 28px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.vmon-s .mwr[aria-pressed='true'] {
+  text-decoration: none;
+}
