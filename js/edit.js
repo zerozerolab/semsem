@@ -49,8 +49,50 @@ function setKind(k) {
     .querySelectorAll('.chip')
     .forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k));
   $('wE').hidden = k !== 'ev';
+  $('moW').hidden = k !== 'ev';
   $('lT').textContent = _t(k === 'ev' ? '시작' : '시각');
+  updMore();
+  if ($('tTx')) updRows();
 }
+/* 줄 목록 수정 창: 날짜·시간·반복·한달에 표시·세부 할 일이 한 줄씩 늘 보이고 오른쪽에 지금 값.
+   반복 줄을 누르면 반복 고르기가, 세부 할 일 줄을 누르면 세부 할 일 목록이 그 밑에 열림. 할 일일 때는 한달에 표시·세부 할 일 줄 없음 */
+function updMore() {
+  if (!$('rTx')) return;
+  const rb = $('rep').querySelector(`.chip[data-r="${repSel}"]`),
+    u = repSel && repEnd && $('fRepTo').value;
+  $('rTx').textContent = repSel ? (rb ? rb.textContent : '') + (u ? ' · ' + _t('{0}까지', D_.md(+u.slice(5, 7) - 1, +u.slice(8))) : '') : _t('안 함');
+  const ev = kind === 'ev',
+    n = (editId ? items.filter(i => i.type === 'td' && i.parent === editId) : draftSubs).length;
+  $('sRow').hidden = !ev;
+  if (!ev) openPan('subP', false);
+  $('sTx').textContent = n ? _t('{0}개', n) : _t('없음');
+}
+/* 날짜·시간은 한 줄씩(그림 2번). 날짜 줄은 누르면 기기 날짜 고르기, 시간 줄은 누르면 지금 쓰는 시작·종료 칸이 밑에 열림 */
+function updRows() {
+  const v = $('fD').value;
+  $('dTx').textContent = v ? `${D_.md(+v.slice(5, 7) - 1, +v.slice(8))} ${WDS[pd(v).getDay()]}` : '—';
+  const s = getT('fS'),
+    en = getT('fE');
+  $('tTx').textContent = s == null ? '—' : kind === 'ev' ? `${hm(s)} – ${en == null ? '' : hm(en)}` : hm(s);
+}
+const openTm = o => {
+  $('tmW').hidden = !o;
+  $('tRow').setAttribute('aria-expanded', o);
+};
+$('tRow').onclick = () => openTm($('tmW').hidden);
+$('fD').addEventListener('change', updRows);
+['fS', 'fE'].forEach(id => $(id).addEventListener('input', updRows));
+const PAN = { repW: 'rRow', subP: 'sRow' };
+const openPan = (id, o) => {
+  $(id).hidden = !o;
+  $(PAN[id]).setAttribute('aria-expanded', o);
+};
+$('rRow').onclick = () => openPan('repW', $('repW').hidden);
+$('sRow').onclick = () => openPan('subP', $('subP').hidden);
+$('fMo').onclick = e => {
+  const b = e.currentTarget;
+  b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true');
+};
 function setCat(c) {
   cat = okCat(c);
   $('cats').innerHTML = cats
@@ -95,7 +137,8 @@ function renderSubs() {
         t =>
           `<li class="${t.done ? 'done' : ''}"><button type="button" class="ck" data-sck="${esc(t.id)}" aria-label="${T_DONE}">${CHK}</button><span class="t" style="line-height:36px">${esc(t.title)}</span><button type="button" class="x" data-sx="${esc(t.id)}" aria-label="${_t('삭제')}">${_t('삭제')}</button></li>`
       )
-      .join('') || `<li style="font-size:13px">${_t('아직 없어요')}</li>`;
+      .join(''); /* 하나도 없을 때 "아직 없어요" 줄은 뺌: 네모 있는 새로 적는 줄만 */
+  updMore();
 }
 function openSheet(it, p) {
   editId = it ? it.id : null;
@@ -109,6 +152,10 @@ function openSheet(it, p) {
   $('shT').textContent = _t(it ? '수정' : '추가');
   $('fT').value = it ? it.title : '';
   $('fStar').setAttribute('aria-pressed', !!(it && it.star));
+  $('fMo').setAttribute('aria-checked', !!(it && it.mo));
+  openPan('repW', false);
+  openPan('subP', false);
+  openTm(false);
   $('fD').value = p.date;
   setT('fS', p.start);
   setT('fE', p.end);
@@ -124,6 +171,8 @@ function openSheet(it, p) {
   $('del').textContent = _t('삭제');
   $('err').hidden = true;
   syncPar();
+  updMore();
+  updRows();
   $('sheet').showModal();
 }
 const closeSheet = () => $('sheet').close();
@@ -134,6 +183,7 @@ const setRep = r => {
     .querySelectorAll('.chip')
     .forEach(b => b.setAttribute('aria-pressed', b.dataset.r === r));
   $('repToW').hidden = !r;
+  updMore();
 };
 /* 반복 기간: 계속 또는 고른 날짜까지 */
 let repEnd = '';
@@ -144,7 +194,9 @@ const setRepEnd = v => {
     .forEach(b => b.setAttribute('aria-pressed', b.dataset.e === v));
   $('fRepTo').hidden = !v;
   if (v && !$('fRepTo').value) $('fRepTo').value = addD($('fD').value || sel, 29);
+  updMore();
 };
+$('fRepTo').addEventListener('change', updMore);
 $('repEnd').addEventListener('click', e => {
   const b = e.target.closest('.chip');
   if (b) setRepEnd(b.dataset.e);
@@ -196,19 +248,20 @@ $('form').addEventListener('submit', e => {
   let s = getT('fS');
   let en = getT('fE');
   if (!title) return fail(_t('제목을 입력해 주세요'));
-  if (!date || s == null) return fail(_t('날짜와 시각을 정해 주세요'));
+  if (!date || s == null) return openTm(true), fail(_t('날짜와 시각을 정해 주세요'));
   const until = repSel && repEnd ? $('fRepTo').value : '';
-  if (repSel && repEnd && (!until || until < date)) return fail(_t('반복 끝나는 날이 시작 날짜보다 빠름'));
+  if (repSel && repEnd && (!until || until < date)) return openPan('repW', true), fail(_t('반복 끝나는 날이 시작 날짜보다 빠름'));
   if (kind === 'td') en = s;
   else {
     if (en === 0) en = 1440;
-    if (en == null || en <= s) return fail(_t('종료가 시작보다 늦어야 해요'));
+    if (en == null || en <= s) return openTm(true), fail(_t('종료가 시작보다 늦어야 해요'));
   }
   /* 할 일은 시각으로 소속이 정해짐: 그 시각을 품은 일정(가장 짧은 것) 아래로 */
   const op =
     par && items.find(i => i.id === par && i.type === 'ev' && i.date === date && i.start <= s && i.end > s);
   const parent = kind === 'td' ? (op ? op.id : hostAt(date, s, editId)) : null;
-  const star = $('fStar').getAttribute('aria-pressed') === 'true';
+  const star = $('fStar').getAttribute('aria-pressed') === 'true',
+    mo = kind === 'ev' && $('fMo').getAttribute('aria-checked') === 'true';
   let it0 = null;
   if (editId) {
     it0 = items.find(i => i.id === editId);
@@ -217,6 +270,8 @@ $('form').addEventListener('submit', e => {
       s0 = it0.start,
       e0 = it0.end;
     Object.assign(it0, { type: kind, title, date, start: s, end: en, cat, parent, star });
+    if (mo) it0.mo = true;
+    else delete it0.mo;
     if (tm0) delete it0.row;
     /* 반복 중 하루만 날짜를 옮기면 원래 날짜에는 다시 만들지 않음 */
     if (it0.sid && d0 !== date) {
@@ -236,7 +291,7 @@ $('form').addEventListener('submit', e => {
         }
       });
   } else {
-    it0 = { id: uid(), type: kind, title, date, start: s, end: en, cat, done: false, parent, star };
+    it0 = { id: uid(), type: kind, title, date, start: s, end: en, cat, done: false, parent, star, ...(mo ? { mo } : {}) };
     items.push(it0);
     if (kind === 'ev')
       draftSubs.forEach(d =>
@@ -384,7 +439,7 @@ $('subI').addEventListener('keydown', e => {
   }
 });
 $('sheet').addEventListener('click', e => {
-  if (e.target === $('sheet')) closeSheet();
+  if (e.target === $('sheet') && Date.now() - ($('sheet')._kbAt || 0) > 500) closeSheet(); /* 자판 때문에 창이 막 위로 옮겨진 직후의 창 밖 누름은 무시 */
 });
 $('kind').addEventListener('click', e => {
   const b = e.target.closest('.chip');
@@ -418,8 +473,9 @@ const goWeek = n => {
   sel = addD(ymd(weekStart(sel)), n);
   render();
 };
-$('prev').onclick = () => goWeek(-7);
-$('next').onclick = () => goWeek(7);
+/* 한달 화면에서는 화살표도 한 달씩 */
+$('prev').onclick = () => (view === 'month' ? shift(-1) : goWeek(-7));
+$('next').onclick = () => (view === 'month' ? shift(1) : goWeek(7));
 $('wkn').onclick = e => {
   const b = e.target.closest('[data-sh]');
   if (b) shift(+b.dataset.sh * 7);
@@ -461,6 +517,8 @@ document.addEventListener('click', e => {
     inbox = [];
     memos = {};
     dmemos = {};
+    mevs = {};
+    mrng = [];
     sample = false;
     save();
     render();

@@ -42,16 +42,16 @@
 <div class="dock"><div class="dump" id="dump" hidden></div><button class="btn pri" id="add"><span class="m">추가하기</span><span class="sub">일정 · 할 일</span></button></div>
 
 <dialog class="sheet" id="sheet" aria-labelledby="shT">
- <form id="form" method="dialog">
+ <form id="form" class="fold" method="dialog">
   <div class="grab" aria-hidden="true"></div>
   <div class="sh-head"><h2 id="shT" tabindex="-1" autofocus>추가</h2><button type="button" class="lk" id="cc">닫기</button></div>
   <span class="lbl">종류</span>
   <div class="seg" id="kind"><button type="button" class="chip" data-k="ev">일정</button><button type="button" class="chip" data-k="td">할 일</button></div>
   <label class="lbl" for="fT">제목</label>
   <div class="trow"><input class="fld" id="fT" autocomplete="off" placeholder="무엇을 할까요?"><button type="button" class="stb" id="fStar" aria-pressed="false" aria-label="중요 표시">★ 중요</button></div>
-  <label class="lbl" for="fD">날짜</label>
-  <input class="fld" id="fD" type="date" aria-label="날짜">
-  <div class="tm2">
+  <div class="frow" id="dRow"><span class="k">날짜</span><span class="v"><span id="dTx"></span><i aria-hidden="true">›</i></span><input class="fld" id="fD" type="date" aria-label="날짜"></div>
+  <button type="button" class="frow" id="tRow" aria-expanded="false" aria-controls="tmW"><span class="k">시간</span><span class="v"><span id="tTx"></span><i aria-hidden="true">›</i></span></button>
+  <div class="tm2" id="tmW" hidden>
    <div><span class="lbl" id="lT">시작</span>
     <div class="fld tin" id="fS" role="group" aria-label="시작 시각"><input inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="00" aria-label="시작 시"><span>:</span><input inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="00" aria-label="시작 분"></div>
    </div>
@@ -59,16 +59,22 @@
     <div class="fld tin" id="fE" role="group" aria-label="종료 시각"><input inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="00" aria-label="종료 시"><span>:</span><input inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="00" aria-label="종료 분"></div>
    </div>
   </div>
-  <span class="lbl">반복</span>
+  <button type="button" class="frow" id="rRow" aria-expanded="false" aria-controls="repW"><span class="k">반복</span><span class="v"><span id="rTx"></span><i aria-hidden="true">›</i></span></button>
+  <div class="fpan" id="repW" hidden>
   <div class="seg rep" id="rep"><button type="button" class="chip" data-r="">안 함</button><button type="button" class="chip" data-r="d">매일</button><button type="button" class="chip" data-r="wd">평일</button><button type="button" class="chip" data-r="we">주말</button><button type="button" class="chip" data-r="w">매주</button></div>
   <div class="repTo" id="repToW" hidden><span class="lbl">반복 기간</span><div class="repToR"><div class="seg" id="repEnd"><button type="button" class="chip" data-e="">계속</button><button type="button" class="chip" data-e="d">날짜까지</button></div><input class="fld" type="date" id="fRepTo" aria-label="반복 끝나는 날" hidden></div></div>
+  <button type="button" class="lk endrep" id="endRep" hidden>이날부터 반복 끝내기</button>
+  </div>
+  <div class="morow" id="moW"><span class="lbl">한달에 표시</span><button type="button" class="tgl" id="fMo" role="switch" aria-checked="false" aria-label="한달에 표시"></button></div>
+  <button type="button" class="frow" id="sRow" aria-expanded="false" aria-controls="subP"><span class="k">세부 할 일</span><span class="v"><span id="sTx"></span><i aria-hidden="true">›</i></span></button>
+  <div class="fpan" id="subP" hidden>
   <span class="lbl" hidden>카테고리</span>
   <div class="cats" id="cats" hidden></div>
   <div id="parW"><span class="lbl">어느 일정 안의 할 일?</span><div class="pars" id="pars"></div></div>
   <div id="subW"><span class="lbl">이 일정의 세부 할 일</span><ul class="wl" id="subs"></ul>
-   <div class="ib"><input class="fld" id="subI" placeholder="세부 할 일 추가" autocomplete="off"><button type="button" class="btn" id="subB">추가</button></div></div>
+   <div class="ib"><label class="subck" for="subI" aria-hidden="true"></label><input class="fld" id="subI" placeholder="세부 할 일 추가" autocomplete="off"><button type="button" class="btn" id="subB">추가</button></div></div>
+  </div>
   <p class="err" id="err" role="alert" hidden></p>
-  <button type="button" class="lk endrep" id="endRep" hidden>이날부터 반복 끝내기</button>
   <div class="acts"><button type="button" class="btn del" id="del">삭제</button><button type="submit" class="btn pri"><span class="m">저장</span></button></div>
  </form>
 </dialog>
@@ -77,6 +83,7 @@
  <div class="grab" aria-hidden="true"></div>
  <div class="sh-head"><h2 id="rcT" tabindex="-1" autofocus>영수증</h2><button type="button" class="lk" id="rcClose">닫기</button></div>
  <div class="rrow" id="rfmW"><span>모양</span><div class="rsz" id="rfm" role="group" aria-label="모양"><button data-f="rc">영수증</button><button data-f="flow">타임라인</button><button data-f="review">한 일 정리</button></div></div>
+ <div class="rrow" id="rmpW" hidden><span>모양</span><div class="rsz" id="rmp" role="group" aria-label="모양"><button data-p="list">목록</button><button data-p="cal">달력</button></div></div>
  <div class="rrow" id="rwkW"><span>요일별</span><div class="rsz" id="rwk" role="group" aria-label="요일별 보기"><button data-w="bar">막대</button><button data-w="list">목록</button></div></div>
  <div class="rrow" id="rdnW"><span>며칠</span><div class="rsz" id="rdn" role="group" aria-label="며칠치"><button data-n="1">1일</button><button data-n="2">2일</button><button data-n="3">3일</button></div></div>
  <div class="rrow"><span>용지</span><div class="rsz" id="rsz" role="group" aria-label="용지"><button data-z="a4">A4</button><button data-z="letter" hidden>Letter</button><button data-z="53">감열 53</button><button data-z="58">감열 58</button><button data-z="80">감열 80</button></div></div>
@@ -187,7 +194,7 @@
   <span>· 일정을 추가할 때 세부 할 일도 같이 적을 수 있어요</span>
   <span>· 일정과 할 일을 길게 눌러 옮겨요 (덤프도!)</span>
   <span>· 하루에서 수면 시간을 눌러 취침·기상도 바꿀 수 있어요</span>
-  <span>· 쉬는 날엔 도장! (주간·한달에서 날짜를 길게 눌러요)</span>
+  <span>· 쉬는 날엔 도장! (주간에서 날짜를 길게 눌러요)</span>
   <span>· '영수증'을 눌러 뽑아서 다이어리에 붙여요</span>
  </div>
 </dialog>
@@ -196,7 +203,7 @@
  <div class="slpMode lgSeg" role="group" aria-label="언어"><button data-lang="ko">한국어</button><button data-lang="en">English</button><button data-lang="ja">日本語</button></div>
  <h2 id="inT" tabindex="-1" autofocus>semsem 쓰기 전에</h2>
  <ol class="inl">
-  <li id="inHome"><b>홈 화면에 추가해 주세요</b><span><span class="ln">아이폰: 사파리 공유 → 홈 화면에 추가</span><span class="ln">안드로이드: 크롬 메뉴(⋮) → 홈 화면에 추가</span><span class="ln">브라우저에서만 쓰면 기록이 지워질 수 있어요.</span></span></li>
+  <li id="inHome"><b>홈 화면에 추가해 주세요</b><span><span class="ln">아이폰: 사파리 공유 → 홈 화면에 추가</span><span class="ln">안드로이드: 크롬 메뉴(⋮) → 홈 화면에 추가</span><span class="ln">아이폰 사파리로만 쓰면 7일 안 열었을 때 기록이 지워질 수 있어요.</span></span></li>
   <li><b>기록은 내 기기에만 저장돼요</b><span>가입 없이 쓰고, 나만 볼 수 있어요.</span></li>
   <li><b>가끔 백업해 두세요</b><span>관리(⚙︎) → 백업 저장. 앱을 지우면 기록도 지워져요.</span></li>
  </ol>

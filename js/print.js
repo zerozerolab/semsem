@@ -197,52 +197,72 @@ function rcLines(vv) {
       push({ k: 't', l: `“${memo}”`, c: 1, b: 1 });
       G(8);
     }
+  } else if (rcPlan) {
+    /* 한달 첫 쪽 영수증: 적어 둔 중요 일정. 목록(날짜순) 또는 달력(화면과 같은 모양). 개수 칸 없음 */
+    const y = d.getFullYear(),
+      m = d.getMonth(),
+      pre = `${y}-${p2(m + 1)}-`,
+      nd = new Date(y, m + 1, 0).getDate(),
+      ms = pre + '01',
+      me = pre + p2(nd),
+      md = k => `${+k.slice(5, 7)}.${+k.slice(8)}`;
+    head('MONTHLY RECEIPT', D_.ym(y, m));
+    const one = Object.entries(mevs)
+        .filter(([k]) => k.startsWith(pre))
+        .flatMap(([k, a]) => a.map(t => ({ s: k, e: k, t }))),
+      rg = mrng.filter(r => r.s <= me && r.e >= ms),
+      all = [...one, ...rg].sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : (a.e === a.s) - (b.e === b.s)));
+    if (!all.length) push({ k: 't', l: _t('적어 둔 일정 없음'), c: 1, sm: 1 });
+    else if (mPlanForm === 'cal') {
+      const lead = (new Date(y, m, 1).getDay() + 6) % 7,
+        weeks = [];
+      for (let w = 0; w < Math.ceil((lead + nd) / 7); w++) {
+        const days = [...Array(7)].map((_, i) => {
+          const dd = w * 7 + i - lead + 1;
+          return dd >= 1 && dd <= nd ? pre + p2(dd) : null;
+        });
+        const ws = days.find(Boolean),
+          we = days.filter(Boolean).pop(),
+          lanes = [];
+        const rs = rg
+          .filter(r => r.s <= we && r.e >= ws)
+          .sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : b.e.localeCompare(a.e)))
+          .map(r => {
+            const o = { a: days.indexOf(r.s < ws ? ws : r.s), b: days.indexOf(r.e > we ? we : r.e), t: r.t, cl: r.s < ws, cr: r.e > we };
+            let l = 0;
+            while ((lanes[l] || []).some(q => q.a <= o.b && o.a <= q.b)) l++;
+            (lanes[l] = lanes[l] || []).push(o);
+            o.l = l;
+            return o;
+          });
+        weeks.push({ days, rs, nl: lanes.length, per: days.map(k => (k ? mevs[k] || [] : [])) });
+      }
+      push({ k: 'pcal', weeks });
+    } else all.forEach(o => push({ k: 'ev', tm: md(o.s), l: o.t, r: o.e > o.s ? '~' + md(o.e) : '' }));
+    G(12);
   } else {
+    /* 한달: 달력 한 장(칸마다 그날 한 만큼 고리 하나, 다 한 날은 검정 원) + 완료율 한 줄. 범례 없음 */
     const y = d.getFullYear(),
       m = d.getMonth(),
       nd = new Date(y, m + 1, 0).getDate(),
       pre = `${y}-${p2(m + 1)}-`,
-      mi = items.filter(i => i.date.startsWith(pre)),
-      tds = mi.filter(i => i.type === 'td'),
-      dn = tds.filter(t => t.done).length;
+      tds = items.filter(i => i.date.startsWith(pre) && i.type === 'td'),
+      dn = tds.filter(t => t.done).length,
+      days = [];
+    for (let dd = 1; dd <= nd; dd++) {
+      const k = pre + p2(dd),
+        t = tds.filter(i => i.date === k);
+      days.push({ k, dd, x: new Date(y, m, dd), n: t.length, dn: t.filter(i => i.done).length });
+    }
     head('MONTHLY RECEIPT', D_.ym(y, m));
-    summary(
-      [
-        [_t('일정'), _t('{0}건', mi.length - tds.length)],
-        [_t('할 일'), `${dn} / ${tds.length}`]
-      ],
-      dn,
-      tds.length
-    );
-    push({ k: 'sec', l: _t('주별') });
+    push({ k: 'cal', days });
+    G(10);
+    push({ k: 'hr', c: '_' });
     G(4);
-    for (let w = 1, i = 1; w <= nd; w += 7, i++) {
-      const ks = [];
-      for (let dd = w; dd < Math.min(w + 7, nd + 1); dd++) ks.push(pre + p2(dd));
-      const t = tds.filter(q => ks.includes(q.date)),
-        c = t.filter(q => q.done).length;
-      push({ k: 'pb', lab: _t('{0}주', i), lw: 60, p: pct(c, t.length), r: `${c}/${t.length}` });
-      G(5);
-    }
-    const cnt = {};
-    tds.forEach(t => {
-      cnt[t.title] = cnt[t.title] || [0, 0];
-      cnt[t.title][1]++;
-      if (t.done) cnt[t.title][0]++;
-    });
-    const rep = Object.entries(cnt)
-      .filter(([, c]) => c[1] >= 3)
-      .sort((a, b) => b[1][1] - a[1][1])
-      .slice(0, 6);
-    if (rep.length) {
-      G(4);
-      push({ k: 'sec', l: _t('반복 할 일') });
-      G(4);
-      rep.forEach(([k, c]) => {
-        push({ k: 'pb', lab: k, p: pct(c[0], c[1]), r: `${c[0]}/${c[1]}`, lw: 88 });
-        G(5);
-      });
-    }
+    push({ k: 'big', l: _t('완료율'), r: `${pct(dn, tds.length)}%` });
+    G(4);
+    push({ k: 'hr', c: '_' });
+    G(10);
   }
   /* 하루 영수증: 이날 메모는 목록 끝 점선 아래, 완료율 위 (2026-12-25) */
   if (v === 'day' && dmemos[sel]) {
@@ -497,9 +517,11 @@ function drawReceipt(W = 240, sc = 1.6, vv) {
   const cv = document.createElement('canvas'),
     x = cv.getContext('2d');
   const fnt = (w, z) => `${w} ${z}px ${F}`;
-  const CS = (W - P * 2) / 372;
+  const CS = (W - P * 2) / 372,
+    CW = Math.min(26, (W - P * 2) / 7); /* 한달 달력 한 줄 높이 */
   const H = {
     clk: () => Math.round(372 * CS),
+    cal: o => 16 + Math.ceil((((o.days[0].x.getDay() + 6) % 7) + o.days.length) / 7) * CW,
     t: o => (o.big ? 24 : o.sm ? 15 : 17),
     kv: () => 17,
     big: () => 28,
@@ -516,7 +538,8 @@ function drawReceipt(W = 240, sc = 1.6, vv) {
     g: o => o.h * 0.8,
     bar: () => 50,
     meta: () => 14,
-    stp: () => 64
+    stp: () => 64,
+    pcal: o => o.h
   };
   /* 긴 글자는 자르지 않고 다음 줄로 */
   const split = (t, max, w, z) => {
@@ -545,6 +568,41 @@ function drawReceipt(W = 240, sc = 1.6, vv) {
     return ln.length ? ln : [''];
   }; /* ' · '로 이어 쓴 목록은 한 항목이 길면 띄어쓰기에서 먼저 나눔 */
   const out = [];
+  /* 한달 일정 달력: 이름은 칸 폭에서 줄을 바꿔 다 씀(자르지 않음) */
+  const PZ = 9,
+    PL = 11.5,
+    PD = 15,
+    PB = 13;
+  L.forEach(o => {
+    if (o.k !== 'pcal') return;
+    const cw = (W - P * 2) / 7;
+    o.h = 16;
+    o.weeks.forEach(w => {
+      /* 띄어쓰기에서 먼저 나눔(화면과 같게). 칸보다 긴 낱말은 글자 단위로. 줄 수 제한 없음 */
+      w.lines = w.per.map(a => a.flatMap(t => wrapW(t, cw - 3, 500, PZ)));
+      /* 긴 일정 이름: 띠 안에 다 들어가면 안에. 앞 주에서 이어진 띠는 이름 없이 선만(화면과 같게).
+         시작하는 띠가 좁으면 같은 줄 오른쪽이 비어 있을 때 띠 바로 뒤에, 아니면 시작 날 글자 줄에 씀 */
+      x.font = fnt(700, PZ);
+      w.rs.forEach(r => {
+        const X0 = P + cw * r.a + (r.cl ? 0 : 1),
+          X1 = P + cw * (r.b + 1) - (r.cr ? 0 : 1),
+          tw = x.measureText(r.t).width;
+        if (tw <= X1 - X0 - 7) r.nm = 'in';
+        else if (r.cl) r.nm = '';
+        else {
+          const nx = w.rs.filter(q => q !== r && q.l === r.l && q.a > r.b).reduce((m, q) => Math.min(m, q.a), 7),
+            room = P + cw * nx - X1 - 6;
+          if (tw <= room) r.nm = 'out';
+          else {
+            r.nm = '';
+            w.lines[r.a] = [...wrapW(r.t, cw - 3, 700, PZ).map(l => ({ l, b: 1 })), ...w.lines[r.a]];
+          }
+        }
+      });
+      w.h = PD + w.nl * PB + Math.max(0, ...w.lines.map(l => l.length)) * PL + 6;
+      o.h += w.h;
+    });
+  });
   L.forEach(o => {
     /* 목록은 한 줄에 들어가는 만큼만, 나머지는 '외 n' */
     if (o.list) {
@@ -703,7 +761,7 @@ function drawReceipt(W = 240, sc = 1.6, vv) {
     const h = H[o.k](o),
       cy = y + h / 2;
     /* 요일 줄 바로 다음에서는 자르지 않음(요일만 따로 남지 않게) */ const cut =
-      (['ev', 'sec', 'hr', 'big', 'bar', 'clk', 'meta', 'wb', 'wr'].includes(o.k) ||
+      (['ev', 'sec', 'hr', 'big', 'bar', 'clk', 'cal', 'meta', 'wb', 'wr'].includes(o.k) ||
         (o.k === 'pb' && !o.wide) ||
         (o.k === 't' && o.c)) &&
       !(hold && ['wb', 'wr'].includes(o.k)) &&
@@ -808,6 +866,83 @@ function drawReceipt(W = 240, sc = 1.6, vv) {
       if (o.c === '=') hl(P, W - P, cy + 1.5);
       x.restore();
     } else if (o.k === 'clk') drawClockC(x, P, y, CS);
+    else if (o.k === 'cal') {
+      /* 한달 달력(월요일 시작): 숫자 바깥 가는 고리가 그날 한 만큼(12시 방향부터 시계 방향), 다 한 날은 검정 원.
+         할 일 없는 날·앞날은 숫자만. 오늘은 밑줄 */
+      const cw = (W - P * 2) / 7,
+        lead = (o.days[0].x.getDay() + 6) % 7,
+        r = Math.min(9.5, cw / 2 - 3);
+      [1, 2, 3, 4, 5, 6, 0].forEach((w, i) => txt(WD[w], P + cw * i + cw / 2, y + 6, 'center', 600, 9.5));
+      o.days.forEach((q, i) => {
+        const j = lead + i,
+          X = P + cw * (j % 7) + cw / 2,
+          Y = y + 16 + CW * Math.floor(j / 7) + CW / 2,
+          p = q.n ? q.dn / q.n : 0,
+          all = q.n && p === 1;
+        if (all) {
+          x.beginPath();
+          x.arc(X, Y, r, 0, Math.PI * 2);
+          x.fill();
+        } else if (q.n && q.k <= T && p > 0) {
+          x.save();
+          x.lineWidth = 1.4;
+          x.lineCap = 'round';
+          x.beginPath();
+          x.arc(X, Y, r + 0.6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
+          x.stroke();
+          x.restore();
+        }
+        x.fillStyle = all ? '#fff' : '#000';
+        txt(String(q.dd), X, Y, 'center', q.k === T ? 800 : 700, 9.5);
+        x.fillStyle = '#000';
+        if (q.k === T) x.fillRect(X - 5, Y + r + 2.2, 10, 1.2);
+      });
+    }
+    else if (o.k === 'pcal') {
+      const cw = (W - P * 2) / 7;
+      [1, 2, 3, 4, 5, 6, 0].forEach((w, i) => txt(WD[w], P + cw * i + cw / 2, y + 6, 'center', 600, 9.5));
+      let yy = y + 16;
+      o.weeks.forEach((wk, wi) => {
+        /* 감열은 검정만 찍힘: 주 사이 선은 회색 대신 검정 점선, 2점 굵기(0.25mm)쯤. 긴 일정 테두리(실선)와 헷갈리지 않게 */
+        x.save();
+        x.lineWidth = 1.3;
+        if (wi) x.setLineDash([2, 2.5]); /* 요일 밑은 실선, 주 사이는 점선 */
+        hl(P, W - P, yy);
+        x.restore();
+        wk.days.forEach((k, i) => k && txt(String(+k.slice(8)), P + cw * i + 2, yy + 7.5, 'left', k === T ? 900 : 700, 9.5));
+        wk.rs.forEach(r => {
+          /* 긴 일정 테두리 : 감열 점 1개 굵기. 점 사이에 걸치면 흐려져 감열에서 끊기므로
+             선은 점 한가운데에 맞추고, 둥근 끝은 조금 굵게(1.5점) 그려 끊기지 않게 */
+          const nd = sc > 2 ? 2 : 1 /* 감열(약 8점/mm)은 1점, A4(300dpi)는 2점 = 둘 다 0.12~0.17mm */,
+            d1 = nd / sc,
+            sn = v => (Math.floor(v * sc) + (nd % 2 ? 0.5 : 0)) / sc,
+            X0 = sn(P + cw * r.a + (r.cl ? 0 : 1)),
+            X1 = sn(P + cw * (r.b + 1) - (r.cr ? 0 : 1)),
+            Y = sn(yy + PD + r.l * PB + 0.5),
+            hh = sn(yy + PD + r.l * PB + 0.5 + PB - 2.5) - Y,
+            rr = hh / 2;
+          x.save();
+          x.lineWidth = d1;
+          x.beginPath();
+          x.moveTo(X0 + (r.cl ? 0 : rr), Y);
+          x.lineTo(X1 - (r.cr ? 0 : rr), Y);
+          x.moveTo(X0 + (r.cl ? 0 : rr), Y + hh);
+          x.lineTo(X1 - (r.cr ? 0 : rr), Y + hh);
+          if (r.cr) (x.moveTo(X1, Y), x.lineTo(X1, Y)); /* 이어지는 쪽은 열어 둠 */
+          x.stroke();
+          x.lineWidth = d1 * 1.5;
+          x.beginPath();
+          if (!r.cr) x.arc(X1 - rr, Y + rr, rr, -Math.PI / 2, Math.PI / 2);
+          if (!r.cl) (x.moveTo(X0 + rr, Y + hh), x.arc(X0 + rr, Y + rr, rr, Math.PI / 2, Math.PI * 1.5));
+          x.stroke();
+          x.restore();
+          if (r.nm === 'in') txt(r.t, X0 + 3.5, Y + hh / 2, 'left', 700, PZ);
+          else if (r.nm === 'out') txt(r.t, X1 + 3, Y + hh / 2, 'left', 700, PZ);
+        });
+        wk.lines.forEach((ls, i) => ls.forEach((l, j) => txt(l.l ?? l, P + cw * i + 2, yy + PD + wk.nl * PB + j * PL + PL / 2, 'left', l.b ? 700 : 500, PZ)));
+        yy += wk.h;
+      });
+    }
     else if (o.k === 'stp') {
       x.save();
       x.translate(W / 2, cy);
@@ -1202,6 +1337,12 @@ let wkMode = 'bar';
 try {
   wkMode = localStorage.getItem('daytl.rwk') === 'list' ? 'list' : 'bar';
 } catch (_) {}
+/* 한달 첫 쪽 영수증: rcPlan = 첫 쪽 단추로 열었을 때, 모양은 목록(처음)·달력, 고른 것은 기억 */
+let rcPlan = false,
+  mPlanForm = 'list';
+try {
+  mPlanForm = localStorage.getItem('daytl.rmp') === 'cal' ? 'cal' : 'list';
+} catch (_) {}
 let printForm = 'rc';
 try {
   printForm = ['flow', 'review'].includes(localStorage.getItem('daytl.rcf'))
@@ -1379,6 +1520,9 @@ function showReceipt() {
   $('rwkW').hidden = view !== 'week';
   $('rdnW').hidden = true;
   $('rdiW').hidden = !a4;
+  const plan = view === 'month' && rcPlan;
+  $('rmpW').hidden = !plan;
+  document.querySelectorAll('#rmp button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === mPlanForm));
   const pr = (id, k, v) =>
     document
       .querySelectorAll(`#${id} button`)
@@ -1461,6 +1605,15 @@ $('rfm').addEventListener('click', e => {
   } catch (_) {}
   showReceipt();
 });
+$('rmp').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  mPlanForm = b.dataset.p === 'cal' ? 'cal' : 'list';
+  try {
+    localStorage.setItem('daytl.rmp', mPlanForm);
+  } catch (_) {}
+  showReceipt();
+});
 $('rdi').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -1491,6 +1644,8 @@ const fontReady = () => {
 };
 document.addEventListener('click', e => {
   if (e.target.closest('.rcb')) {
+    const rb = e.target.closest('.rcb');
+    rcPlan = view === 'month' && rb.dataset.rk === 'plan'; /* 한달 첫 쪽 단추만 중요 일정 영수증 */
     $('rcSheet').showModal();
     fontReady().then(showReceipt);
   }

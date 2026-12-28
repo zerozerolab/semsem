@@ -35,6 +35,25 @@ const TR = {
   '다음 달': ['Next month', '次の月'],
   '지난 주': ['Last week', '先週'],
   추가하기: ['Add', '追加'],
+  '완료 기록': ['Done log', '完了の記録'],
+  '중요 일정': ['Key events', '大事な予定'],
+  '되돌리기': ['Undo', '元に戻す'],
+  '옮김': ['Moved', '移動しました'],
+  '한달에 표시': ['Show in month', '月に表示'],
+  '없음': ['None', 'なし'],
+  '{0}개': ['{0}', '{0}件'],
+  '접기': ['Less', '閉じる'],
+  '{0}까지': ['until {0}', '{0}まで'],
+  '하루 화면에서 옮기기': ['Move it in the day view', '日の画面で移動'],
+  '시작 날': ['Starts', '開始日'],
+  달력: ['Calendar', 'カレンダー'],
+  '적어 둔 일정 없음': ['No events written', '予定なし'],
+  '끝나는 날': ['Ends', '終了日'],
+  '그날 일정 보기·적기': ['View or add events for the day', 'その日の予定を見る・追加'],
+  '고치기': ['Edit', '編集'],
+  '더 적을 수 없음': ['No more room', 'これ以上追加できません'],
+  '끝나는 날이 시작 날보다 앞': ['End date is before start', '終了日が開始日より前'],
+  '날짜 없음': ['Date needed', '日付がありません'],
   '일정 · 할 일': ['Plan · To-do', '予定 · やること'],
   일정: ['Plans', '予定'],
   '할 일': ['To-dos', 'やること'],
@@ -121,6 +140,7 @@ const TR = {
   '수면 · {0}–{1} · {2}': ['Sleep · {0}–{1} · {2}', '睡眠 · {0}–{1} · {2}'],
   '취침 · {0}': ['Bedtime · {0}', '就寝 · {0}'],
   접기: ['Collapse', 'たたむ'],
+  펴기: ['Expand', '開く'],
   '24시간 원형 일정': ['24-hour clock of plans', '24時間の円形スケジュール'],
   '{0} 외 {1}': ['{0} +{1}', '{0} 他{1}'],
   '{0} 외 {1}': ['{0} +{1}', '{0} 他{1}'],
@@ -163,6 +183,8 @@ const TR = {
   요일별: ['By day', '曜日別'],
   주별: ['By week', '週別'],
   '{0}주': ['Wk {0}', '{0}週'],
+  지우기: ['Delete', '消す'],
+  '중요한 일 적기': ['Add an important event', '大事なことを書く'],
   '반복 할 일': ['Repeated to-dos', '繰り返しのやること'],
 
   '오늘 한 줄': ['One line for today', '今日のひとこと'],
@@ -219,6 +241,14 @@ const TR = {
   ],
   '이번 주': ['This week', '今週'],
   '이번 달': ['This month', '今月'],
+  그날: ['That day', 'その日'],
+  '하루 보기': ['Open day', '一日を見る'],
+  '일정·할 일 없음': ['No plans or to-dos', '予定・やることなし'],
+  '적은 일 없음': ['Nothing added', '追加なし'],
+  '완료 취소': ['Mark as not done', '完了を取り消す'],
+  '{0} 삭제': ['Delete {0}', '{0}を削除'],
+  시간: ['Time', '時間'],
+  '세부 할 일': ['To-dos', 'やること'],
   직접: ['Custom', '指定'],
   '애플 캘린더': ['Apple Calendar', 'Appleカレンダー'],
   '구글 캘린더': ['Google Calendar', 'Googleカレンダー'],
@@ -277,6 +307,9 @@ const TR = {
   '바뀐 일정 {0}개': ['{0} changed', '変更 {0}件'],
   '이미 있음 {0}개': ['{0} already added', '追加済み {0}件'],
   '종일 {0}개 제외': ['{0} all-day skipped', '終日 {0}件を除く'],
+  '종일': ['All day', '終日'],
+  /* 구글 캘린더 로그인 가져오기 */
+  로그인: ['Sign in', 'ログイン'],
   '{0}개 넣음': ['{0} added', '{0}件を追加'],
   '제목 없음': ['Untitled', '無題'],
   '읽을 수 있는 일정 없음. 단축어로 복사했는지 확인': [
@@ -361,9 +394,9 @@ const TR = {
   '기록은 내 기기에만 저장돼요': ['Records stay on this device', '記録はこの端末にだけ保存されます'],
   '가끔 백업해 두세요': ['Back up now and then', 'ときどきバックアップを'],
   '알아두면 좋은 것': ['Good to know', '知っておくと便利'],
-  '· 쉬는 날엔 도장! (주간·한달에서 날짜를 길게 눌러요)': [
-    '· Stamp your days off! (press and hold a date in Week/Month)',
-    '· 休みの日にはスタンプ！（週・月で日付を長押し）'
+  '· 쉬는 날엔 도장! (주간에서 날짜를 길게 눌러요)': [
+    '· Stamp your days off! (press and hold a date in Week)',
+    '· 休みの日にはスタンプ！（週で日付を長押し）'
   ],
   시작하기: ['Get started', 'はじめる'],
   '홈 화면에 추가해 주세요': ['Add it to your home screen', 'ホーム画面に追加してください'],
@@ -376,9 +409,9 @@ const TR = {
     'Android: Chrome menu (⋮) → Add to Home screen',
     'Android：Chromeのメニュー(⋮) → ホーム画面に追加'
   ],
-  '브라우저에서만 쓰면 기록이 지워질 수 있어요.': [
-    'Used only in the browser, your records may be erased.',
-    'ブラウザだけで使うと記録が消えることがあります。'
+  '아이폰 사파리로만 쓰면 7일 안 열었을 때 기록이 지워질 수 있어요.': [
+    'iPhone Safari only: records may clear after 7 days unused.',
+    'iPhoneのSafariだけだと7日開かないと記録が消えることも。'
   ],
   '가입 없이 쓰고, 나만 볼 수 있어요.': [
     'No sign-up, and only you can see it.',
