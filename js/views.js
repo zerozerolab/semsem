@@ -1779,6 +1779,22 @@ function openMev(k, ke = k, ed) {
     dg.className = 'sheet';
     dg.id = 'mevSheet';
     document.body.appendChild(dg);
+    /* 절반 창은 닫을 때 밑으로 내려간 뒤 닫힘(0.24초). 움직임 줄이기 설정이면 바로 닫힘 */
+    dg.close = function (rv) {
+      if (!this.open || this._closing) return;
+      if (!this.classList.contains('half') || mCalm() || !this.animate) return HTMLDialogElement.prototype.close.call(this, rv);
+      /* 창이 내려가는 동안 달력도 같이 열기 전 자리로(창이 다 닫힌 뒤에 따로 움직이지 않게) */
+      if (document.body.classList.contains('mevhalf') && Math.abs(scrollY - (this._y0 ?? 0)) > 1) {
+        this._rs = true;
+        scrollTo({ top: this._y0 ?? 0, behavior: 'smooth' });
+      }
+      const a = (this._closing = this.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(100%)' }], { duration: 240, easing: 'cubic-bezier(0.4, 0, 0.7, 1)', fill: 'forwards' }));
+      a.onfinish = () => {
+        this._closing = null;
+        HTMLDialogElement.prototype.close.call(this, rv);
+        a.cancel();
+      };
+    };
     dg.addEventListener('close', () => {
       dg.style.transform = '';
       dg.style.maxHeight = '';
@@ -1788,7 +1804,10 @@ function openMev(k, ke = k, ed) {
       dg._ty = null;
       document.body.style.paddingBottom = '';
       /* 절반 창 때문에 올린 달력을 열기 전 자리로 내린 뒤 밑 여백을 뺌(한 번에 빼면 화면이 튐) */
-      if (document.body.classList.contains('mevhalf')) {
+      if (dg._rs) {
+        dg._rs = false; /* 내려가는 동안 이미 달력을 내리기 시작함 */
+        setTimeout(() => !dg.open && document.body.classList.remove('mevhalf'), 200);
+      } else if (document.body.classList.contains('mevhalf')) {
         const y = dg._y0 ?? 0;
         if (Math.abs(scrollY - y) > 1 && !mCalm()) {
           scrollTo({ top: y, behavior: 'smooth' });
@@ -1892,6 +1911,13 @@ function openMev(k, ke = k, ed) {
       if (nl) nl.scrollTop = nl.scrollHeight;
       renderMonth();
     });
+  }
+  if (dg._closing) {
+    /* 내려가며 닫히는 중에 다시 열면 닫기를 멈추고 그대로 */
+    dg._closing.onfinish = null;
+    dg._closing.cancel();
+    dg._closing = null;
+    dg._rs = false;
   }
   dg.dataset.k = k;
   dg.dataset.e = ke;
