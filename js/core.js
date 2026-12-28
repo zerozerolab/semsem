@@ -277,6 +277,7 @@ const cleanItem = i => {
   if (i.cal) o.cal = typeof i.cal === 'string' ? S(i.cal, 40) : true;
   if (i.sid) o.sid = S(i.sid, 40);
   if (Number.isFinite(+i.row) && i.row != null) o.row = Math.max(0, Math.min(50, Math.round(+i.row)));
+  if (i.type === 'td' && i.ord != null && Number.isFinite(+i.ord)) o.ord = Math.max(0, Math.min(999, Math.round(+i.ord))); /* 주간·한달에서 끌어 바꾼 할 일 순서(그날 안) */
   return o;
 };
 const cleanAll = o => {

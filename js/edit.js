@@ -273,6 +273,7 @@ $('form').addEventListener('submit', e => {
     if (mo) it0.mo = true;
     else delete it0.mo;
     if (tm0) delete it0.row;
+    if (d0 !== date) delete it0.ord; /* 다른 날로 옮기면 그날 맨 밑(시각 순) */
     /* 반복 중 하루만 날짜를 옮기면 원래 날짜에는 다시 만들지 않음 */
     if (it0.sid && d0 !== date) {
       const sk = series.find(x => x.sid === it0.sid);

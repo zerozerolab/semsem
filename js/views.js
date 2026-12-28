@@ -575,11 +575,11 @@ function renderWeekView() {
   days.forEach((x, i) => {
     const k = keys[i],
       its = items.filter(t => t.date === k),
-      tds = its.filter(t => t.type === 'td').sort((a, b) => a.start - b.start),
+      tds = its.filter(t => t.type === 'td').sort(tdOrder),
       evs = its.filter(t => t.type === 'ev').sort((a, b) => a.start - b.start);
     h += `<div class="wd${k === T ? ' today' : ''}${rest[k] && its.length ? (tds.length > 1 ? ' off' : ' off few') : ''}">${rest[k] ? STAMP(its.length ? 'swk side' : 'swk') : ''}<div class="wh"><button class="go" data-go="${k}"><b>${x.getDate()}</b><small>${WD[x.getDay()]}</small></button><button class="pl" data-addd="${k}" aria-label="${_t('{0}일 할 일 추가', x.getDate())}"><svg width="11" height="11" viewBox="0 0 11 11"><path d="M5.5 1v9M1 5.5h9" stroke="currentColor" stroke-width="1.5"/></svg></button></div>
   ${evs.length && wevOpen ? `<button class="evn evl" data-go="${k}" aria-label="${esc(_t('일정 {0}개', evs.length) + ': ' + evs.map(nm).join(', '))}">${esc(evs.map(nm).join(' › '))}</button>` : ''}
-  <ul class="wl">${tds.map(t => `<li class="${t.done ? 'done' : ''}"><button class="ck" data-ck="${esc(t.id)}" aria-label="${T_DONE}">${CHK}</button><button class="t" data-id="${esc(t.id)}">${esc(nm(t))}</button></li>`).join('')}</ul>
+  <ul class="wl">${tds.map(t => `<li class="${t.done ? 'done' : ''}" data-tid="${esc(t.id)}"><button class="ck" data-ck="${esc(t.id)}" aria-label="${T_DONE}">${CHK}</button><button class="t" data-id="${esc(t.id)}">${esc(nm(t))}</button></li>`).join('')}</ul>
   ${evs.length && !wevOpen ? `<button class="evn" data-go="${k}">${_t('일정 {0}개', evs.length)}</button>` : ''}</div>`;
   });
   h += `<div class="wd memo"><label class="lbl" for="memo">${_t('이번 주 메모')}</label><input class="fld" id="memo" maxlength="80" placeholder="${_t('이번 주에 남길 말')}" value="${esc(memos[wk] || '')}"></div></div>`;
@@ -731,7 +731,7 @@ function renderMonth() {
   {
     const its = items.filter(i => i.date === sel),
       evs = its.filter(i => i.type === 'ev').sort((a, b) => a.start - b.start),
-      tdl = its.filter(i => i.type === 'td');
+      tdl = its.filter(i => i.type === 'td').sort(tdOrder);
     h += monthDay(sel, pd(sel), evs, tdl);
   }
   h += `</div><div class="mpp pg2 pl-a" aria-label="${_t('완료 기록')}">${sbar}${mhH}${monthWeeks(y, m, lead, nd, st)}<div class="mlg pg2l mk-n2 gr-pp dn-no"><span><i class="md all">7</i>${_t('다 함')}</span></div>${dots()}`;
@@ -878,7 +878,7 @@ function monthDay(k, sd, evs, tdl) {
   /* 한달 일정 이름 목록은 여기 안 씀: 그날 창에서 보고 순서 바꾸기 */
   if (!evs.length && !tdl.length) return h + `<p class="mdn">${_t('일정·할 일 없음')}</p></div>`;
   const ckb = t => `<button class="ck" data-ck="${esc(t.id)}" aria-label="${T_DONE}">${CHK}</button>`;
-  h += `<div class="m2c"><div><p class="msl">${_t('일정')}</p>${evs.map(i => `<p class="m2r"><span class="tm">${hm(i.start)}</span><button class="mt" data-id="${esc(i.id)}">${esc(nm(i))}</button></p>`).join('') || '<p class="m2r mdn">-</p>'}</div><div><p class="msl">${_t('할 일')}</p>${tdl.map(t => `<p class="m2r${t.done ? ' done' : ''}">${ckb(t)}<button class="mt" data-id="${esc(t.id)}">${esc(nm(t))}</button></p>`).join('') || '<p class="m2r mdn">-</p>'}</div></div>`;
+  h += `<div class="m2c"><div><p class="msl">${_t('일정')}</p>${evs.map(i => `<p class="m2r"><span class="tm">${hm(i.start)}</span><button class="mt" data-id="${esc(i.id)}">${esc(nm(i))}</button></p>`).join('') || '<p class="m2r mdn">-</p>'}</div><div><p class="msl">${_t('할 일')}</p>${tdl.map(t => `<p class="m2r${t.done ? ' done' : ''}" data-tid="${esc(t.id)}">${ckb(t)}<button class="mt" data-id="${esc(t.id)}">${esc(nm(t))}</button></p>`).join('') || '<p class="m2r mdn">-</p>'}</div></div>`;
   return h + '</div>';
 }
 let mPg = 0; /* 한달 달력 쪽: 0 중요 일정 / 1 완료 기록. 한달을 새로 열면 첫 쪽 */
@@ -1622,6 +1622,128 @@ function mOrdEnd(ok) {
 }
 document.addEventListener('pointerup', e => e.pointerType !== 'touch' && mOrdEnd(true));
 document.addEventListener('pointercancel', e => e.pointerType !== 'touch' && mOrdEnd(false));
+/* 주간 칸·한달 그날 목록의 할 일 순서 바꾸기: 0.3초 꾹 누르고 위아래로 끌기(그날 창 순서 바꾸기와 같은 느낌).
+   같은 날 안에서만. 시각은 그대로 두고 순서 값(ord)만 바꿈. 순서 값이 없는 할 일은 시각 순으로 그 밑에 */
+function tdOrder(a, b) {
+  return (a.ord ?? 1e9) - (b.ord ?? 1e9) || a.start - b.start;
+}
+const TD_ORDSEL = '#vWeek .wl li[data-tid], #vMonth .mpp:not(.pg2) .m2r[data-tid]';
+let tOrdP = null,
+  tOrd = null,
+  tNoClick = false;
+function tOrdDown(li, x, y) {
+  clearTimeout(tOrdP?.tm);
+  tOrdP = { li, x, y };
+  tOrdP.tm = setTimeout(() => {
+    if (!tOrdP || mSw?.on) return;
+    const rows = [...li.parentNode.querySelectorAll('[data-tid]')];
+    tOrdP = null;
+    if (rows.length < 2) return;
+    mSw = null; /* 한달 옆으로 넘기기와 안 부딪히게 */
+    tNoClick = true;
+    navigator.vibrate?.(10);
+    const R = rows.map(r => r.getBoundingClientRect()),
+      i = rows.indexOf(li);
+    tOrd = { rows, R, i, to: i, y };
+    li.parentNode.classList.add('tdr');
+    li.classList.add('lift');
+  }, M_HOLD);
+}
+function tOrdMove(x, y) {
+  if (tOrdP && !tOrd && Math.hypot(x - tOrdP.x, y - tOrdP.y) > 10) {
+    clearTimeout(tOrdP.tm);
+    tOrdP = null;
+  }
+  if (!tOrd) return;
+  const { rows, R, i } = tOrd,
+    h = R[i].height,
+    dy = Math.max(R[0].top - R[i].top - h / 2, Math.min(R[R.length - 1].bottom - R[i].bottom + h / 2, y - tOrd.y)),
+    mid = R[i].top + h / 2 + dy;
+  let to = i;
+  for (let j = i + 1; j < R.length; j++) if (mid > R[j].top + R[j].height / 2) to = j;
+  if (to === i) for (let j = i - 1; j >= 0; j--) if (mid < R[j].top + R[j].height / 2) to = j;
+  tOrd.to = to;
+  rows.forEach((r, j) => {
+    if (j === i) r.style.transform = `translateY(${dy}px)`;
+    else r.style.transform = j > i && j <= to ? `translateY(${-R[i].height}px)` : j < i && j >= to ? `translateY(${R[i].height}px)` : '';
+  });
+}
+function tOrdEnd(ok) {
+  clearTimeout(tOrdP?.tm);
+  tOrdP = null;
+  if (!tOrd) return;
+  const { i, to, rows, R } = tOrd;
+  tOrd = null;
+  setTimeout(() => (tNoClick = false), 400);
+  const li = rows[i];
+  li.classList.remove('lift');
+  const redraw = () => (view === 'week' ? renderWeekView() : renderMonth());
+  if (!ok || to === i) {
+    rows.forEach(r => (r.style.transform = ''));
+    return setTimeout(() => !tOrd && redraw(), 160);
+  }
+  li.style.transform = `translateY(${(to > i ? R[to].bottom - R[i].bottom : R[to].top - R[i].top).toFixed(1)}px)`;
+  setTimeout(
+    () => {
+      const ids = rows.map(r => r.dataset.tid);
+      ids.splice(to, 0, ids.splice(i, 1)[0]);
+      ids.forEach((id, n) => {
+        const it = items.find(t => t.id === id);
+        if (it) it.ord = n;
+      });
+      save();
+      redraw();
+    },
+    mCalm() ? 0 : 160
+  );
+}
+document.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') return; /* 손가락은 아래 터치 이벤트로 */
+  clearTimeout(tOrdP?.tm);
+  tOrdP = null;
+  const li = e.isPrimary && e.button === 0 && e.target.closest(TD_ORDSEL);
+  if (li) tOrdDown(li, e.clientX, e.clientY);
+});
+document.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'touch') tOrdMove(e.clientX, e.clientY);
+});
+document.addEventListener('pointerup', e => e.pointerType !== 'touch' && tOrdEnd(true));
+document.addEventListener('pointercancel', e => e.pointerType !== 'touch' && tOrdEnd(false));
+document.addEventListener(
+  'touchstart',
+  e => {
+    clearTimeout(tOrdP?.tm);
+    tOrdP = null;
+    const li = e.touches.length === 1 && e.target.closest(TD_ORDSEL);
+    if (li) tOrdDown(li, e.touches[0].clientX, e.touches[0].clientY);
+  },
+  { passive: true }
+);
+document.addEventListener(
+  'touchmove',
+  e => {
+    if (!tOrdP && !tOrd) return;
+    if (tOrd) e.preventDefault(); /* 끄는 동안 화면이 같이 움직이지 않게 */
+    const t = e.touches[0];
+    if (t) tOrdMove(t.clientX, t.clientY);
+  },
+  { passive: false }
+);
+document.addEventListener('touchend', e => (tOrdP || tOrd) && !e.touches.length && tOrdEnd(true));
+document.addEventListener('touchcancel', () => (tOrdP || tOrd) && tOrdEnd(false));
+document.addEventListener(
+  'click',
+  e => {
+    if (tNoClick && e.target.closest(TD_ORDSEL)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  },
+  true
+);
+document.addEventListener('contextmenu', e => {
+  if (e.target.closest(TD_ORDSEL)) e.preventDefault();
+});
 /* 트랙패드·마우스 가로 굴리기로도 쪽 넘김 */
 $('vMonth').addEventListener(
   'wheel',
