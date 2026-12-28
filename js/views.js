@@ -1949,7 +1949,26 @@ function openMev(k, ke = k, ed) {
         drawMev();
         return;
       }
-      if (mNoClick && e.target.closest('.mevr')) return; /* 순서 끌기 뒤 따라오는 누르기 */
+      if (mNoClick && e.target.closest('.mevrw, .mevr')) return; /* 순서 끌기 뒤 따라오는 누르기 */
+      const x = e.target.closest('.mevx');
+      dg.querySelectorAll('.mevx.armed').forEach(b => b !== x && ((b.textContent = '×'), b.classList.remove('armed')));
+      if (x) {
+        if (!x.classList.contains('armed')) {
+          x.classList.add('armed');
+          x.textContent = _t('한 번 더');
+          return;
+        }
+        const [kind, i, key] = x.dataset.del.split(':');
+        if (kind === 'r') mrng.splice(+i, 1); /* 여러 날 일정은 전체가 지워짐 */
+        else if (mevs[key]) {
+          mevs[key].splice(+i, 1);
+          if (!mevs[key].length) delete mevs[key];
+        }
+        save();
+        renderMonth();
+        drawMev();
+        return;
+      }
       const it = e.target.closest('.mevr[data-it]');
       if (it) {
         const x = items.find(i => i.id === it.dataset.it);
@@ -2053,12 +2072,8 @@ function openMev(k, ke = k, ed) {
   if (!dg.open) {
     dg._y0 = scrollY;
     if (half) {
-      /* 절반 창 높이: 달력 밑 남은 자리만큼(달력 한 달이 다 보이게). 작은 화면은 최소 280, 큰 화면은 화면의 46%까지 */
-      const g = document.querySelector('.mpp:not(.pg2) .mg'),
-        hb = document.querySelector('.hd')?.getBoundingClientRect().bottom || 0,
-        wk = g?.previousElementSibling?.offsetHeight || 0 /* 요일 줄 */,
-        left = g ? innerHeight - hb - wk - g.offsetHeight - 16 : 0;
-      document.documentElement.style.setProperty('--mh', `${Math.round(Math.max(280, Math.min(innerHeight * 0.46, left)))}px`);
+      /* 절반 창 높이: 화면의 49%(창 윗선이 화면 위에서 51%쯤). 작은 화면은 최소 280. 고른 칸은 mevSee가 창 위로 올림 */
+      document.documentElement.style.setProperty('--mh', `${Math.round(Math.max(280, innerHeight * 0.49))}px`);
     }
   }
   if (!dg.open) dg.show(); /* 절반 창은 뒤 달력을 덮지 않음(다른 칸을 누를 수 있게) */
@@ -2198,8 +2213,9 @@ function drawMev() {
     const r = kind === 'r' ? mrng[+i] : null;
     v = r ? { t: r.t, a: r.s, b: r.e } : { t: (mevs[key] || [])[+i] || '', a: key, b: key };
   }
-  const row = (t, sub, edk) =>
-    `<button type="button" class="frow mevr" data-ed="${edk}" aria-label="${esc(_t('고치기') + ' ' + t)}"><span class="mevn">${esc(t)}</span><span class="v">${sub ? `<small>${sub}</small>` : ''}<i aria-hidden="true">›</i></span></button>`;
+  /* 목록 줄: 이름을 누르면 고치기, 오른쪽 ×를 두 번 누르면 지우기(창 아래 삭제와 같은 방식) */
+  const row = (t, sub, edk, wr = '') =>
+    `<div class="mevrw${wr}"><button type="button" class="frow mevr" data-ed="${edk}" aria-label="${esc(_t('고치기') + ' ' + t)}"><span class="mevn">${esc(t)}</span>${sub ? `<span class="v"><small>${sub}</small></span>` : ''}</button><button type="button" class="mevx" data-del="${edk}" aria-label="${esc(_t('삭제') + ' ' + t)}">×</button></div>`;
   const dfield = (id, lab, val, min) =>
     `<label class="frow mevd"><span class="k">${lab}</span><span class="v"><b id="${id}L">${mevMd(val)}</b><i aria-hidden="true">›</i></span><input type="date" id="${id}" value="${val}"${min ? ` min="${min}"` : ''} aria-label="${lab}"></label>`;
   /* 목록: 긴 일정(위, 고정) · 하루 일정(둘 이상이면 꾹 눌러 순서 바꾸기) · 하루 화면에서 "한달에 표시"한 일정(누르면 원래 수정 창) */
@@ -2208,11 +2224,11 @@ function drawMev() {
     mo = L.length > 1 ? ' mo1' : '',
     any = R.length + L.length + IT.length;
   dg.classList.add('fix');
-  const rows = `${R.map(([r, i]) => row(r.t, `${mevMd(r.s)} ~ ${mevMd(r.e)}`, `r:${i}`)).join('')}${L.map((t, i) => row(t, '', `m:${i}:${k}`).replace('class="frow mevr"', `class="frow mevr${mo}" data-om="m:${i}:${k}"`)).join('')}${IT.map(rowI).join('')}`;
+  const rows = `${R.map(([r, i]) => row(r.t, `${mevMd(r.s)} ~ ${mevMd(r.e)}`, `r:${i}`)).join('')}${L.map((t, i) => row(t, '', `m:${i}:${k}`, mo ? `${mo}" data-om="m:${i}:${k}` : '')).join('')}${IT.map(rowI).join('')}`;
   const hd = `<div class="grab"></div><div class="sh-head">${ed && dg.dataset.fromList ? `<button type="button" class="lk" id="mevBack">‹ ${_t('목록')}</button>` : ''}<h2 class="mevh" tabindex="-1" autofocus>${head0(ed, one, k, ke)}</h2><button type="button" class="lk" id="mevClose">${_t('닫기')}</button></div>`,
     inp = `<input class="fld" id="mevIn" maxlength="40" autocomplete="off" enterkeyhint="done" value="${esc(v.t)}" placeholder="${_t('중요한 일 적기')}" aria-label="${_t('중요한 일 적기')}">`,
     sub = `<button type="submit" class="btn pri"><span class="m">${_t(ed ? '저장' : '추가')}</span></button>`,
-    dl = `${dfield('mevS', _t('시작 날'), v.a)}${dfield('mevE', _t('끝나는 날'), v.b, v.a)}<p class="mever" id="mevErr" role="alert" hidden></p>`;
+    dl = `<div class="mevdl">${dfield('mevS', _t('시작'), v.a)}${dfield('mevE', _t('마침'), v.b, v.a)}</div><p class="mever" id="mevErr" role="alert" hidden></p>`;
   dg.innerHTML = `${hd}<form class="mevf2"><div class="trow">${inp}${sub}</div>${dl}${ed ? `<div class="acts"><button type="button" class="btn del" id="mevDel">${_t('삭제')}</button></div>` : ''}</form>${ed ? '' : `<div class="mevl">${any ? rows : `<p class="mev0">${_t('적은 일 없음')}</p>`}</div>`}`;
   mevMore(dg);
   /* 다시 그린 뒤 초점은 제목에(닫기 같은 버튼에 가면 아이폰에서 검은 테두리가 보임) */

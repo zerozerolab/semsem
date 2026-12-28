@@ -5714,3 +5714,61 @@ body.mevhalf {
   opacity: 0.55;
   background: var(--paper);
 }
+/* 그날 창 시작·마침: 연한 회색 칸 두 개를 나란히(위 작은 이름, 밑 날짜). 밑 목록 검은 선과 겹치는 선 없음 */
+#mevSheet.fix .mevl {
+  margin-top: 10px;
+}
+#mevSheet .mevdl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-top: 8px;
+}
+#mevSheet .mevdl .mevd {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+#mevSheet .mevdl .mevd .k {
+  font-size: 12px;
+}
+#mevSheet .mevdl .mevd .v i {
+  display: none;
+}
+/* 그날 창 목록 줄: 이름(누르면 고치기) + 오른쪽 ×(두 번 누르면 지우기) */
+#mevSheet .mevl .mevrw {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+}
+#mevSheet .mevl .mevrw > .frow {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+#mevSheet .mevl .mevx {
+  flex: none;
+  min-width: 40px;
+  height: 44px;
+  margin-right: -10px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: color-mix(in srgb, var(--ink) 40%, transparent);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+#mevSheet .mevl .mevx.armed {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--danger);
+  white-space: nowrap;
+}
