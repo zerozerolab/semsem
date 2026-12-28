@@ -4452,7 +4452,7 @@ html[lang='ja'] .calG li {
 /* 두 쪽: 높이는 보는 쪽에 맞춤 */
 .mpg {
   align-items: flex-start;
-  transition: height 0.22s ease;
+  transition: height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); /* 쪽 넘기기와 같은 시간·곡선 */
 }
 .mdots {
   margin-top: -4px;
@@ -5645,4 +5645,25 @@ html[lang='ja'] .calG li {
 }
 #mevSheet.fix .mevf2 .trow .pri .m {
   font-size: 15px;
+}
+/* 그날 창 절반: 칸을 다시 누르면 아래쪽 절반만 올라옴. 뒤 달력은 안 덮음(다른 칸을 누르면 창 내용만 그날로).
+   손잡이로 끈 높이에서 멈춤(views.js). 적는 줄을 누르면 고른 칸 바로 밑까지(views.js mevTall). 자판이 내려가면 다시 그 높이로 */
+#mevSheet.fix.half[open] {
+  position: fixed;
+  inset: auto 0 0 0;
+  height: var(--mh, clamp(280px, 46dvh, 520px));
+  max-height: calc(100dvh - 8px - env(safe-area-inset-top));
+  z-index: 60;
+  box-shadow: 0 -1px 0 color-mix(in srgb, var(--ink) 10%, transparent), 0 -10px 28px rgba(0, 0, 0, 0.1);
+  transition: height 0.22s var(--ease);
+}
+body.mevhalf {
+  padding-bottom: var(--mh, clamp(280px, 46dvh, 520px));
+}
+#mevSheet.fix.half.tall[open] > .grab,
+#mevSheet.fix.half.tall[open] > .sh-head {
+  display: none;
+}
+#mevSheet.fix.half.tall[open] {
+  padding-top: 8px;
 }

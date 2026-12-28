@@ -888,7 +888,7 @@ let mPgRO = null,
 function mPgFit(anim) {
   const pgEl = $('mpg');
   if (!pgEl || !pgEl.children[mPg]) return;
-  const h = mSw || pgEl.classList.contains('mgo') ? Math.max(...[...pgEl.children].map(c => c.offsetHeight)) : pgEl.children[mPg].offsetHeight;
+  const h = mSw ? Math.max(...[...pgEl.children].map(c => c.offsetHeight)) : pgEl.children[mPg].offsetHeight;
   if (!anim) pgEl.style.transition = 'none';
   pgEl.style.height = h + 'px';
   if (!anim) {
@@ -897,20 +897,17 @@ function mPgFit(anim) {
   }
 }
 function mGo(i) {
+  if (i !== 0) mevHalfClose(); /* 둘째 쪽으로 가면 절반 창은 닫음 */
   const pgEl = $('mpg');
   if (!pgEl) return;
   i = Math.max(0, Math.min(pgEl.children.length - 1, i));
-  pgEl.classList.add('mgo');
-  mPgFit(false);
+  /* 쪽이 넘어가는 동안 높이도 같이 바뀌어 같이 끝남(넘긴 뒤에 밑 글씨가 한 번 더 움직이지 않게).
+     예전엔 넘기는 중 표시로 'mgo'를 붙였는데, 그날 줄 '›' 글자 모양(.mgo: 18px·흐리게·왼쪽 2px)이 달력 전체에 걸려 글씨가 흐려지고 옆·위아래로 한 번 더 움직였음 */
   mPg = i;
   pgEl.style.setProperty('--dx', '0px');
   pgEl.style.setProperty('--pg', i);
+  mPgFit(true);
   document.querySelectorAll('.mdots [data-pg]').forEach(b => b.setAttribute('aria-selected', +b.dataset.pg === i));
-  clearTimeout(mGo.t);
-  mGo.t = setTimeout(() => {
-    pgEl.classList.remove('mgo');
-    mPgFit(true);
-  }, 320);
 }
 $('vMonth').addEventListener('click', e => {
   const ck = e.target.closest('[data-ck]');
@@ -947,14 +944,20 @@ $('vMonth').addEventListener('click', e => {
         requestAnimationFrame(() => mGo(0));
         return;
       }
-      /* 칸 어디를 눌러도(이름·빈 곳·"+n") 그날 창. 밑 그날 목록도 그날로 바뀜 */
-      const k = b.dataset.go;
+      /* 칸 한 번 누르면 그날만 고름(회색 칸, 밑 그날 목록도 그날로). 고른 칸을 다시 누르면 그날 창.
+         "+n"은 바로 그날 창. 창이 절반으로 떠 있으면 다른 칸 누름은 창 내용만 그날로 바꿈.
+         처음 화면에 골라져 있는 날(오늘)은 한 번 눌러 고른 셈이 아니라서 첫 누름은 고르기만 */
+      const k = b.dataset.go,
+        dg = $('mevSheet'),
+        now = e.target.closest('.mmo') || (dg?.open && dg.classList.contains('half')) || mTapSel === k;
+      mTapSel = k;
       if (sel !== k) {
         sel = k;
         save();
         renderMonth();
       }
-      return openMev(k);
+      if (now) return openMev(k);
+      return;
     }
     sel = b.dataset.go;
     setView('day');
@@ -1180,6 +1183,7 @@ function mMovePaint() {
   mFill(cs, k => (a && k >= a && k <= b ? 1 : 0));
 }
 function mMoveApply(mv, n, from) {
+  mevHalfClose(); /* 창이 뜬 채로 일정을 옮겼으면 창을 닫음(옮긴 결과·되돌리기가 보이게) */
   const [kind, i, key] = mv.split(':'),
     before = JSON.stringify({ mevs, mrng }),
     old = mSnap();
@@ -1473,6 +1477,7 @@ function mMoveBack(m) {
   setTimeout(() => !mDrag && !mMove && mGwOn(false), 220);
 }
 function mPick(k) {
+  mTapSel = k;
   if (sel === k) return;
   sel = k;
   save();
@@ -1706,10 +1711,14 @@ document.addEventListener(
   true
 );
 const mevKb = () => document.querySelectorAll('dialog.sheet.kbup[open]').forEach(kbFit);
-/* 그날 창: 손잡이·제목 줄을 아래로 쓸어내리면 닫힘 */
+/* 그날 창: 손잡이·제목 줄을 끌면 손가락을 따라 높이가 바뀌고, 놓은 높이에서 멈춤.
+   맨 위 가까이(60px 안) 놓거나 빠르게 위로 튕기면 맨 위까지, 절반 높이보다 80px 넘게 아래로 놓거나 빠르게 아래로 튕기면 닫힘.
+   놓은 높이는 다른 칸을 눌러도 그대로, 창을 닫으면 다음엔 다시 절반 */
 (() => {
   let y0 = null,
-    dy = 0;
+    dy = 0,
+    h0 = 0,
+    tr = [];
   document.addEventListener(
     'touchstart',
     e => {
@@ -1718,6 +1727,8 @@ const mevKb = () => document.querySelectorAll('dialog.sheet.kbup[open]').forEach
         top = dg?.open && e.touches.length === 1 && dg.contains(e.target) && !e.target.closest('button, input, label') && t.clientY < dg.getBoundingClientRect().top + 56; /* 창 윗부분(손잡이·제목 줄) */
       y0 = top && !dg.scrollTop ? t.clientY : null;
       dy = 0;
+      h0 = dg?.offsetHeight || 0;
+      tr = y0 == null ? [] : [[e.timeStamp, t.clientY]];
     },
     { passive: true }
   );
@@ -1725,19 +1736,36 @@ const mevKb = () => document.querySelectorAll('dialog.sheet.kbup[open]').forEach
     'touchmove',
     e => {
       if (y0 == null) return;
-      dy = Math.max(0, e.touches[0].clientY - y0);
-      $('mevSheet').style.translate = `0 ${dy}px`;
+      const dg = $('mevSheet');
+      dy = e.touches[0].clientY - y0;
+      tr.push([e.timeStamp, e.touches[0].clientY]);
+      if (tr.length > 6) tr.shift();
+      dg.style.transition = 'none';
+      dg.style.height = `${Math.max(120, Math.min(innerHeight - 8, h0 - dy))}px`;
       e.preventDefault();
     },
     { passive: false }
   );
-  document.addEventListener('touchend', () => {
+  document.addEventListener('touchend', e => {
     if (y0 == null) return;
     const dg = $('mevSheet');
     y0 = null;
-    dg.style.translate = '';
-    if (dy > 70) dg.close();
-    else if (dy && !mCalm()) dg.animate?.([{ translate: `0 ${dy}px` }, { translate: '0 0' }], { duration: 160, easing: 'ease-out' });
+    if (Math.abs(dy) < 4) {
+      dg.style.transition = '';
+      return;
+    }
+    const [t1, p1] = tr[0] || [e.timeStamp, 0],
+      [t2, p2] = tr[tr.length - 1] || [e.timeStamp, 0],
+      v = t2 > t1 ? (p2 - p1) / (t2 - t1) : 0 /* px/ms, 아래가 + */,
+      full = innerHeight - 8,
+      half = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mh')) || 300;
+    let h = Math.max(120, Math.min(innerHeight - 8, h0 - dy));
+    dg.style.transition = '';
+    if (v > 0.9 || (dy > 0 && h < half - 80)) return dg.close();
+    if (v < -0.9 || h > full - 60) h = innerHeight - 8;
+    dg._uh = Math.round(h);
+    dg.style.height = `${dg._uh}px`;
+    if (dg.classList.contains('tall')) document.activeElement?.blur?.(); /* 적는 중에 끌면 자판을 내림 */
   });
 })();
 if (window.visualViewport) {
@@ -1754,6 +1782,21 @@ function openMev(k, ke = k, ed) {
     dg.addEventListener('close', () => {
       dg.style.transform = '';
       dg.style.maxHeight = '';
+      dg.style.height = '';
+      dg.classList.remove('tall');
+      dg._uh = 0;
+      document.body.style.paddingBottom = '';
+      /* 절반 창 때문에 올린 달력을 열기 전 자리로 내린 뒤 밑 여백을 뺌(한 번에 빼면 화면이 튐) */
+      if (document.body.classList.contains('mevhalf')) {
+        const y = dg._y0 ?? 0;
+        if (Math.abs(scrollY - y) > 1 && !mCalm()) {
+          scrollTo({ top: y, behavior: 'smooth' });
+          setTimeout(() => !dg.open && document.body.classList.remove('mevhalf'), 360);
+        } else {
+          scrollTo({ top: y });
+          document.body.classList.remove('mevhalf');
+        }
+      }
     });
     dg.addEventListener('click', e => {
       if ((e.target === dg && Date.now() - (dg._kbAt || 0) > 500) || e.target.closest('#mevClose')) return dg.close(); /* 창이 막 위로 옮겨진 직후의 창 밖 누름은 무시 */
@@ -1855,11 +1898,110 @@ function openMev(k, ke = k, ed) {
   if (ed) dg.dataset.ed = ed;
   else delete dg.dataset.ed;
   drawMev();
-  if (!dg.open) dg.showModal();
+  const half = true; /* 그날 창은 아래쪽 절반만(2026-12-28 정함) */
+  dg.classList.add('half');
+  if (!dg.open) {
+    dg._y0 = scrollY;
+    if (half) {
+      /* 절반 창 높이: 달력 밑 남은 자리만큼(달력 한 달이 다 보이게). 작은 화면은 최소 280, 큰 화면은 화면의 46%까지 */
+      const g = document.querySelector('.mpp:not(.pg2) .mg'),
+        hb = document.querySelector('.hd')?.getBoundingClientRect().bottom || 0,
+        wk = g?.previousElementSibling?.offsetHeight || 0 /* 요일 줄 */,
+        left = g ? innerHeight - hb - wk - g.offsetHeight - 16 : 0;
+      document.documentElement.style.setProperty('--mh', `${Math.round(Math.max(280, Math.min(innerHeight * 0.46, left)))}px`);
+    }
+  }
+  if (!dg.open) dg.show(); /* 절반 창은 뒤 달력을 덮지 않음(다른 칸을 누를 수 있게) */
+  document.body.classList.toggle('mevhalf', half);
   mevMore(dg);
-  if (!ed && !dg.querySelector('.mevl')) $('mevIn').focus(); /* 목록이 있으면 자판을 바로 띄우지 않음(목록이 가려짐) */
+  /* 목록이 있으면 자판을 바로 띄우지 않음(목록이 가려짐). 절반 창은 손가락 기기에서 자판을 바로 띄우지 않음(적는 줄을 누르면 올라옴) */
+  if (!ed && !dg.querySelector('.mevl') && !(half && matchMedia('(pointer: coarse)').matches)) $('mevIn').focus({ preventScroll: half });
+  if (half) mevSee(k);
   mevKb();
 }
+let mTapSel = null; /* 한 번 눌러 고른 칸 */
+function mevHalfClose() {
+  const dg = $('mevSheet');
+  if (dg?.open && dg.classList.contains('half')) dg.close();
+}
+/* 절반 창이 뜨면 달력 전체가 창 위에 보이게 올림(가려진 칸도 바로 누를 수 있게). 달력이 남은 자리보다 크면 고른 칸이 보이게 */
+function mevSee(k) {
+  requestAnimationFrame(() => {
+    const dg = $('mevSheet'),
+      g = document.querySelector('.mpp:not(.pg2) .mg'),
+      c0 = document.querySelector(`.mpp:not(.pg2) .mc[data-go="${k}"]`),
+      c = c0?.closest('.mwk') || c0;
+    if (!dg?.open || !g || !c || dg._uh) return; /* 손으로 높이를 바꿨으면 달력을 밀지 않음 */
+    const top = innerHeight - dg.offsetHeight - 8,
+      hb = document.querySelector('.hd')?.getBoundingClientRect().bottom || 0 /* 위에 붙은 제목·탭 줄 밑 */,
+      gr0 = g.getBoundingClientRect(),
+      wt = g.previousElementSibling?.getBoundingClientRect().top ?? gr0.top /* 요일 줄까지 보이게 */,
+      gr = { top: wt - 4, bottom: gr0.bottom, height: gr0.bottom - wt + 4 },
+      r = c.getBoundingClientRect();
+    let d = 0;
+    if (gr.height <= top - hb) d = gr.bottom > top ? gr.bottom - top : gr.top < hb ? gr.top - hb : 0;
+    else if (r.bottom > top) d = r.bottom - top + 8;
+    else if (r.top < hb) d = r.top - hb - 8;
+    if (Math.abs(d) > 1) scrollBy({ top: d, behavior: mCalm() ? 'auto' : 'smooth' });
+  });
+}
+/* 절반 창: 적는 줄을 누르면 고른 칸의 주를 위 제목 줄 밑까지 올리고, 창은 그 칸 바로 밑부터 화면 끝까지.
+   자판은 창 아래쪽만 덮어서 고른 칸과 적는 줄이 둘 다 보이고, 적는 동안 자리 고정. 자판이 내려가면 다시 절반.
+   이때 창 위 날짜 줄·손잡이는 숨겨 적는 줄이 창 맨 위(고른 칸이 날짜를 보여 줌). 둘 다 안 들어가면 적는 줄을 먼저 */
+function mevTall(dg, on) {
+  if (on === dg.classList.contains('tall')) return;
+  dg.classList.toggle('tall', on);
+  if (!on) {
+    dg.style.height = dg._uh ? `${dg._uh}px` : ''; /* 끌어 둔 높이가 있으면 그 높이로 */
+    document.body.style.paddingBottom = '';
+    if (!dg._uh) mevSee(dg.dataset.k);
+    return;
+  }
+  const hd = document.querySelector('.hd'),
+    c0 = document.querySelector(`.mpp:not(.pg2) .mc[data-go="${dg.dataset.k}"]`),
+    c = c0?.closest('.mwk') || c0 /* 칸 글자가 칸 밖으로 넘칠 수 있어 그 주 줄 전체 */,
+    max = Math.round(innerHeight * 0.56) - 64; /* 적는 줄 밑이 화면 56%(자판 위) 안에 들게 */
+  let top = max;
+  if (c) {
+    document.body.style.paddingBottom = `${innerHeight}px`; /* 칸을 위로 올릴 자리 */
+    scrollBy({ top: c.getBoundingClientRect().top - hd.getBoundingClientRect().bottom - 6, behavior: 'instant' });
+    const r = c.getBoundingClientRect(),
+      hb = hd.getBoundingClientRect().bottom;
+    if (r.top < hb + 2) scrollBy({ top: r.top - hb - 6, behavior: 'instant' }); /* 제목 줄 높이가 바뀌었으면 한 번 더 */
+    top = Math.min(max, Math.round(c.getBoundingClientRect().bottom + 6));
+  }
+  dg.style.height = `${innerHeight - top}px`;
+}
+document.addEventListener('focusin', e => {
+  const dg = $('mevSheet');
+  if (!dg?.open || !dg.classList.contains('half') || !matchMedia('(pointer: coarse)').matches) return;
+  if (!dg.contains(e.target) || !e.target.matches?.(KB_SEL)) return;
+  clearTimeout(dg._tT);
+  /* 누른 손가락의 click이 끝난 뒤 옮김(먼저 옮기면 손가락 밑이 다른 줄이 됨) */
+  dg._tT = setTimeout(() => document.activeElement === e.target && mevTall(dg, true), 60);
+});
+document.addEventListener('focusout', e => {
+  const dg = $('mevSheet');
+  if (!dg?.classList.contains('tall') || !dg.contains(e.target)) return;
+  setTimeout(() => {
+    const ae = document.activeElement;
+    if (!(ae && dg.contains(ae) && ae.matches(KB_SEL))) mevTall(dg, false);
+  }, 150);
+});
+/* 절반 창 밖: 달력 첫 쪽 칸이 아닌 곳을 누르면 닫힘 */
+document.addEventListener(
+  'click',
+  e => {
+    const dg = $('mevSheet');
+    if (!dg?.open || !dg.classList.contains('half') || dg.contains(e.target)) return;
+    if (e.target.closest?.('.mpp:not(.pg2) .mc, dialog[open]')) return;
+    dg.close();
+  },
+  true
+);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') mevHalfClose();
+});
 /* 저장·삭제 뒤: 목록에서 들어왔으면 목록으로, 아니면 닫기 */
 function mevDone(dg) {
   const back = dg.dataset.fromList;
@@ -1915,6 +2057,7 @@ function drawMev() {
   if (dg.open) dg.querySelector('.mevh').focus({ preventScroll: true });
 }
 const setView = v => {
+  mevHalfClose();
   if (v === 'month') mPg = 0;
   view = v;
   save();
