@@ -5653,6 +5653,8 @@ html[lang='ja'] .calG li {
   inset: auto 0 0 0;
   height: var(--mh, clamp(280px, 46dvh, 520px));
   max-height: calc(100dvh - 8px - env(safe-area-inset-top));
+  overflow-y: auto; /* 고치기 내용이 창보다 길면 창 안에서 스크롤 */
+  overscroll-behavior: contain;
   z-index: 60;
   box-shadow: 0 -1px 0 color-mix(in srgb, var(--ink) 10%, transparent), 0 -10px 28px rgba(0, 0, 0, 0.1);
   transition: height 0.22s var(--ease);

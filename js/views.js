@@ -1785,6 +1785,7 @@ function openMev(k, ke = k, ed) {
       dg.style.height = '';
       dg.classList.remove('tall');
       dg._uh = 0;
+      dg._ty = null;
       document.body.style.paddingBottom = '';
       /* 절반 창 때문에 올린 달력을 열기 전 자리로 내린 뒤 밑 여백을 뺌(한 번에 빼면 화면이 튐) */
       if (document.body.classList.contains('mevhalf')) {
@@ -1954,9 +1955,12 @@ function mevTall(dg, on) {
   if (!on) {
     dg.style.height = dg._uh ? `${dg._uh}px` : ''; /* 끌어 둔 높이가 있으면 그 높이로 */
     document.body.style.paddingBottom = '';
-    if (!dg._uh) mevSee(dg.dataset.k);
+    if (dg._ty != null) scrollTo({ top: dg._ty, behavior: 'instant' }); /* 달력은 적기 전 자리로 */
+    else if (!dg._uh) mevSee(dg.dataset.k);
+    dg._ty = null;
     return;
   }
+  dg._ty = scrollY;
   const hd = document.querySelector('.hd'),
     c0 = document.querySelector(`.mpp:not(.pg2) .mc[data-go="${dg.dataset.k}"]`),
     c = c0?.closest('.mwk') || c0 /* 칸 글자가 칸 밖으로 넘칠 수 있어 그 주 줄 전체 */,
@@ -1972,10 +1976,19 @@ function mevTall(dg, on) {
   }
   dg.style.height = `${innerHeight - top}px`;
 }
+/* 적는 줄을 손가락으로 직접 눌렀을 때만 올림(다시 그리기·고치기로 바뀔 때 저절로 초점이 가도 높이는 그대로) */
+document.addEventListener(
+  'touchstart',
+  e => {
+    const dg = $('mevSheet');
+    if (dg?.open && dg.contains(e.target) && e.target.matches?.(KB_SEL)) dg._tapIn = Date.now();
+  },
+  { capture: true, passive: true }
+);
 document.addEventListener('focusin', e => {
   const dg = $('mevSheet');
   if (!dg?.open || !dg.classList.contains('half') || !matchMedia('(pointer: coarse)').matches) return;
-  if (!dg.contains(e.target) || !e.target.matches?.(KB_SEL)) return;
+  if (!dg.contains(e.target) || !e.target.matches?.(KB_SEL) || Date.now() - (dg._tapIn || 0) > 1000) return;
   clearTimeout(dg._tT);
   /* 누른 손가락의 click이 끝난 뒤 옮김(먼저 옮기면 손가락 밑이 다른 줄이 됨) */
   dg._tT = setTimeout(() => document.activeElement === e.target && mevTall(dg, true), 60);
