@@ -54,9 +54,10 @@ def store(data):
 class App:
     """빈 기기(또는 미리 넣은 저장값)로 셈셈을 엶. 페이지 오류를 모아 둠."""
 
-    def __init__(self, browser, url, stored=None, extra=None):
-        self.ctx = browser.new_context(viewport={'width': 390, 'height': 844}, locale='ko-KR',
-                                       timezone_id='Asia/Seoul', accept_downloads=True)
+    def __init__(self, browser, url, stored=None, extra=None, ctx=None, before=''):
+        # ctx를 주면 같은 브라우저의 다른 탭(저장소를 같이 씀). before는 앱보다 먼저 돌릴 코드
+        self.ctx = ctx or browser.new_context(viewport={'width': 390, 'height': 844}, locale='ko-KR',
+                                              timezone_id='Asia/Seoul', accept_downloads=True)
         self.pg = self.ctx.new_page()
         self.errs = []
         self.pg.on('pageerror', lambda e: self.errs.append(str(e)[:200]))
@@ -67,7 +68,7 @@ class App:
             init += f"if(!sessionStorage.getItem('ci.seeded')){{localStorage.setItem({json.dumps(KEY)},{json.dumps(store(stored))});sessionStorage.setItem('ci.seeded','1')}}"
         for k, v in (extra or {}).items():
             init += f"localStorage.setItem({json.dumps(k)},{json.dumps(store(v))});"
-        init += "}catch(e){}"
+        init += "}catch(e){}" + before
         self.pg.add_init_script(init)
         self.pg.goto(url)
         self.pg.wait_for_timeout(400)
@@ -354,13 +355,258 @@ def t_roundtrip(b, url):
     a.close()
 
 
+# ---------- 5. 여러 탭 ----------
+D1, D2 = '2026-12-01', '2026-12-02'
+
+
+def tabs(b, url, stored=None, extra=None):
+    """같은 저장소를 쓰는 두 탭"""
+    x = App(b, url, stored, extra)
+    return x, App(b, url, ctx=x.ctx)
+
+
+def memo(a, day, text):
+    """그날로 가서 하루 메모 칸에 직접 적음"""
+    a.ev(f"sel='{day}';view='day';render()")
+    a.pg.click('#dmemo')
+    a.pg.fill('#dmemo', text)
+    a.pg.keyboard.press('Enter')
+    a.pg.wait_for_timeout(100)
+
+
+def t_tabs(b, url):
+    print('[여러 탭: 기록이 서로 안 덮임]')
+    x, y = tabs(b, url, {'items': [item(1, title='장 보기'), item(2, title='빨래')]})
+    memo(x, D1, 'A 메모')
+    memo(y, D2, 'B 메모')
+    y.pg.wait_for_timeout(300)
+    check('두 탭에서 다른 날 메모를 적으면 둘 다 남음', (x.saved().get('dmemos') or {}) == {D1: 'A 메모', D2: 'B 메모'},
+          str(x.saved().get('dmemos')))
+    x.pg.wait_for_timeout(1200)
+    check('다른 탭에서 적은 것이 새로 고침 없이 이 탭에도 보임', x.ev(f"dmemos['{D2}']") == 'B 메모' and y.ev(f"dmemos['{D1}']") == 'A 메모')
+    # 지운 것이 되살아나지 않음
+    x.ev("items=items.filter(i=>i.id!=='ci1');save();render()")
+    y.ev("items.push({id:'n2',type:'td',date:'" + TODAY + "',start:600,end:600,title:'새 일',cat:'c1',done:false,parent:null});save();render()")
+    x.pg.wait_for_timeout(900)
+    ids = sorted(i['id'] for i in x.saved()['items'])
+    check('한 탭에서 지운 할 일이 다른 탭 저장으로 되살아나지 않음', ids == ['ci2', 'n2'], ','.join(ids))
+    # 같은 할 일의 다른 칸을 각자 고침
+    x.ev("items.find(i=>i.id==='ci2').done=true;save()")
+    y.ev("items.find(i=>i.id==='ci2').title='이불 빨래';save()")
+    x.pg.wait_for_timeout(900)
+    i2 = next(i for i in x.saved()['items'] if i['id'] == 'ci2')
+    check('같은 할 일을 한 탭은 체크, 다른 탭은 이름 고침 → 둘 다 남음', i2['done'] and i2['title'] == '이불 빨래', str(i2))
+    check('여러 탭 시험 중 오류 없음', not x.errs + y.errs, '; '.join(x.errs + y.errs))
+    x.close()
+
+
+def t_tabs_race(b, url):
+    print('[여러 탭: 같은 순간 저장]')
+    x, y = tabs(b, url, {'items': [item(1)]})
+    # y가 x의 저장을 미처 못 본 채 저장하는 상황을 그대로 만듦(읽을 때 옛 글을 돌려줌)
+    y.ev(f"window.old=localStorage.getItem('{KEY}')")
+    x.ev(f"dmemos['{D1}']='A';save()")
+    y.ev("(()=>{const g=Storage.prototype.getItem;Storage.prototype.getItem=()=>window.old;"
+         f"dmemos['{D2}']='B';save();Storage.prototype.getItem=g}})()")
+    x.pg.wait_for_timeout(1500)
+    check('같은 순간에 저장해 덮인 메모도 곧 다시 저장됨', x.saved().get('dmemos') == {D1: 'A', D2: 'B'}, str(x.saved().get('dmemos')))
+    y.pg.wait_for_timeout(600)
+    check('두 탭이 같은 기록으로 맞춰짐', x.ev('JSON.stringify(dmemos)') == y.ev('JSON.stringify(dmemos)'))
+    # 두 탭이 같은 때에 여러 번 저장
+    js = """(me)=>new Promise(r=>{const t=Math.ceil(performance.timeOrigin+performance.now())+400;let n=0;
+      const f=()=>{inbox.push({id:me+n,title:me+n,done:false});save();++n<15?setTimeout(f,40):r(1)};setTimeout(f,400)})"""
+    x.ev(f"window.p=({js})('x');0")
+    y.ev(f"window.p=({js})('y');0")
+    x.pg.wait_for_timeout(2600)
+    n = len(x.saved()['inbox'])
+    check('두 탭이 40ms마다 15번씩 저장해도 30개가 다 남음', n == 30, f'{n}개')
+    a = x.ev(f"localStorage.getItem('{KEY}')")
+    x.pg.wait_for_timeout(1200)
+    check('맞춘 뒤에는 두 탭이 서로 저장을 되풀이하지 않음', a == x.ev(f"localStorage.getItem('{KEY}')"))
+    # 두 탭이 같은 반복을 각자 만들어도 두 개가 안 됨
+    s = "series.push({sid:'sr1',type:'td',title:'물',start:600,end:600,cat:'c1',star:false,r:'d',from:'" + TODAY + "',skip:[]})"
+    x.ev(s + ';save()')
+    y.pg.wait_for_timeout(900)
+    y.ev(f"window.old=localStorage.getItem('{KEY}')")
+    x.ev('genSeries();save()')
+    y.ev("(()=>{const g=Storage.prototype.getItem;Storage.prototype.getItem=()=>window.old;genSeries();save();Storage.prototype.getItem=g})()")
+    x.pg.wait_for_timeout(1500)
+    L = [i['date'] for i in x.saved()['items'] if i.get('sid') == 'sr1']
+    check('두 탭이 같은 반복 할 일을 만들어도 하루에 하나', len(L) == len(set(L)) == 91, f'{len(L)}개, 날짜 {len(set(L))}개')
+    check('같은 순간 저장 시험 중 오류 없음', not x.errs + y.errs, '; '.join(x.errs + y.errs))
+    x.close()
+
+
+def t_tabs_open(b, url):
+    print('[여러 탭: 창을 열어 둔 채]')
+    x, y = tabs(b, url, {'items': [item(1, typ='ev', start=600, end=660, title='회의'), item(2, title='자료', parent='ci1')]})
+    x.ev("openSheet(items.find(i=>i.id==='ci1'))")
+    x.pg.fill('#fT', '팀 회의')
+    y.ev("items=items.filter(i=>i.id!=='ci1');items.forEach(i=>i.parent=null);"
+         f"dmemos['{D1}']='B';save();render()")
+    x.pg.wait_for_timeout(700)
+    check('고치는 중에는 적던 글이 그대로', x.ev("$('sheet').open&&$('fT').value") == '팀 회의')
+    x.pg.click('#form button[type=submit]')
+    x.pg.wait_for_timeout(900)
+    s = x.saved()
+    check('다른 탭에서 지운 일정을 고쳐 저장하면 고친 것이 남고 다른 탭 메모도 남음',
+          any(i['title'] == '팀 회의' for i in s['items']) and s['dmemos'].get(D1) == 'B', str(s['items'])[:200])
+    # 캘린더에서 가져온 것 되돌리기가 다른 탭 기록까지 지우지 않음
+    y.pg.wait_for_timeout(900)
+    x.ev("cinOpen.onclick&&cinOpen.onclick();$('cinSheet').open||$('cinSheet').showModal();"
+         f"$('cinA').value='{TODAY}';$('cinB').value='2026-12-31';cinSet('2026-12-03 10:00 | 2026-12-03 11:00 | 가져온 일정')")
+    y.ev("items.push({id:'yy',type:'td',date:'" + TODAY + "',start:700,end:700,title:'다른 탭 것',cat:'c1',done:false,parent:null});save()")
+    x.pg.wait_for_timeout(300)
+    got = x.ev("!$('cinGo').hidden")
+    if got:
+        x.ev("$('cinGo').click()")
+        n = len([i for i in x.saved()['items'] if i.get('cal')])
+        x.ev("$('cinUn').click()")
+        ids = [i['id'] for i in x.saved()['items']]
+        check('가져온 일정을 되돌려도 다른 탭에서 적은 것은 남음', n == 1 and 'yy' in ids and not [i for i in x.saved()['items'] if i.get('cal')], f'{n} {ids}')
+    else:
+        check('가져온 일정을 되돌려도 다른 탭에서 적은 것은 남음', False, '붙여넣기 글을 못 읽음: ' + x.ev("$('cinInfo').textContent"))
+    x.ev("$('cinSheet').close()")
+    # 수면 시간도 날마다 따로 합쳐짐
+    x.pg.wait_for_timeout(900)
+    x.ev(f"slp.days={{...slp.days,'{D1}':{{bed:60}}}};saveSlp()")
+    y.ev(f"slp.days={{...slp.days,'{D2}':{{wake:600}}}};saveSlp()")
+    x.pg.wait_for_timeout(300)
+    d = json.loads(x.ev("localStorage.getItem('daytl.slp')"))['days']
+    check('두 탭에서 다른 날 수면 시간을 고치면 둘 다 남음', d == {D1: {'bed': 60}, D2: {'wake': 600}}, str(d))
+    # 저장소 글이 깨지면 빈 기록으로 보지 않음
+    y.ev(f"localStorage.setItem('{KEY}','{{깨진')")
+    x.pg.wait_for_timeout(900)
+    check('저장소 글이 깨져도 열려 있는 탭의 기록은 그대로', x.ev("items.some(i=>i.title==='팀 회의')"))
+    y.ev(f"localStorage.setItem('{KEY}','{{}}')")
+    x.pg.wait_for_timeout(900)
+    check('저장소 글의 모양이 틀려도 빈 기록으로 바뀌지 않음', x.ev("items.some(i=>i.title==='팀 회의')"))
+    check('창을 연 채 여러 탭 시험 중 오류 없음', not x.errs + y.errs, '; '.join(x.errs + y.errs))
+    x.close()
+
+
+# ---------- 6. 백업 불러오기 실패 ----------
+def t_restore_fail(b, url):
+    print('[예외: 백업 불러오기 저장 실패]')
+    keep = {'items': [item(1, title='지금 기록')], 'dmemos': {TODAY: '지금 메모'}}
+    slp0 = {'mode': 'fold', 'bed': 1380, 'wake': 450, 'days': {}}
+    bk = tmpjson({'app': 'daytl', 'v': 1, 'items': [item(9, title='백업 기록')], 'dmemos': {D1: '백업 메모'},
+                  'slp': {'mode': 'fold', 'bed': 60, 'wake': 600, 'days': {D1: {'bed': 90}}}})
+    fail = ("(()=>{const f=Storage.prototype.setItem;window.fix=()=>{Storage.prototype.setItem=f};"
+            "Storage.prototype.setItem=function(k,v){if(%s)throw new DOMException('full','QuotaExceededError');return f.call(this,k,v)}})()")
+    for nm, cond in [('기록만 저장 실패', "k==='daytl.v8'"), ('수면만 저장 실패', "k==='daytl.slp'"), ('둘 다 저장 실패', 'true')]:
+        for btn, how in [('#bkReplace', '바꾸기'), ('#bkMerge', '합치기')]:
+            a = App(b, url, keep)
+            a.ev(f"localStorage.setItem('daytl.slp',{json.dumps(json.dumps(slp0))})")
+            a.pg.reload()
+            a.pg.wait_for_timeout(250)
+            was = a.ev(f"[localStorage.getItem('{KEY}'),localStorage.getItem('daytl.slp')]")
+            a.open_backup()
+            a.load_file(bk)
+            a.ev(fail % cond)
+            a.pg.click(btn)
+            if btn == '#bkReplace':
+                a.pg.click(btn)
+            a.pg.wait_for_timeout(150)
+            info = a.ev("$('bkInfo').textContent")
+            now = a.ev(f"[localStorage.getItem('{KEY}'),localStorage.getItem('daytl.slp')]")
+            mem = a.ev('[items.map(i=>i.title).join(),slp.bed,JSON.stringify(dmemos)]')
+            ok = ('바꿨' not in info and '합쳤' not in info and '안 됨' in info)
+            check(f'{nm}({how}): 성공했다고 하지 않고 안 됐다고 알림', ok, info)
+            check(f'{nm}({how}): 저장돼 있던 기록·수면이 그대로', [json.loads(z) for z in now] == [json.loads(z) for z in was], str(now)[:200])
+            check(f'{nm}({how}): 화면의 기록도 그대로', mem == ['지금 기록', 1380, json.dumps({TODAY: '지금 메모'}, ensure_ascii=False, separators=(',', ':'))], str(mem))
+            if cond == 'true':
+                a.ev('fix()')
+                a.pg.click(btn)
+                if btn == '#bkReplace':
+                    a.pg.click(btn)
+                a.pg.wait_for_timeout(150)
+                T = sorted(i['title'] for i in a.saved()['items'])
+                check(f'자리가 생긴 뒤 다시 누르면 불러와짐({how})', '백업 기록' in T and ('지금 기록' in T) == (how == '합치기'), str(T))
+            check(f'{nm}({how}): 오류 없음', not a.errs, '; '.join(a.errs))
+            a.close()
+
+
+# ---------- 7. 모두 지우기 ----------
+def t_clear(b, url):
+    print('[모두 지우기: 남는 기록 없음]')
+    x, y = tabs(b, url)
+    x.ev("localStorage.setItem('kirok.v1','다른 앱 기록');localStorage.setItem('daytl.rcz2','58')")
+    x.ev("items.push({id:'z1',type:'ev',date:'" + TODAY + "',start:600,end:660,title:'비밀일정',cat:'cz',cal:'zz.1',done:false,parent:null});"
+         "inbox.push({id:'z2',title:'비밀덤프',done:false});memos['2026-11-23']='비밀주간';dmemos['" + TODAY + "']='비밀하루';"
+         "mevs['" + D1 + "']=['비밀한달'];mrng.push({s:'" + D1 + "',e:'" + D2 + "',t:'비밀기간'});cats.push({id:'cz',name:'비밀분류',p:'dots'});"
+         "series.push({sid:'zs',type:'td',title:'비밀반복',start:1,end:1,cat:'c1',star:false,r:'d',from:'" + TODAY + "',skip:[]});genSeries();"
+         "rest['" + D2 + "']=true;slp={mode:'off',bed:77,wake:88,days:{'" + D1 + "':{bed:99}}};saveSlp();save();render()")
+    x.pg.click('[data-v=week]')
+    x.pg.click('section:not([hidden]) .rcb')
+    x.pg.wait_for_timeout(300)
+    x.pg.keyboard.press('Escape')
+    y.pg.wait_for_timeout(900)
+    x.pg.click('#mgOpen')
+    x.pg.click('.clr')
+    x.pg.click('.clr')
+    x.pg.wait_for_timeout(300)
+
+    def left(a):
+        return a.ev("JSON.stringify(Object.entries(localStorage))+JSON.stringify([items,inbox,memos,dmemos,mevs,mrng,cats,series,rest,slp,cinUndo,bkData])")
+    s = left(x)
+    check('저장소와 메모리에 적은 글이 하나도 안 남음', '비밀' not in s, s[:300])
+    z = json.loads(x.ev("localStorage.getItem('daytl.slp')"))
+    check('날짜별·기본 수면 시간이 처음 값으로', z == {'mode': 'off', 'bed': 1410, 'wake': 420} or z == {'mode': 'off', 'bed': 1410, 'wake': 420, 'days': {}}, str(z))
+    check('쉬는 날·분류도 처음으로', x.saved()['rest'] == {} and [c['name'] for c in x.saved()['cats']] == ['기본'], str(x.saved()['cats']))
+    check('영수증 그림도 화면 뒤에 안 남음', x.ev("document.querySelectorAll('#rcw img,#prt img').length") == 0)
+    check('다른 앱의 저장 값과 용지 설정은 그대로', x.ev("[localStorage.getItem('kirok.v1'),localStorage.getItem('daytl.rcz2')]") == ['다른 앱 기록', '58'])
+    y.pg.wait_for_timeout(900)
+    y.ev(f"dmemos['{D1}']='새 메모';save()")
+    s = left(y)
+    check('열려 있던 다른 탭이 저장해도 지운 기록이 되살아나지 않음', '비밀' not in s and '새 메모' in s, s[:300])
+    x.pg.reload()
+    x.pg.wait_for_timeout(300)
+    x.open_backup()
+    x.ev('navigator.canShare=undefined')
+    with x.pg.expect_download() as d:
+        x.pg.click('#bkOut')
+    path = tmpjson(None, raw='')
+    d.value.save_as(path)
+    raw = open(path, encoding='utf-8').read()
+    check('지운 뒤 만든 백업 파일에도 지운 기록이 없음', '비밀' not in raw and '"bed": 77' not in raw and '"bed": 99' not in raw)
+    check('모두 지우기 시험 중 오류 없음', not x.errs + y.errs, '; '.join(x.errs + y.errs))
+    x.close()
+
+
+# ---------- 8. 저장소가 막힌 브라우저 ----------
+def t_blocked(b, url):
+    print('[예외: 저장소가 막힘]')
+    deny = "throw new DOMException('denied','SecurityError')"
+    for nm, code in [('저장소에 손도 못 댐', f"Object.defineProperty(window,'localStorage',{{get(){{{deny}}}}});"),
+                     ('읽기·쓰기가 막힘', f"for(const k of ['getItem','setItem','removeItem'])Storage.prototype[k]=()=>{{{deny}}};"),
+                     ('쓰기만 막힘', f"Storage.prototype.setItem=()=>{{{deny}}};")]:
+        a = App(b, url, before=code)
+        check(f'{nm}: 앱이 열리고 켤 때 오류 없음', not a.errs, '; '.join(a.errs))
+        try:
+            warn = a.ev("!!$('noSave')")
+            a.ev("$('introSheet').open&&$('introSheet').close()")
+            memo(a, TODAY, '메모')
+            a.views()
+            bad = a.receipts()
+            a.pg.click('[data-v=day]')
+            ok = a.ev(f"dmemos['{TODAY}']") == '메모' and not bad
+        except Exception as e:
+            warn, ok = False, False
+            a.errs.append(str(e).splitlines()[0][:120])
+        check(f'{nm}: 켤 때부터 "저장 안 됨" 알림', warn)
+        check(f'{nm}: 적기·네 화면·영수증이 됨', ok and not a.errs, '; '.join(a.errs))
+        a.close()
+
+
 def main():
     file_checks()
     srv, url = serve()
     chrome = os.environ.get('CHROME') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None)
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=chrome) if chrome else p.chromium.launch()
-        for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip]:
+        for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
+                  t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked]:
             try:
                 t(b, url)
             except Exception as e:

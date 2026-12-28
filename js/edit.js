@@ -521,7 +521,24 @@ document.addEventListener('click', e => {
     mevs = {};
     mrng = [];
     sample = false;
-    save();
+    /* 직접 만든 분류 이름과 수면 시간(날짜별·기본)도 기록이라 처음 상태로. 수면 띠 표시/끄기는 화면 설정이라 그대로 */
+    cats = [{ id: 'c1', name: _t('기본'), p: 'line' }];
+    slp = { ...SLP0, mode: slp.mode };
+    /* 화면 뒤에 남아 있던 것: 가져온 캘린더 글·되돌리기, 고른 백업, 적다 만 글, 영수증 그림 */
+    cinSrc = cinNow = cinUndo = bkData = null;
+    editId = null;
+    draftSubs = [];
+    ['fT', 'subI', 'cinT', 'dpi'].forEach(id => $(id) && ($(id).value = ''));
+    ['cinL', 'subs', 'rcw', 'prt', 'mevSheet', 'bkAskT'].forEach(id => $(id) && ($(id).innerHTML = ''));
+    $('mUndo')?.remove();
+    /* 통째로 바꿔 저장. 안 되면 저장돼 있던 글을 먼저 지우고 한 번 더 */
+    if (!saveBoth(true)) {
+      try {
+        [KEY, SKEY].forEach(k => localStorage.removeItem(k));
+      } catch (_) {}
+      saveSlp(true);
+      save(true);
+    }
     render();
   }
 });

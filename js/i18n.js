@@ -366,6 +366,10 @@ const TR = {
     'バックアップファイルではありません。バックアップ保存で作った .json ファイルを選んでください。'
   ],
   ' · 합쳤어요': [' · merged', ' · 統合しました'],
+  '불러오기 안 됨 · 저장 공간이 찼거나 막힘. 지금 기록은 그대로': [
+    'Not restored · Storage is full or blocked. Your current records are unchanged',
+    '復元できません · 保存容量がいっぱいか、使えない状態。今の記録はそのまま'
+  ],
   ' · 바꿨어요': [' · replaced', ' · 置き換えました'],
   백업: ['backup', 'backup'],
   '수면 시간': ['Sleep time', '睡眠時間'],

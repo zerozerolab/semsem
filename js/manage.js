@@ -137,6 +137,12 @@ const bkApply = merge => {
   if (!bkData) return;
   const o = cleanAll(bkData),
     os = cleanSlp(bkData.slp);
+  /* 다른 탭에서 바뀐 것까지 놓고 시작. before: 저장이 안 되면 되돌릴 지금 기록 */
+  try {
+    tabIn(KEY);
+    tabIn(SKEY);
+  } catch (_) {}
+  const before = JSON.stringify([stNow(), slp]);
   if (merge) {
     /* 지금 기록에 없는 것만 더함. 같은 것이 있으면 지금 기록을 그대로 둠 */
     const by = (a, b, k) => {
@@ -197,12 +203,17 @@ const bkApply = merge => {
     if (os) slp = os;
   }
   sample = false;
-  bkData = null;
-  if (os) {
-    saveSlp();
-    slpUI();
+  if (!saveBoth(!merge)) {
+    /* 저장이 안 됐으면 지금 기록을 그대로 두고, 고른 파일도 남겨 다시 누를 수 있게 */
+    const [st, sl] = JSON.parse(before);
+    ({ items, sample, inbox, memos, dmemos, mevs, mrng, cats, series, rest } = st);
+    slp = sl;
+    render();
+    $('bkInfo').textContent = _t('불러오기 안 됨 · 저장 공간이 찼거나 막힘. 지금 기록은 그대로');
+    return;
   }
-  save();
+  bkData = null;
+  slpUI();
   render();
   $('bkAsk').hidden = true;
   bkInfo();

@@ -25,7 +25,11 @@ let cats = [{ id: 'c1', name: _t('기본'), p: 'line' }];
 const $ = id => document.getElementById(id);
 /* 중요 표시 모양: 관리에서 고름 (점 / 선 별 / 검은 별, 2026-12-25). 이 기기에만 저장 */
 const IMPS = { dot: '•', line: '☆', star: '★' };
-let impMk = IMPS[localStorage.getItem('semsem.imp')] ? localStorage.getItem('semsem.imp') : 'line';
+let impMk = 'line';
+try {
+  const v = localStorage.getItem('semsem.imp');
+  if (IMPS[v]) impMk = v;
+} catch (_) {}
 const impC = () => IMPS[impMk];
 const nm = i => i.title + (i.star ? ' ' + impC() : '');
 const esc = s =>
@@ -350,9 +354,13 @@ let inbox = [],
   mrng = [],
   view = 'day',
   dumpOpen = false;
-let slp = { mode: 'fold', bed: 1410, wake: 420 };
+const SKEY = 'daytl.slp',
+  SLP0 = { mode: 'fold', bed: 1410, wake: 420 };
+let slp = { ...SLP0 },
+  slpRaw = null; /* 켤 때 저장소에서 읽은 글 그대로(여러 탭 합치기의 첫 기준) */
 try {
-  const o = JSON.parse(localStorage.getItem('daytl.slp') || 'null');
+  slpRaw = localStorage.getItem(SKEY);
+  const o = JSON.parse(slpRaw || 'null');
   if (o) slp = { ...slp, ...o };
 } catch (_) {}
 if (slp.mode === 'shade') slp.mode = 'fold';
@@ -378,13 +386,9 @@ const cleanSlp = o => {
   });
   return { mode: o.mode === 'off' ? 'off' : 'fold', bed: m(o.bed) ?? 1410, wake: m(o.wake) ?? 420, days };
 };
-const saveSlp = () => {
-  try {
-    localStorage.setItem('daytl.slp', JSON.stringify(slp));
-  } catch (_) {}
-};
+let keyRaw = null;
 try {
-  const raw = localStorage.getItem(KEY);
+  const raw = (keyRaw = localStorage.getItem(KEY));
   if (raw) {
     const o = JSON.parse(raw),
       c = cleanAll(o);
@@ -401,13 +405,290 @@ try {
     view = ['day', 'clock', 'week', 'month'].includes(o.view) ? o.view : 'day';
   }
 } catch (_) {}
-const save = () => {
+/* ---------- 여러 탭: 저장 전에 다른 탭이 바꾼 것을 먼저 합침 ----------
+   기준(이 탭이 마지막으로 본 저장 글) · 이 탭의 지금 기록 · 저장소의 지금 기록, 셋을 견줘서
+   한쪽만 바꾼 것은 바꾼 쪽을 따름(지운 것도 지운 대로). 둘 다 같은 것을 바꿨으면 나중에 한 쪽을 따름:
+   저장할 때는 이 탭(mine), 다른 탭이 저장했다는 알림을 받았을 때는 저장소.
+   못 읽는 저장 글은 '빈 기록'으로 보지 않고 합치지 않음. */
+const eqJ = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const srtO = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
+const stNow = () => ({ items, sample, inbox, memos, dmemos, mevs, mrng, view, cats, series, rest });
+/* 견주기 좋게 같은 모양으로 */
+const canonAll = o => {
+  const c = cleanAll(JSON.parse(JSON.stringify(o)));
+  ['memos', 'dmemos', 'mevs', 'rest'].forEach(k => (c[k] = srtO(c[k])));
+  return { ...c, sample: !!o.sample };
+};
+const canonSlp = o => {
+  const c = cleanSlp(o);
+  return { ...c, days: srtO(c.days) };
+};
+/* 하나짜리 값: 한쪽만 바뀌었으면 그쪽, 둘 다 바뀌었으면 합치는 법(f), 없으면 나중 쪽 */
+const mix = (b, m, t, mine, f) =>
+  eqJ(m, t) || eqJ(m, b) ? t : eqJ(t, b) ? m : f && m !== undefined && t !== undefined ? f(b, m, t, mine) : mine ? m : t;
+const M_TIME = ['type', 'date', 'start', 'end', 'parent']; /* 같이 움직이는 값: 섞지 않고 한쪽 것으로 */
+const mixRec = (b, m, t, mine) => {
+  const o = {},
+    pick = L => mix(L.map(k => b?.[k] ?? null), L.map(k => m[k] ?? null), L.map(k => t[k] ?? null), mine),
+    tm = 'date' in m && pick(M_TIME);
+  new Set([...Object.keys(t), ...Object.keys(m)]).forEach(k => {
+    const i = tm ? M_TIME.indexOf(k) : -1,
+      v = i >= 0 ? tm[i] : k === 'skip' ? [...new Set([...t[k], ...m[k]])] : mix(b?.[k], m[k], t[k], mine);
+    if (v !== undefined) o[k] = v;
+  });
+  return o;
+};
+const mixMap = f => (b, m, t, mine) => {
+  const o = {};
+  new Set([...Object.keys(t), ...Object.keys(m)]).forEach(k => {
+    const v = mix(b[k], m[k], t[k], mine, f);
+    if (v !== undefined) o[k] = v;
+  });
+  return srtO(o);
+};
+/* 목록: 순서는 저장소 것을 따르고, 이 탭에만 새로 있는 것은 뒤에 */
+const mixList = id => (b, m, t, mine) => {
+  const by = L => new Map(L.map(x => [x[id], x])),
+    B = by(b),
+    M = by(m),
+    N = by(t),
+    out = [];
+  [...N.keys(), ...[...M.keys()].filter(k => !N.has(k))].forEach(k => {
+    const v = mix(B.get(k), M.get(k), N.get(k), mine, mixRec);
+    if (v !== undefined) out.push(v);
+  });
+  return out;
+};
+/* 번호가 없는 목록(한달 일정): 내용이 같은 것끼리 짝지음 */
+const mixBag = (b = [], m, t, mine) => {
+  const tag = L => {
+    const n = {};
+    return L.map(x => {
+      const j = JSON.stringify(x);
+      n[j] = (n[j] || 0) + 1;
+      return { j: j + n[j], x };
+    });
+  };
+  return mixList('j')(tag(b), tag(m), tag(t), mine).map(o => o.x);
+};
+const mixAll = (b, m, t, mine) => {
+  const w = (k, f) => mix(b[k], m[k], t[k], mine, f),
+    o = {
+      items: w('items', mixList('id')),
+      sample: w('sample'),
+      inbox: w('inbox', mixList('id')),
+      memos: w('memos', mixMap()),
+      dmemos: w('dmemos', mixMap()),
+      mevs: w('mevs', mixMap(mixBag)),
+      mrng: w('mrng', mixBag),
+      cats: w('cats', mixList('id')),
+      series: w('series', mixList('sid')),
+      rest: w('rest', mixMap())
+    };
+  if (!o.cats.length) o.cats = mine ? m.cats : t.cats;
+  if (eqJ(o.items, m.items) && eqJ(o.series, m.series)) return o;
+  /* 반복으로 만든 할 일은 탭마다 번호가 달라서: 같은 반복 · 같은 날이면 하나만. 반복이 끝났거나 지운 날이면 뺌 */
+  const rk = i => i.sid + '|' + i.date,
+    had = new Set([...b.items, ...t.items].map(i => i.id)),
+    own = new Map(t.items.filter(i => i.sid).map(i => [rk(i), i.id])),
+    re = {};
+  o.items = o.items.filter(i => {
+    if (!i.sid || i.done || had.has(i.id)) return true;
+    if (own.has(rk(i))) {
+      re[i.id] = own.get(rk(i));
+      return false;
+    }
+    const r = o.series.find(x => x.sid === i.sid);
+    return !!r && (!r.until || i.date <= r.until) && !r.skip.includes(i.date);
+  });
+  const ids = new Set(o.items.map(i => i.id));
+  o.items.forEach(i => {
+    if (i.parent && !ids.has(i.parent)) i.parent = re[i.parent] || null; /* 품고 있던 일정이 없어졌으면 혼자 있는 할 일로 */
+  });
+  return o;
+};
+/* 합친 것을 이 탭에 넣음. 같은 항목은 같은 객체를 그대로 씀(끌고 있던 것·열어 둔 창이 안 끊기게) */
+let syncN = 0;
+const putBack = (cur, next, id) => {
+  const by = new Map(cur.map(x => [x[id], x]));
+  return next.map(n => {
+    const x = by.get(n[id]);
+    if (!x) return n;
+    Object.keys(x).forEach(k => k in n || delete x[k]);
+    return Object.assign(x, n);
+  });
+};
+const adoptAll = o => {
+  const ed = $('sheet').open && editId && !o.items.some(i => i.id === editId) && items.find(i => i.id === editId);
+  items = putBack(items, o.items, 'id');
+  if (ed) items.push(ed); /* 지금 고치는 창에 열려 있는 것은 창을 닫을 때까지 둠 */
+  inbox = putBack(inbox, o.inbox, 'id');
+  cats = putBack(cats, o.cats, 'id');
+  series = putBack(series, o.series, 'sid');
+  ({ sample, memos, dmemos, mevs, mrng, rest } = o);
+  syncN++;
+  const u = $('mUndo'); /* 되돌리기는 옛 기록을 통째로 되살리므로, 다른 탭 것이 섞인 뒤에는 거둠 */
+  if (u) u.hidden = true;
+};
+const jsonOr = raw => {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ items, sample, inbox, memos, dmemos, mevs, mrng, view, cats, series, rest }));
-    saveWarn(false);
+    return JSON.parse(raw);
   } catch (_) {
-    saveWarn(true);
+    return null;
   }
+};
+const RACE = 1500; /* ms. 방금 저장한 것은 다른 탭이 못 보고 덮었을 수 있어서, 이 동안은 그 저장 전을 기준으로 견줌 */
+const TABS = {
+  [KEY]: {
+    seen: keyRaw,
+    zero: canonAll({ cats: [{ id: 'c1', name: _t('기본'), p: 'line' }] }),
+    read: raw => {
+      const o = jsonOr(raw);
+      return o && Array.isArray(o.items) ? canonAll(o) : null;
+    },
+    now: () => canonAll(stNow()),
+    text: () => JSON.stringify(stNow()),
+    mix: mixAll,
+    put: adoptAll
+  },
+  [SKEY]: {
+    seen: slpRaw,
+    zero: canonSlp(SLP0),
+    read: raw => {
+      const o = jsonOr(raw);
+      return o && typeof o === 'object' ? canonSlp(o) : null;
+    },
+    now: () => canonSlp(slp),
+    text: () => JSON.stringify(slp),
+    mix: (b, m, t, mine) => {
+      const o = mixRec({ ...b, days: 0 }, { ...m, days: 0 }, { ...t, days: 0 }, mine);
+      return { ...o, days: mix(b.days, m.days, t.days, mine, mixMap(mixRec)) };
+    },
+    put: o => (slp = o)
+  }
+};
+const tabBase = s => {
+  s.own = (s.own || []).filter(o => performance.now() - o.t < RACE);
+  return s.own.length ? s.own[0].prev : s.seen;
+};
+/* 저장소에 다른 탭이 바꾼 것이 있으면 합침. 이 탭 기록이 바뀌었으면 true.
+   s.more: 합친 결과에 저장소에는 없는 것이 있음(다시 저장해야 함) */
+const tabIn = (key, mine) => {
+  const s = TABS[key],
+    raw = localStorage.getItem(key);
+  if (raw === s.seen || raw === null) return false;
+  const t = s.read(raw);
+  if (!t) return false;
+  const b = s.read(s.late ?? tabBase(s)) || s.zero,
+    m = s.now(),
+    r = s.mix(b, m, t, mine),
+    ch = !eqJ(r, { ...r, ...m });
+  if (ch) s.put(r);
+  s.more = !eqJ(r, { ...r, ...t });
+  s.late = undefined;
+  s.seen = raw;
+  return ch;
+};
+/* 저장: 됐으면 true. over면 다른 탭 것과 합치지 않고 통째로 바꿈(모두 지우기·백업으로 바꾸기) */
+const tabOut = (key, over) => {
+  const s = TABS[key];
+  try {
+    if (!over && tabIn(key, true)) tabDraw();
+  } catch (_) {}
+  try {
+    tabBase(s); /* 오래된 own 비우기 */
+    const prev = s.seen,
+      txt = s.text();
+    localStorage.setItem(key, txt);
+    if (txt !== s.seen) s.own.push({ t: performance.now(), prev });
+    s.seen = txt;
+    s.late = undefined;
+    s.more = false;
+    return true;
+  } catch (_) {
+    return false;
+  }
+};
+/* 합친 뒤 화면 다시 그리기. 창이 열려 있거나 누르고 있거나 글을 적는 중이면 끝날 때까지 기다림 */
+let tabPt = -1e6,
+  tabDn = false,
+  tabT = null,
+  tabRe = false;
+const tabBusy = () => {
+  const a = document.activeElement;
+  return !!(
+    document.querySelector('dialog[open]') ||
+    performance.now() - tabPt < (tabDn ? 10000 : 500) ||
+    $('dpi')?.value ||
+    (document.hasFocus() && a && a.matches('input,textarea'))
+  );
+};
+const tabDraw = () => {
+  tabRe = true;
+  clearTimeout(tabT);
+  tabT = setTimeout(tabPull, 300);
+};
+/* 다른 탭이 저장했거나 이 탭으로 돌아왔을 때: 저장소를 다시 읽어 맞춤 */
+function tabPull() {
+  clearTimeout(tabT);
+  const keys = Object.keys(TABS);
+  try {
+    if (tabBusy()) {
+      let w = tabRe;
+      keys.forEach(k => {
+        const s = TABS[k],
+          raw = localStorage.getItem(k);
+        if (raw === s.seen || raw === null) return;
+        s.late ??= tabBase(s);
+        w = true;
+      });
+      if (w) tabT = setTimeout(tabPull, 400);
+      return;
+    }
+    keys.forEach(k => tabIn(k) && (tabRe = true));
+    if (tabRe) {
+      tabRe = false;
+      render();
+    }
+    /* 같은 순간에 저장해서 덮인 것이 있으면 다시 저장. 두 탭이 또 겹치지 않게 조금 어긋난 때에 */
+    if (keys.some(k => TABS[k].more))
+      setTimeout(() => keys.forEach(k => (tabIn(k) && tabDraw(), TABS[k].more && (k === KEY ? save() : saveSlp()))), 40 + Math.random() * 260);
+  } catch (_) {}
+}
+/* 저장이 안 된 열쇠. 하나라도 있으면 '저장 안 됨' 알림 */
+const noSave = new Set();
+const saveKey = (key, over) => {
+  const ok = tabOut(key, over);
+  noSave[ok ? 'delete' : 'add'](key);
+  if (ok && noSave.size) [...noSave].forEach(k => tabOut(k) && noSave.delete(k)); /* 앞서 안 된 것도 다시 */
+  saveWarn(noSave.size > 0);
+  return ok;
+};
+const save = over => saveKey(KEY, over === true),
+  saveSlp = over => saveKey(SKEY, over === true);
+/* 기록과 수면 시간을 같이 저장: 둘 다 되거나, 하나라도 안 되면 저장소를 원래대로 돌리고 false.
+   수면을 먼저 저장하고, 기록이 안 되면 수면을 전 글로 돌림(전에 들어가 있던 길이라 자리가 모자라지 않음) */
+const saveBoth = over => {
+  const s = TABS[SKEY],
+    old = { ...s, own: [...(s.own || [])] };
+  let raw = null;
+  try {
+    raw = localStorage.getItem(SKEY);
+  } catch (_) {
+    return false;
+  }
+  if (!tabOut(SKEY, over)) return false;
+  if (tabOut(KEY, over)) {
+    noSave.clear();
+    saveWarn(false);
+    return true;
+  }
+  try {
+    if (raw === null) localStorage.removeItem(SKEY);
+    else localStorage.setItem(SKEY, raw);
+  } catch (_) {}
+  Object.assign(s, old);
+  return false;
 };
 /* 저장 실패 알림: 저장 공간이 찼거나 막혔을 때 제목 줄 밑에 띄우고(관리 버튼은 안 가림), 다음 저장이 되면 사라짐 */
 function saveWarn(on) {

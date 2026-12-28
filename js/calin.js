@@ -493,6 +493,9 @@ $('cinGo').onclick = () => {
     k = cinNow.add.length,
     r = { add: cinNow.add.filter((_, i) => on[i]), upd: cinNow.upd.filter((_, i) => on[k + i]) };
   if (!r.add.length && !r.upd.length) return;
+  try {
+    tabIn(KEY); /* 다른 탭에서 바뀐 것을 먼저 합쳐야 되돌릴 때 같이 사라지지 않음 */
+  } catch (_) {}
   cinUndo = JSON.stringify([items, inbox]);
   r.add.forEach(e =>
     e.type === 'ib'

@@ -1185,7 +1185,7 @@ function mMovePaint() {
 function mMoveApply(mv, n, from) {
   mevHalfClose(); /* 창이 뜬 채로 일정을 옮겼으면 창을 닫음(옮긴 결과·되돌리기가 보이게) */
   const [kind, i, key] = mv.split(':'),
-    before = JSON.stringify({ mevs, mrng }),
+    before = JSON.stringify({ mevs, mrng, n: syncN }),
     old = mSnap();
   let nv = mv;
   if (kind === 'r') {
@@ -1219,6 +1219,7 @@ function mNote(t) {
 function mUndoShow(before) {
   clearTimeout(mUndo);
   let u = $('mUndo');
+  if (before && JSON.parse(before).n !== syncN) return; /* 다른 탭 기록이 막 섞였으면 통째로 되돌리지 않음 */
   if (!u) {
     u = document.createElement('div');
     u.id = 'mUndo';
@@ -1608,7 +1609,7 @@ function mOrdEnd(ok) {
   li.style.transform = `translateY(${(to > i ? R[to].bottom - R[i].bottom : R[to].top - R[i].top).toFixed(1)}px)`;
   setTimeout(
     () => {
-      const before = JSON.stringify({ mevs, mrng }),
+      const before = JSON.stringify({ mevs, mrng, n: syncN }),
         old2 = mSnap();
       a.splice(to, 0, a.splice(i, 1)[0]);
       save();
