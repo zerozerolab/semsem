@@ -240,6 +240,7 @@ function newAt(m, type, parent) {
 const fail = t => {
   $('err').textContent = t;
   $('err').hidden = false;
+  kbShow($('err'));
 };
 /* 있는 일정·할 일을 새 값으로 바꿈. 고치는 창의 저장과 한달에서 끌어 옮기기(views.js mMoveApply)가 같이 씀 */
 function itChange(it0, { kind, title, date, s, en, cat, parent, star, mo }) {

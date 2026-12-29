@@ -441,6 +441,7 @@ qcD.addEventListener('submit', e => {
     const p = qcD.querySelector('.qer');
     p.textContent = bad;
     p.hidden = false;
+    kbShow(p);
     return;
   }
   const v = { n, s, e: end, m: F.m.value.trim() },

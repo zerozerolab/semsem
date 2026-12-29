@@ -1772,14 +1772,16 @@ def t_bk_huge(b, url):
 
 # 아이폰이 자판을 띄울 때 하는 일을 흉내 냄: 보이는 높이가 자판만큼 줄고, 보이는 자리가 아래로 밀림(visualViewport.offsetTop).
 # 스크립트로 스크롤하면 보이는 자리가 먼저 움직이고, 끝에 닿으면 페이지가 따라 움직임(mode 'a', 사파리 방식). mode 'b'는 페이지만 움직임.
-KB_SIM = """(()=>{const K=window.__kb={mode:'a',vt:0,kb:0,log:[]},V=new EventTarget(),rs=window.scrollTo.bind(window),
- rY=Object.getOwnPropertyDescriptor(window,'scrollY').get.bind(window),H=()=>innerHeight-K.kb;
+# ih: 자판이 뜨면 innerHeight도 같이 줄어듦(홈 화면 앱). 화면에 붙은 것(position: fixed)의 자리는 그대로임.
+KB_SIM = """(()=>{const K=window.__kb={mode:'a',ih:true,vt:0,kb:0,log:[]},V=new EventTarget(),rs=window.scrollTo.bind(window),
+ rH=Object.getOwnPropertyDescriptor(window,'innerHeight').get.bind(window),rY=Object.getOwnPropertyDescriptor(window,'scrollY').get.bind(window),H=()=>rH()-K.kb;
+Object.defineProperty(window,'innerHeight',{get:()=>K.ih?H():rH(),configurable:true});
 Object.defineProperties(V,{height:{get:H},width:{get:()=>innerWidth},offsetTop:{get:()=>K.vt},offsetLeft:{get:()=>0},pageTop:{get:()=>rY()+K.vt},scale:{get:()=>1}});
 Object.defineProperty(window,'visualViewport',{value:V,configurable:true});
 Object.defineProperty(window,'scrollY',{get:()=>rY()+(K.mode=='a'?K.vt:0),configurable:true});
 const ev=n=>V.dispatchEvent(new Event(n));
 K.to=p=>{const max=Math.max(0,document.documentElement.scrollHeight-H());p=Math.max(0,Math.min(max,p));let L=rY();const v0=K.vt;
- if(p<L)L=p;else if(p+H()>L+innerHeight)L=p+H()-innerHeight;rs({top:L,behavior:'instant'});K.vt=Math.max(0,Math.min(K.kb,p-rY()));if(K.vt!=v0)setTimeout(()=>ev('scroll'))};
+ if(p<L)L=p;else if(p+H()>L+rH())L=p+H()-rH();rs({top:L,behavior:'instant'});K.vt=Math.max(0,Math.min(K.kb,p-rY()));if(K.vt!=v0)setTimeout(()=>ev('scroll'))};
 const T=a=>typeof a[0]=='object'?a[0].top||0:a[1]||0;
 window.scrollTo=(...a)=>{K.kb&&K.mode=='a'?K.to(T(a)):rs({top:T(a),behavior:'instant'})};
 window.scrollBy=(...a)=>{K.kb&&K.mode=='a'?K.to(rY()+K.vt+T(a)):rs({top:rY()+T(a),behavior:'instant'})};
@@ -1790,7 +1792,7 @@ K.down=()=>{K.kb=0;K.vt=0;ev('resize');ev('scroll')};
 K.at=s=>{const e=typeof s=='string'?document.querySelector(s):s,r=e.getBoundingClientRect();return{t:Math.round(r.top-K.vt),b:Math.round(r.bottom-K.vt)}};
 K.see=(...L)=>L.filter(s=>{const r=K.at(s);return r.t<0||r.b>H()}).map(s=>(s.id||s)+JSON.stringify(K.at(s)))})();"""
 # 이름, 화면 폭·높이, 자판 높이
-KB_PHONES = [('아이폰 홈 화면 앱', 393, 793, 342), ('아이폰 사파리', 393, 659, 342), ('작은 아이폰', 375, 647, 304), ('큰 아이폰', 440, 897, 360)]
+KB_PHONES = [('아이폰 홈 화면 앱', 393, 793, 386), ('아이폰 사파리', 393, 659, 342), ('작은 아이폰', 375, 647, 304), ('큰 아이폰', 440, 897, 360)]
 
 
 def kb_open(b, url, w, h, stored=None):
@@ -1850,7 +1852,7 @@ def t_kb_sheet(b, url):
 
 
 def t_kb_more(b, url):
-    print('[자판: 고치기·손으로 바꾼 높이·적고 난 뒤·다른 창]')
+    print('[자판: 고치기·손으로 바꾼 높이·적고 난 뒤]')
     _, w, h, kb = KB_PHONES[0]
     SEE = "__kb.see('#mevIn','#mevSheet .trow .pri')"
     hy = "[$('mevSheet').offsetHeight,Math.round(scrollY)]"
@@ -1900,17 +1902,90 @@ def t_kb_more(b, url):
     r = kb_type(a, kb, kb)
     check('추가한 뒤 원래 높이로 돌아오고, 다시 적을 때도 보임', g == [False, round(h * 0.49), 3] and not r and not a.errs, f'{g} {r} {a.errs}')
     a.close()
-    # 다른 창(위에 붙는 방식)은 전처럼 밀린 만큼 따라 내려감
-    a = kb_open(b, url, w, h)
-    a.pg.tap('[data-v=day]')
-    a.ev("openSheet({id:'z',type:'ev',date:sel,start:600,end:660,title:'가',cat:'c1',done:false,parent:null})")
+
+
+# 창(선택자), 여는 법, 적는 칸, 저장 줄
+KB_SHEETS = [('#qcForm', 'qcEdit()', '.qfi.big', '.qok'), ('#qcForm', 'qcEdit()', 'textarea', '.qok'), ('#sheet', 'openSheet(items[0])', '#fT', '.acts'),
+             ('#sheet', "openSheet(items[0]);$('sRow').click()", '#subI', '.acts'), ('#catSheet', "renderCats();$('catSheet').showModal()", 'li:last-child input', ''),
+             ('#cinSheet', "$('cinSheet').showModal();$('cinT').hidden=false", '#cinT', '')]
+KB_ONE = {'items': [{**item(1, title='가', typ='ev'), 'id': 'z', 'start': 600, 'end': 660}]}
+
+
+def t_kb_other(b, url):
+    print('[자판: 한 해 항목·수정·카테고리·가져오기 창]')
+    for name, w, h, kb in KB_PHONES:
+        ctx = b.new_context(viewport={'width': w, 'height': h}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+        a = App(b, url, KB_ONE, ctx=ctx, before=KB_SIM)
+        a.pg.tap('[data-v=month]')
+        bad = []
+        # mode 'a' = 뒤 화면이 밀렸다가 되돌아감, 'b' = 되돌려지지 않음
+        for sel, opn, inp, sv in KB_SHEETS:
+            for ih, pan, mode in ((True, min(kb, 289), 'a'), (False, 0, 'a'), (True, kb, 'b')):
+                a.ev(f"__kb.ih={str(ih).lower()};__kb.mode='{mode}'")
+                if sel == '#qcForm':
+                    qopen(a)
+                a.ev(opn)
+                a.pg.wait_for_timeout(300)
+                at = f"""(()=>{{const d=document.querySelector('{sel}'),q=s=>{{const e=s&&d.querySelector(s),r=e&&__kb.at(e);return !r||r.t>=0&&r.b<=visualViewport.height}},r=__kb.at(d);
+                  return[r.t,r.b,d.open&&q('{inp}'),q('{sv}'),Math.round(scrollY),visualViewport.height,document.activeElement===d.querySelector('{inp}')]}})()"""
+                was = a.ev(at)
+                for n in range(2):
+                    a.pg.locator(f'{sel} {inp}').first.tap()
+                    a.pg.wait_for_timeout(120)
+                    a.ev(f'__kb.up({kb},{pan})')
+                    a.pg.wait_for_timeout(480)
+                    g = a.ev(at)
+                    if inp != '#cinT':  # 가져오기 칸은 적으면 창 내용이 바뀜
+                        a.pg.keyboard.type('가')
+                    g2 = a.ev(at)
+                    a.ev('document.activeElement.blur();__kb.down()')
+                    a.pg.wait_for_timeout(420)
+                    z = a.ev(at)
+                    # 창 밑은 자판 윗선까지 이어지고, 위로는 8 이상 안 나가며, 적는 칸·저장이 다 보임. 자판이 내려가면 창·뒤 화면이 그대로
+                    if not (g[0] >= 8 and g[1] >= g[5] and g[2] and g[3] and g2[:4] == g[:4] and g[6] and z[:2] == was[:2] and z[4] == was[4]):
+                        bad.append(f'{sel} {inp} {ih} {pan} {mode} {n}번째 {was} {g} {g2} {z}')
+                    if n == 0 and mode == 'a' and g[4] != was[4]:
+                        bad.append(f'{sel} {inp} 뒤 화면 {was[4]}->{g[4]}')
+                a.ev(f"document.querySelector('{sel}').close();$('qcSheet').open&&$('qcSheet').close()")
+                a.pg.wait_for_timeout(60)
+        check(f'{name}: 창이 자판 바로 위까지, 적는 칸·저장이 보이고 내리면 제자리', not bad and not a.errs, f'{len(bad)}가지: ' + '; '.join(bad[:3]) + str(a.errs))
+        a.close()
+
+
+def t_kb_live(b, url):
+    print('[자판이 뜬 채로 저장하기, 화면 자판이 안 뜰 때]')
+    # 이름 없이 저장하면 알림이 보임, 자판 뒤 창 밑을 눌러도 안 닫힘, 저장하면 바로 들어감
+    _, w, h, kb = KB_PHONES[2]
+    ctx = b.new_context(viewport={'width': w, 'height': h}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+    a = App(b, url, KB_ONE, ctx=ctx, before=KB_SIM)
+    qopen(a)
+    a.ev('qcEdit()')
     a.pg.wait_for_timeout(300)
-    a.pg.locator('dialog.sheet[open] input.fld').first.tap()
-    a.pg.wait_for_timeout(250)
+    a.pg.locator('#qcForm .qfi.big').tap()
+    a.pg.wait_for_timeout(120)
     a.ev(f'__kb.up({kb},{kb})')
-    a.pg.wait_for_timeout(350)
-    r = a.ev("(()=>{const d=document.querySelector('dialog.sheet[open]');return[d.classList.contains('kbup'),d.style.transform,__kb.at(d).t,__kb.see(document.activeElement).length]})()")
-    check('다른 창은 전처럼 보이는 자리 맨 위에 붙음', r == [True, f'translateY({kb}px)', 8, 0] and not a.errs, f'{r} {a.errs}')
+    a.pg.wait_for_timeout(700)
+    a.ev("$('qcForm').querySelector('.qok').click()")
+    a.pg.wait_for_timeout(120)
+    r = a.ev("(()=>{const p=__kb.at('#qcForm .qer'),s=__kb.at('#qcForm .qok');return[$('qcForm').open,p.b>p.t&&p.t>=8&&p.b<=s.t]})()")
+    a.pg.touchscreen.tap(w / 2, h - kb + 6)
+    a.pg.wait_for_timeout(80)
+    r.append(a.ev("$('qcForm').open"))
+    a.pg.locator('#qcForm .qfi.big').fill('여행')
+    a.ev("$('qcForm').querySelector('[name=s]').value=qcY+'-05-01'")
+    a.pg.locator('#qcForm .qok').tap()
+    a.ev('__kb.down()')
+    a.pg.wait_for_timeout(300)
+    r += a.ev("[$('qcForm').open,qcal.length,$('qcForm').classList.contains('kbup')]")
+    check('자판이 뜬 채로도 알림이 보이고, 창 밑을 눌러도 안 닫히고, 저장됨', r == [True, True, True, False, 1, False] and not a.errs, f'{r} {a.errs}')
+    # 화면 자판이 안 뜨는 자판(붙여 쓰는 자판)이면 창이 제자리에 머묾
+    a.ev('qcEdit()')
+    a.pg.wait_for_timeout(300)
+    t0 = a.ev("$('qcForm').getBoundingClientRect().top")
+    a.pg.locator('#qcForm .qfi.big').tap()
+    a.pg.wait_for_timeout(1500)
+    d = a.ev("$('qcForm').getBoundingClientRect().top") - t0
+    check('화면 자판이 안 뜨면 창이 제자리', 0 <= d <= 12 and not a.errs, f'{d} {a.errs}')
     a.close()
 
 
@@ -2048,6 +2123,75 @@ def t_month_mid(b, url):
     a.close()
 
 
+def t_month_ring(b, url):
+    print('[한달: 원 안 숫자]')
+    ctx = b.new_context(viewport={'width': 393, 'height': 850}, device_scale_factor=3, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+    a = App(b, url, {'items': [item(d, date=f'2026-11-{d:02d}', done=True) for d in range(1, 31)]}, ctx=ctx)
+    # 원(검정)의 가운데와 그 안 흰 숫자 모양의 가운데가 얼마나 어긋나는지. 오늘 할 일을 다 했어도 원이 있어야 함
+    js = """async ([png,pg,Z])=>{const im=new Image();im.src='data:image/png;base64,'+png;await im.decode();const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const x=cv.getContext('2d');x.drawImage(im,0,0);
+      return[...document.querySelectorAll('.mpp')[pg].querySelectorAll('.mc:not(.x)')].filter(c=>pg||c.classList.contains('today')).map(c=>{const n=c.querySelector('.md'),r=n.getBoundingClientRect(),R=r.width/2-.7,cx=r.left+r.width/2,cy=r.top+r.height/2,X=Math.round(r.left*Z),Y=Math.round(r.top*Z),W=Math.round(r.width*Z);
+      const d=x.getImageData(X,Y,W,W).data,a=[1e9,-1,1e9,-1];let k=0,t=0;for(let i=0;i<W*W;i++){const u=(i%W+.5+X)/Z,v=((i/W|0)+.5+Y)/Z;if((u-cx)**2+(v-cy)**2>R*R)continue;t++;const p=d[i*4];if(p<80)k++;if(p>150)a[0]=Math.min(a[0],u),a[1]=Math.max(a[1],u),a[2]=Math.min(a[2],v),a[3]=Math.max(a[3],v)}
+      return[n.textContent,+((a[0]+a[1])/2-cx).toFixed(2),+((a[2]+a[3])/2-cy).toFixed(2),k/t>.5]})}"""
+    shot = lambda pg: a.pg.evaluate(js, [base64.b64encode(a.pg.screenshot()).decode(), pg, 3])
+    a.ev("mPg=0;sel='2026-11-04';setView('month')")
+    a.pg.wait_for_timeout(300)
+    r = shot(0)
+    for d in ('01', '10', '11', '21', '31'):  # 오늘이 다른 날일 때도
+        a.ev(f"T='2026-{'12' if d == '31' else '11'}-{d}';sel=T;render();sel=T.slice(0,8)+'05';render()")
+        a.pg.wait_for_timeout(200)
+        r += shot(0)
+    bad = [x for x in r if abs(x[1]) > .7 or abs(x[2]) > .5 or not x[3]]
+    check('첫 쪽 오늘은 할 일을 다 해도 검은 원이 있고, 숫자가 원 가운데', len(r) == 6 and not bad, str(r))
+    a.ev(f"T='{TODAY}';sel='2026-11-04';render();mGo(1)")
+    a.pg.wait_for_timeout(450)
+    r = shot(1)
+    bad = [x for x in r if abs(x[1]) > .7 or abs(x[2]) > .5 or not x[3]]
+    check('둘째 쪽 다 한 날 1~30이 모두 원 가운데', len(r) == 30 and not bad and not a.errs, f'{bad} {a.errs}')
+    a.close()
+
+
+def t_week_icon(b, url):
+    print('[주간: 일정 펴기·접기 꺾쇠]')
+    bad = []
+    for lang, open_, close in (('ko', '일정 펴기', '일정 접기'), ('en', 'Show plans', 'Hide plans'), ('ja', '予定を開く', '予定を閉じる')):
+        ctx = b.new_context(viewport={'width': 320, 'height': 700}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+        a = App(b, url, {'items': [item(1, typ='ev', end=660), item(2)]}, ctx=ctx, before=f"try{{localStorage.setItem('semsem.lang','{lang}')}}catch(e){{}}")
+        a.pg.tap('[data-v=week]')
+        a.pg.wait_for_timeout(200)
+        st = """(()=>{const w=$('wvb'),g=w.querySelector('svg').getBoundingClientRect(),q=document.querySelector('#vWeek .rcb svg').getBoundingClientRect(),h=(x,y)=>w.contains(document.elementFromPoint(x,y)),p=w.querySelector('path').getAttribute('d'),cx=g.left+g.width/2,cy=g.top+g.height/2;
+          return{l:w.getAttribute('aria-label'),e:w.getAttribute('aria-expanded'),t:w.textContent,d:p.startsWith('M3.5 5.3')?'아래':'위',size:[g.width,q.width],dy:Math.round(q.top+q.height/2-cy),dx:Math.round(q.left+q.width/2-cx),tap:h(cx+14,cy)&&h(cx-27,cy)&&h(cx,cy-21)&&h(cx,cy+21),over:document.documentElement.scrollWidth>innerWidth,n:document.querySelectorAll('#vWeek .wvx,#vWeek [data-id="ci1"]').length}})()"""
+        r = [a.ev(st)]
+        for _ in range(2):
+            a.pg.tap('#wvb')
+            a.pg.wait_for_timeout(150)
+            r.append(a.ev(st))
+        want = [(open_, 'false', '아래'), (close, 'true', '위'), (open_, 'false', '아래')]
+        if [(x['l'], x['e'], x['d']) for x in r] != want or any(x['t'] or x['size'] != [22, 22] or x['dy'] or x['dx'] != 32 or not x['tap'] or x['over'] for x in r) or a.errs:
+            bad.append(f'{lang} {r} {a.errs}')
+        a.close()
+    check('한·영·일: 접힘은 아래, 펼침은 위 꺾쇠. 이름표 그대로, 영수증과 크기·높이가 같고 누르는 자리 44px', not bad, '; '.join(bad))
+
+
+def t_field_ring(b, url):
+    print('[적는 칸의 검은 테두리]')
+    ctx = b.new_context(viewport={'width': 393, 'height': 793}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+    a = App(b, url, {'items': [item(1, typ='ev', end=660)]}, ctx=ctx)
+    bad, n = [], 0
+    for name, js in (('하루', "setView('day')"), ('주간', "setView('week')"), ('일정 창', "setView('day');openSheet(items[0]);openPan('subP',true);openTm(true)"), ('그날 창', "$('sheet').close();setView('month');openMev(sel)"),
+                     ('쿼터 항목 창', "$('mevSheet').close();$('mon').querySelector('button').click();setTimeout(()=>qcEdit(null),300)")):
+        a.ev(js + ';0')
+        a.pg.wait_for_timeout(600)
+        r = a.ev("[...document.querySelectorAll('input:not([type]),input[type=text],textarea')].filter(e=>e.checkVisibility()).map(e=>{e.focus();const c=getComputedStyle(e);return[e.id||e.name||e.className,document.activeElement===e&&c.outlineStyle!=='none']})")
+        n += len(r)
+        bad += [f'{name} {k}' for k, x in r if x]
+    a.ev("document.querySelector('.qfi.big').focus()")
+    line = a.ev("getComputedStyle(document.querySelector('.qfi.big')).borderBottomWidth")
+    a.pg.keyboard.press('Shift+Tab')
+    btn = a.ev("[document.activeElement.tagName,getComputedStyle(document.activeElement).outlineStyle]")
+    check('글자를 적는 칸은 눌러도 바깥 테두리가 없고 밑줄은 그대로, 단추의 자판 초점 표시는 그대로', n >= 9 and not bad and line == '1px' and btn == ['BUTTON', 'solid'] and not a.errs, f'{n} {bad} {line} {btn} {a.errs}')
+    a.close()
+
+
 def main():
     file_checks()
     srv, url = serve()
@@ -2056,7 +2200,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_month_move, t_month_mid]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring]:
             try:
                 t(b, url)
             except Exception as e:

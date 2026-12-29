@@ -1559,13 +1559,23 @@ dialog[tabindex]:focus {
 .sbar .clr {
   margin-left: 0;
 }
+/* 주간 윗줄 일정 펴기·접기: 꺾쇠 하나(접힘 아래, 펼침 위). 그림 크기는 영수증과 같고, 누르는 자리는 44px(왼쪽과 위아래로만 넓힘) */
 .wvb {
-  font-size: 12px;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  min-height: 28px;
-  white-space: nowrap;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 30px;
+  margin-right: -12px;
+}
+.wvb svg {
+  width: 22px;
+  height: 22px;
+}
+.wvb::after {
+  content: '';
+  position: absolute;
+  inset: -7px 0 -7px -12px;
 }
 .rcs {
   background: #e9e9e9;
@@ -4226,6 +4236,10 @@ html[lang='ja'] .calG li {
   margin-left: 0;
   padding: 0 !important;
 }
+/* 오늘 할 일을 다 해도 첫 쪽 오늘은 늘 검은 원(전에는 원만 사라지고 흰 숫자가 남아 안 보였음) */
+.mpp:not(.pg2) .fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mc.today .md {
+  background: var(--ink) !important;
+}
 .mh.gr-pp.bd-u2 span,
 .mh.fr-r2.gr-pp span {
   padding-left: 3px !important;
@@ -5581,15 +5595,21 @@ html[lang='ja'] .calG li {
 #mevSheet .sh-head {
   touch-action: none;
 }
-/* 자판이 올라온 동안: 창을 화면 위쪽에 붙임(앱 안 미리보기에서 자판에 가리지 않게). 높이는 자판 위 남은 자리(--kbh) */
+/* 자판이 올라온 동안: 창은 화면 밑에 붙은 채, 자판에 가리는 만큼(--kbb) 밑 테두리를 종이색으로 둬 내용이 자판 바로 위까지. 넘치면 창 안에서 스크롤 */
 .sheet.kbup {
-  inset: calc(8px + env(safe-area-inset-top)) 0 auto 0;
-  max-height: var(--kbh, 55vh);
-  border-radius: 18px;
+  max-height: calc(var(--kbm, 92vh) - env(safe-area-inset-top));
   padding-bottom: 12px;
+  border-bottom: var(--kbb, 0) solid var(--paper);
 }
-.sheet.kbup .grab {
-  visibility: hidden;
+/* 저장 줄은 자판 위에 늘 보임 */
+.sheet.kbup :is(.acts, .qok) {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  box-shadow: 0 0 0 12px var(--paper);
+}
+.sheet.kbup .acts {
+  background: var(--paper);
 }
 
 /* 한달 둘째 쪽 정리 : 다 한 날만 검정 원, 남은 날·쉬는 날은 숫자만(쉬는 날 연하게), 아래 카드도 같은 규칙.
@@ -5600,6 +5620,8 @@ html[lang='ja'] .calG li {
 .mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mc .md.all { background: var(--ink) !important; color: var(--paper) !important; }
 .mpp.pg2 .mg.fr-r2.gr-pp .mwk .mc.on { background: color-mix(in srgb, var(--ink) 6%, transparent) !important; border-radius: 8px; }
 .mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mc.today .md { font-weight: 800 !important; }
+/* 숫자가 원 가운데보다 0.9px 위에 있던 것: 줄 전체 숫자를 같이 내림 */
+.mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mc .md { padding-top: 1.8px !important; }
 .mpp.pg2 .mg.fr-r2.gr-pp .mc.today .mtop::after { bottom: -4px !important; }
 .mpp.pg2 .pg2l { justify-content: flex-end; }
 .mpp.pg2 .tkd .q { border: 0 !important; outline: 0 !important; background: none !important; color: color-mix(in srgb, var(--ink) 32%, transparent) !important; opacity: 1 !important; font-weight: 400 !important; border-radius: 50% !important; position: relative; }
@@ -6259,6 +6281,9 @@ textarea.qfi {
 .qfr button[aria-pressed='true'] {
   font-weight: 700;
   color: var(--ink);
+}
+.qfi:focus-visible {
+  outline: none; /* 적는 칸은 밑줄만. 위 공통 초점 테두리(input:focus-visible)가 더 세서 따로 끔 */
 }
 .qfi.big {
   font-size: 19px;
