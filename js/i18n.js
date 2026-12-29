@@ -361,6 +361,8 @@ const TR = {
     'This isn’t a backup file. Please choose a .json file made with Save backup.',
     'バックアップファイルではありません。バックアップ保存で作った .json ファイルを選んでください。'
   ],
+  '읽을 수 없는 {0}개 빠짐': ['{0} unreadable, left out', '読めない{0}件を除外'],
+  '합치기 안 됨 · 기록이 너무 많음': ['Not merged · Too many entries', '統合できません · 記録が多すぎます'],
   ' · 합쳤어요': [' · merged', ' · 統合しました'],
   '불러오기 안 됨 · 저장 공간이 찼거나 막힘. 지금 기록은 그대로': [
     'Not restored · Storage is full or blocked. Your current records are unchanged',

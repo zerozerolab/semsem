@@ -119,19 +119,16 @@ $('bkOut').onclick = async () => {
     $('bkInfo').textContent = _t('이 화면에서는 파일 저장이 막혀 있어요. 배포된 앱에서 다시 해 주세요.');
   }
 };
-/* 망가진 백업인지: 무언가 들어 있는데(o) 쓸 수 있는 기록(c)은 하나도 없음. 빈 백업은 망가진 것이 아님.
-   분류·수면은 빈 백업에도 늘 들어 있어서 안 셈 */
-const bkBroken = (o, c) => {
-  const n = (v, map) =>
-    v == null
-      ? 0
-      : typeof v !== 'object'
-        ? 1
-        : Object.values(v).filter(x => !map || (x && x.length !== 0)).length; /* 날짜가 열쇠인 칸의 빈 글·빈 목록은 없는 것과 같음 */
-  const sum = r =>
-    ['items', 'inbox', 'mrng', 'qcal', 'series'].reduce((t, k) => t + n(r[k]), 0) +
-    ['memos', 'dmemos', 'mevs', 'rest'].reduce((t, k) => t + n(r[k], true), 0);
-  return sum(o) > 0 && !sum(c);
+/* 백업에 든 기록 수: 파일 그대로(o)와 정리한 것(cleanAll)에 똑같이 세어서, 줄어든 만큼이 못 읽어 빠지는 개수.
+   날짜가 열쇠인 칸의 빈 글·빈 목록은 없는 것과 같고, 분류·수면은 빈 백업에도 늘 들어 있어서 안 셈 */
+const bkCount = o => {
+  const list = v => (v == null ? [] : typeof v === 'object' ? Object.values(v) : [v]),
+    full = v => v && v.length !== 0;
+  return (
+    ['items', 'inbox', 'mrng', 'qcal', 'series'].reduce((n, k) => n + list(o[k]).length, 0) +
+    ['memos', 'dmemos', 'rest'].reduce((n, k) => n + list(o[k]).filter(full).length, 0) +
+    list(o.mevs).reduce((n, v) => n + (Array.isArray(v) ? v.filter(full).length : +!!full(v)), 0)
+  );
 };
 $('bkFile').onchange = async e => {
   const f = e.target.files[0];
@@ -147,9 +144,13 @@ $('bkFile').onchange = async e => {
     if (n !== bkN) return;
     if (o.app !== 'daytl' || !Array.isArray(o.items)) throw 0;
     const c = cleanAll(o);
-    if (bkBroken(o, c)) throw 0;
+    const all = bkCount(o),
+      ok = bkCount(c);
+    if (all && !ok) throw 0; /* 들어 있는데 쓸 수 있는 것이 하나도 없으면 망가진 파일. 빈 백업은 괜찮음 */
     bkData = o;
-    $('bkAskT').textContent = _t('{0} · 일정·할 일 {1}개', f.name, c.items.length + c.inbox.length);
+    $('bkAskT').textContent =
+      _t('{0} · 일정·할 일 {1}개', f.name, c.items.length + c.inbox.length) +
+      (all > ok ? ' · ' + _t('읽을 수 없는 {0}개 빠짐', all - ok) : '');
     $('bkAsk').hidden = false;
   } catch (_) {
     if (n !== bkN) return;
@@ -270,7 +271,9 @@ const bkApply = merge => {
     ({ items, sample, inbox, memos, dmemos, mevs, mrng, qcal, cats, series, rest } = st);
     slp = sl;
     render();
-    $('bkInfo').textContent = _t(full ? '더 적을 수 없음' : '불러오기 안 됨 · 저장 공간이 찼거나 막힘. 지금 기록은 그대로');
+    $('bkInfo').textContent = _t(
+      full ? '합치기 안 됨 · 기록이 너무 많음' : '불러오기 안 됨 · 저장 공간이 찼거나 막힘. 지금 기록은 그대로'
+    );
     return;
   }
   bkData = null;

@@ -1535,7 +1535,7 @@ def t_bk_limit(b, url):
         was = a.ev(f"localStorage['{KEY}']+localStorage['daytl.slp']")
         s = bk(a, {**month_big('나', *o), **extra})
         now = a.ev(f"localStorage['{KEY}']+localStorage['daytl.slp']")
-        check(f'{name}가 되면 합치지 않고 지금 기록 그대로, 까닭을 알림', s and now == was and '합쳤어요' not in a.info and a.info, f'{month_n(s)} {a.info}')
+        check(f'{name}가 되면 합치지 않고 지금 기록 그대로, 까닭을 알림', s and now == was and a.info == '합치기 안 됨 · 기록이 너무 많음', f'{month_n(s)} {a.info}')
         a.close()
     a = App(b, url, month_big('가', 1))
     n = month_n(bk(a, month_big('나', 60, 1100, 700), '#bkReplace'))
@@ -1623,8 +1623,40 @@ def t_bk_broken(b, url):
     a.open_backup()
     a.load_file(tmpjson({'app': 'daytl', 'v': 1, 'items': [item(5), 123, None], 'inbox': [{'id': 'b', 'title': 'x', 'done': False}, 7]}))
     t = a.ev("$('bkAskT').textContent")
-    check('고른 뒤에는 실제로 쓸 수 있는 개수를 보여 줌', t.endswith('일정·할 일 2개'), t)
+    check('고른 뒤에는 실제로 쓸 수 있는 개수와 빠지는 개수를 보여 줌', t.endswith('일정·할 일 2개 · 읽을 수 없는 3개 빠짐'), t)
     a.close()
+    # 빠지는 개수는 실제로 줄어든 개수와 같고, 빠지는 것이 없으면 안내도 없음
+    ser = {'sid': 's', 'type': 'td', 'title': 'x', 'start': 1, 'end': 1, 'cat': 'c1', 'r': 'd', 'from': '2026-01-01', 'until': '2026-01-01', 'skip': []}
+    part = {'items': [item(1), 5], 'inbox': [None], 'memos': {D1: 'a', 'x': 'b'}, 'dmemos': {'2026-13-01': 'a', D1: ''}, 'mevs': {D1: ['a', 3, ''], D2: 'b', '2027-02-29': ['a', 'b']}, 'rest': {D1: True, 'x': True, D2: False},
+            'mrng': [{'s': D1, 'e': D2, 't': 'a'}, {'s': D2, 'e': D1, 't': 'a'}], 'qcal': [qitem(1), {**qitem(2), 's': '2026-02-30'}], 'series': [ser, {**ser, 'sid': 't', 'until': '2026-02-30'}]}
+    lost = {'': (part, 12), '정상': ({'items': [item(1)], 'mevs': {D1: ['a']}, 'memos': {D1: 'a'}, 'qcal': [qitem(1)], 'series': [ser], 'rest': {D1: True, D2: False}, 'dmemos': {D1: ''}}, 0), '빈': ({'items': []}, 0)}
+    bad = []
+    for name, (d, n) in lost.items():
+        a = App(b, url, mine)
+        a.open_backup()
+        a.load_file(tmpjson({'app': 'daytl', 'v': 1, **d}))
+        t = a.ev("$('bkAskT').textContent")
+        m = re.search('읽을 수 없는 (\\d+)개 빠짐', t)
+        if (int(m[1]) if m else 0) != n or a.errs:
+            bad.append(f'{name} {t} {a.errs}')
+        a.close()
+    check('못 읽어 빠지는 개수가 칸마다 맞고, 없으면 안내도 없음', not bad, '; '.join(bad))
+    # 세 언어: 번역이 있고 좁은 폭에서 안 넘침
+    for lang, w1, w2 in (('ko', '읽을 수 없는 12345개 빠짐', '합치기 안 됨 · 기록이 너무 많음'), ('en', '12345 unreadable, left out', 'Not merged · Too many entries'), ('ja', '読めない12345件を除外', '統合できません · 記録が多すぎます')):
+        a = App(b, url, month_big('가', 0, 600), before=f"try{{localStorage.setItem('semsem.lang','{lang}')}}catch(e){{}}")
+        a.pg.set_viewport_size({'width': 320, 'height': 640})
+        a.open_backup()
+        d = month_big('나', 0, 401)
+        a.load_file(tmpjson({'app': 'daytl', 'v': 1, **d, 'items': [0] * 12345}))
+        t1 = a.ev("$('bkAskT').textContent")
+        over = a.ev("[...document.querySelectorAll('#bkAskT,#bkInfo,#bkMerge,#bkReplace')].filter(e=>e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().right>innerWidth).map(e=>e.id)")
+        a.pg.click('#bkMerge')
+        a.pg.wait_for_timeout(150)
+        t2 = a.ev("$('bkInfo').textContent")
+        over += a.ev("[...document.querySelectorAll('#bkAskT,#bkInfo,#bvSheet')].filter(e=>e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().right>innerWidth).map(e=>e.id)")
+        check(f'{lang}: 두 안내가 그 언어로 나오고 320px에서 안 넘침', t1.endswith(w1) and t2 == w2 and not over and not a.errs, f'{t1} | {t2} | {over} {a.errs}')
+        a.pg.screenshot(path=os.environ['SHOT'] + lang + '.png') if os.environ.get('SHOT') else None
+        a.close()
 
 
 def t_bk_subs(b, url):
