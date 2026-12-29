@@ -520,6 +520,7 @@ document.addEventListener('click', e => {
     dmemos = {};
     mevs = {};
     mrng = [];
+    qcal = [];
     sample = false;
     /* 직접 만든 분류 이름과 수면 시간(날짜별·기본)도 기록이라 처음 상태로. 수면 띠 표시/끄기는 화면 설정이라 그대로 */
     cats = [{ id: 'c1', name: _t('기본'), p: 'line' }];

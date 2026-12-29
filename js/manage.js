@@ -90,7 +90,7 @@ $('bkOut').onclick = async () => {
   const d = new Date(),
     stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
   const body = JSON.stringify(
-    { app: 'daytl', v: 1, exported: d.toISOString(), items, inbox, memos, dmemos, mevs, mrng, cats, series, rest, slp },
+    { app: 'daytl', v: 1, exported: d.toISOString(), items, inbox, memos, dmemos, mevs, mrng, qcal, cats, series, rest, slp },
     null,
     1
   );
@@ -182,6 +182,8 @@ const bkApply = merge => {
       if (!mrng.some(x => x.s === r.s && x.e === r.e && x.t === r.t)) mrng.push(r);
     });
     mrng = mrng.slice(0, 200);
+    qcal = by(qcal, o.qcal.filter(x => !qcal.some(q => q.n === x.n && q.s === x.s && q.e === x.e && q.r === x.r)), 'id');
+    qcTint(qcal);
     o.cats.forEach(c => {
       if (!cats.some(k => k.id === c.id)) cats.push(c);
     });
@@ -198,6 +200,7 @@ const bkApply = merge => {
     dmemos = o.dmemos;
     mevs = o.mevs;
     mrng = o.mrng;
+    if (Array.isArray(bkData.qcal)) qcal = qcTint(o.qcal); /* 쿼터 캘린더가 없던 때의 백업이면 지금 것을 그대로 둠 */
     rest = o.rest;
     if (o.cats.length) cats = o.cats;
     if (os) slp = os;
@@ -206,7 +209,7 @@ const bkApply = merge => {
   if (!saveBoth(!merge)) {
     /* 저장이 안 됐으면 지금 기록을 그대로 두고, 고른 파일도 남겨 다시 누를 수 있게 */
     const [st, sl] = JSON.parse(before);
-    ({ items, sample, inbox, memos, dmemos, mevs, mrng, cats, series, rest } = st);
+    ({ items, sample, inbox, memos, dmemos, mevs, mrng, qcal, cats, series, rest } = st);
     slp = sl;
     render();
     $('bkInfo').textContent = _t('불러오기 안 됨 · 저장 공간이 찼거나 막힘. 지금 기록은 그대로');

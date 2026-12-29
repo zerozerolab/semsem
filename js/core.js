@@ -8,6 +8,7 @@
      js/i18n.js    언어(한·영·일): 번역표, 날짜 글씨, 글꼴
      js/core.js    데이터·저장·반복·예시·불러오기 검사·공통 도구
      js/views.js   네 화면 그리기: 요약 줄, 하루 시간표(수면 시간), 시계, 주간, 한달·트래커
+     js/quarter.js 쿼터 캘린더: 한달 맨 위 가운데의 해를 누르면 뜨는 창
      js/edit.js    입력 창(시트), 끌어서 옮기기, 카테고리 편집
      js/print.js   인쇄: 영수증, 타임라인, 한 일 정리, A4 배치, 영수증 창
      js/manage.js  관리 창·백업·처음 안내·인쇄/저장 버튼·DAY OFF 도장·수면 창
@@ -134,6 +135,7 @@ function fillSample() {
   dmemos = {};
   mevs = {};
   mrng = [];
+  qcal = [];
 }
 /* 예시 데이터: 화면에서는 안 쓰고 테스트·홍보 이미지용으로만 씀(fillSample). 만든 예시일 뿐, 실제 사람의 기록이 아님 */
 function seed() {
@@ -284,6 +286,24 @@ const cleanItem = i => {
   if (i.type === 'td' && i.ord != null && Number.isFinite(+i.ord)) o.ord = Math.max(0, Math.min(999, Math.round(+i.ord))); /* 주간·한달에서 끌어 바꾼 할 일 순서(그날 안) */
   return o;
 };
+/* 쿼터 캘린더 점 색 번호(0~9, 색은 js/quarter.js QC_COL). 한 번 정해지면 항목에 저장돼 안 바뀜.
+   번호가 없는 항목만 채움: 그 해에 가장 적게 쓴 번호 중 앞 번호(안 쓴 번호가 있으면 그것) */
+const tintOk = c => Number.isInteger(c) && c >= 0 && c < 10;
+const qcTint = L => {
+  const used = {},
+    of = x => {
+      const y = x.s.slice(0, 4);
+      return (used[y] = used[y] || Array(10).fill(0));
+    };
+  L.forEach(x => tintOk(x.c) && of(x)[x.c]++);
+  L.forEach(x => {
+    if (tintOk(x.c)) return;
+    const n = of(x);
+    x.c = n.indexOf(Math.min(...n));
+    n[x.c]++;
+  });
+  return L;
+};
 const cleanAll = o => {
   o = o && typeof o === 'object' ? o : {};
   const arr = a => (Array.isArray(a) ? a : []);
@@ -316,6 +336,19 @@ const cleanAll = o => {
       .filter(r => r && DRE.test(r.s) && DRE.test(r.e) && r.s < r.e && S(r.t, 40))
       .map(r => ({ s: r.s, e: r.e, t: S(r.t, 40) }))
       .slice(0, 200),
+    /* 쿼터 캘린더(js/quarter.js): 이름(14자)·시작·마감(없으면 빈 글)·메모(80자, 여러 줄)·반복(r: 몇 달마다, 반복할 때만 있음)·점 색(c: 0~9). 적을 때는 한 해 12개까지, 백업을 합치면 넘을 수 있어 읽을 때는 모두 600개까지 */
+    qcal: arr(o.qcal)
+      .filter(x => x && S(x.id) && DRE.test(x.s) && S(x.n, 14).trim())
+      .map(x => ({
+        id: S(x.id, 40),
+        n: S(x.n, 14),
+        s: x.s,
+        e: DRE.test(x.e) && x.e > x.s && x.e.slice(0, 4) === x.s.slice(0, 4) ? x.e : '',
+        m: S(x.m, 80),
+        ...(Number.isInteger(x.r) && x.r > 0 && x.r < 12 ? { r: x.r } : {}),
+        ...(tintOk(x.c) ? { c: x.c } : {}) /* 없거나 이상하면 뺐다가 qcTint가 정함 */
+      }))
+      .slice(0, 600),
     cats: arr(o.cats)
       .filter(c => c && S(c.id))
       .map(c => ({
@@ -352,6 +385,7 @@ let inbox = [],
   dmemos = {},
   mevs = {},
   mrng = [],
+  qcal = [],
   view = 'day',
   dumpOpen = false;
 const SKEY = 'daytl.slp',
@@ -401,6 +435,7 @@ try {
     dmemos = c.dmemos;
     mevs = c.mevs;
     mrng = c.mrng;
+    qcal = qcTint(c.qcal);
     if (c.cats.length) cats = c.cats;
     view = ['day', 'clock', 'week', 'month'].includes(o.view) ? o.view : 'day';
   }
@@ -412,11 +447,12 @@ try {
    못 읽는 저장 글은 '빈 기록'으로 보지 않고 합치지 않음. */
 const eqJ = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const srtO = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
-const stNow = () => ({ items, sample, inbox, memos, dmemos, mevs, mrng, view, cats, series, rest });
+const stNow = () => ({ items, sample, inbox, memos, dmemos, mevs, mrng, qcal, view, cats, series, rest });
 /* 견주기 좋게 같은 모양으로 */
 const canonAll = o => {
   const c = cleanAll(JSON.parse(JSON.stringify(o)));
   ['memos', 'dmemos', 'mevs', 'rest'].forEach(k => (c[k] = srtO(c[k])));
+  if (!Array.isArray(o.qcal)) c.qcal = null; /* 이 칸을 모르는 옛 버전 탭이 저장한 글: 다 지운 것과 다름 */
   return { ...c, sample: !!o.sample };
 };
 const canonSlp = o => {
@@ -481,6 +517,8 @@ const mixAll = (b, m, t, mine) => {
       dmemos: w('dmemos', mixMap()),
       mevs: w('mevs', mixMap(mixBag)),
       mrng: w('mrng', mixBag),
+      /* 옛 버전 탭이 저장해 이 칸이 없으면 지운 것으로 보지 않고 이 탭 것을 그대로 둠(곧 다시 저장됨) */
+      qcal: t.qcal ? mix(b.qcal || [], m.qcal, t.qcal, mine, mixList('id')) : m.qcal,
       cats: w('cats', mixList('id')),
       series: w('series', mixList('sid')),
       rest: w('rest', mixMap())
@@ -525,6 +563,9 @@ const adoptAll = o => {
   inbox = putBack(inbox, o.inbox, 'id');
   cats = putBack(cats, o.cats, 'id');
   series = putBack(series, o.series, 'sid');
+  const tint = new Map(qcal.map(x => [x.id, x.c])); /* 다른 탭이 색 번호 없이 저장했으면 이 탭이 알던 색 그대로 */
+  o.qcal.forEach(x => 'c' in x || !tintOk(tint.get(x.id)) || (x.c = tint.get(x.id)));
+  qcal = qcTint(putBack(qcal, o.qcal, 'id'));
   ({ sample, memos, dmemos, mevs, mrng, rest } = o);
   syncN++;
   const u = $('mUndo'); /* 되돌리기는 옛 기록을 통째로 되살리므로, 다른 탭 것이 섞인 뒤에는 거둠 */

@@ -696,7 +696,8 @@ input:focus-visible {
 #subW .wl {
   margin-bottom: 4px;
 }
-h2[tabindex]:focus {
+h2[tabindex]:focus,
+dialog[tabindex]:focus {
   outline: none;
 }
 .hd {
@@ -5771,4 +5772,554 @@ body.mevhalf {
   font-weight: 700;
   color: var(--danger);
   white-space: nowrap;
+}
+
+/* ---------- 쿼터 캘린더 (js/quarter.js) ----------
+   한달 맨 위 가운데의 해, 위로 뜨는 창(.qw), 적기 창(.qsh) */
+#qcMid {
+  position: relative;
+  padding: 0 14px;
+  font-variant-numeric: tabular-nums;
+}
+#qcMid::after {
+  content: '';
+  position: absolute;
+  inset: -4px -20px;
+}
+.qw {
+  --qp: clamp(18px, 5.6vw, 22px); /* 양옆 여백 */
+  height: calc(100dvh - 40px - env(safe-area-inset-top));
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+}
+.qw[open] {
+  display: flex;
+  flex-direction: column;
+}
+.qgb {
+  flex: none;
+  padding: 10px 0 6px;
+  touch-action: none;
+}
+.qgb .grab {
+  margin: 0 auto;
+}
+#qcIn {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.qhd {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 var(--qp);
+  touch-action: none;
+}
+.qhd h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.qhd span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.qhd #qcAdd {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.qhd #qcCl {
+  min-height: 44px;
+  padding: 0 0 0 8px;
+}
+.qhd path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.qpg {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.qpg::-webkit-scrollbar {
+  display: none;
+}
+.qpp {
+  position: relative;
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--qp);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.qw .mdots {
+  flex: none;
+  margin: 4px 0 calc(8px + env(safe-area-inset-bottom));
+}
+.qpl {
+  --f: 9.5px; /* 이름 크기 */
+  --x: 20px; /* 선 자리: 이름은 자기 선에 붙고 옆 칸과는 떨어짐. 좁으면 둘 다 js가 줄임 */
+  position: relative;
+  display: grid;
+  grid-template-columns: 13px 20px repeat(var(--n), minmax(0, 1fr));
+  height: 100%;
+  min-height: 0;
+}
+.qax {
+  position: relative;
+  font-size: 10px;
+  line-height: 1;
+  color: color-mix(in srgb, var(--ink) 55%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.qax span {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+}
+.qdv {
+  position: relative;
+}
+.qdv::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 7.6%;
+  bottom: 1%;
+  width: 1px;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.qln {
+  position: relative;
+}
+.qw .qb {
+  position: absolute;
+  background: var(--ink);
+}
+.qln .qb {
+  left: calc(var(--x) - 1px);
+  width: 2px;
+}
+.qln .qb.rp {
+  left: calc(var(--x) - 0.5px);
+  width: 1px;
+  /* border dotted는 사파리에서 자리에 따라 이어진 선으로 보여서 직접 그림 */
+  background: repeating-linear-gradient(color-mix(in srgb, var(--ink) 30%, transparent) 0 1px, transparent 1px 3px);
+}
+.qw .qd {
+  position: absolute;
+  box-sizing: border-box;
+  width: 6.5px;
+  height: 6.5px;
+  border: 1.5px solid currentColor; /* 점 색은 항목마다(js/quarter.js QC_COL) */
+  border-radius: 50%;
+  background: var(--paper);
+}
+.qw .qd.on {
+  background: currentColor;
+}
+.qw .qd.rp {
+  width: 5.5px;
+  height: 5.5px;
+}
+.qln .qd {
+  left: calc(var(--x) - 3.25px);
+  margin-top: -3.25px;
+}
+.qln .qd.rp {
+  left: calc(var(--x) - 2.75px);
+  margin-top: -2.75px;
+}
+.qnv {
+  position: absolute;
+  right: calc(100% - var(--x) + 5.7px - 0.065em);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 1em;
+  font-size: var(--f);
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* 이름이 눌리는 자리: 자기 칸 왼쪽 끝부터 자기 선까지. 점 둘레는 점이 먼저 */
+.qnv::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(5.7px + 1em - var(--x));
+  right: -5.7px;
+}
+/* 세로 이름의 글자 한 줄(1em)과 띄어쓰기(0.28em). 높이를 정해 두어 어느 브라우저에서나 같음 */
+.qg,
+.qsp {
+  flex: none;
+  display: block;
+  height: 1em;
+  line-height: 1em;
+  overflow: visible;
+  font-style: normal;
+  letter-spacing: 0;
+  white-space: pre;
+}
+.qsp {
+  height: 0.28em;
+  line-height: 0.28em;
+}
+.q2 {
+  letter-spacing: -0.06em;
+  transform: scaleX(0.9);
+}
+.qro {
+  transform: rotate(90deg);
+}
+.qsk {
+  transform: translate(0.1em, -0.1em);
+}
+.qpu {
+  transform: translate(0.55em, -0.55em);
+}
+.qem {
+  height: 1.25em;
+  line-height: 1.25em;
+  font-size: 0.8em;
+}
+.qh {
+  position: absolute;
+  left: max(0px, calc(var(--x) - 20px)); /* 옆 칸 점을 덮지 않게 */
+  width: 40px;
+  max-width: 100%;
+  height: 40px;
+  margin-top: -20px;
+}
+.qtd {
+  position: absolute;
+  left: 33px;
+  right: 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--ink) 24%, transparent);
+  pointer-events: none;
+}
+.qm {
+  position: relative;
+  height: 20px;
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 14px;
+  color: color-mix(in srgb, var(--ink) 55%, transparent);
+}
+.qm span {
+  position: absolute;
+  top: 0;
+}
+.qrs {
+  position: relative;
+}
+.qrs u {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.qrs u:first-child {
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+}
+.qr {
+  position: relative;
+  height: 40px;
+}
+.qr .qb {
+  top: 26px;
+  height: 2px;
+}
+.qr .qd {
+  top: 23.75px;
+  margin-left: -3.25px;
+}
+.qr .qd.rp {
+  top: 24.25px;
+  margin-left: -2.75px;
+}
+.qr button {
+  position: absolute;
+  top: 0;
+  height: 40px;
+  padding: 4px 0 0;
+  display: flex;
+  align-items: flex-start;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.qr time {
+  position: absolute;
+  top: 20px;
+  font-size: 10px;
+  line-height: 14px;
+  color: color-mix(in srgb, var(--ink) 55%, transparent);
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+.qno {
+  margin: 0;
+  padding: 14px 0;
+  font-size: 13px;
+  color: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+.ql {
+  margin-top: 24px;
+  padding-bottom: 12px;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.ql h3 {
+  margin: 0 0 6px;
+  font-size: 10px;
+  font-weight: 400;
+  color: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+.ql button {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 34px;
+  padding: 8px 0 8px 16px;
+  text-align: left;
+  font-size: 12px;
+  line-height: 17px;
+}
+.ql i {
+  position: absolute;
+  left: 0;
+  top: 13px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.ql time {
+  flex: 0 0 46px;
+  color: color-mix(in srgb, var(--ink) 55%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.ql small {
+  display: block;
+  white-space: pre-line;
+  font-size: 11px;
+  line-height: 17px;
+  color: color-mix(in srgb, var(--ink) 55%, transparent);
+}
+.ql p {
+  margin: 0;
+  font-size: 11px;
+  color: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+.qpop {
+  position: fixed;
+  z-index: 60;
+  box-sizing: border-box;
+  min-width: 152px;
+  max-width: 220px;
+  border: 0.5px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: 0 8px 26px rgba(29, 29, 27, 0.13);
+  cursor: pointer;
+}
+.qpop div {
+  padding: 8px 13px 6px;
+}
+.qpop b {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 19px;
+  white-space: nowrap;
+}
+.qpop span {
+  display: block;
+  font-size: 10px;
+  line-height: 18px;
+  color: color-mix(in srgb, var(--ink) 53%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.qpop p {
+  margin: 0;
+  padding: 7.5px 13px 5.5px;
+  border-top: 0.5px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  font-size: 10px;
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.qring {
+  position: fixed;
+  z-index: 59;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 1.2px solid currentColor;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.qpop[hidden],
+.qring[hidden] {
+  display: none;
+}
+.qsh .sh-head {
+  display: flex;
+  justify-content: space-between;
+  min-height: 40px;
+}
+.qsh #qcDel {
+  color: var(--danger);
+}
+.qfi {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
+  border-radius: 0;
+  background: none;
+  font-family: inherit;
+  font-size: 16px;
+  outline: none;
+}
+textarea.qfi {
+  display: block;
+  resize: none;
+  line-height: 24px;
+}
+.qfr {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px 0 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.qfr span {
+  flex: none;
+  margin-right: 4px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--ink) 60%, transparent);
+}
+.qfr button {
+  flex: 1 1 auto;
+  height: 44px;
+  padding: 0 3px;
+  font-size: 12.5px;
+  color: color-mix(in srgb, var(--ink) 45%, transparent);
+  white-space: nowrap;
+}
+.qfr button[aria-pressed='true'] {
+  font-weight: 700;
+  color: var(--ink);
+}
+.qfi.big {
+  font-size: 19px;
+  font-weight: 700;
+  border-bottom-color: var(--ink);
+}
+.qok {
+  width: 100%;
+  margin-top: 16px;
+}
+.q0 {
+  position: absolute;
+  top: 44%;
+  left: 40px;
+  right: 10px;
+  text-align: center;
+  font-size: 13px;
+  color: color-mix(in srgb, var(--ink) 50%, transparent);
+}
+.qfd {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 8px 0;
+}
+.qfc {
+  position: relative;
+  min-height: 52px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.qfc label {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 6px 12px;
+}
+.qfc span {
+  font-size: 12px;
+  line-height: 1.4;
+  color: color-mix(in srgb, var(--ink) 60%, transparent);
+}
+.qfc b {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.qfc b.no {
+  color: color-mix(in srgb, var(--ink) 40%, transparent);
+}
+.qfc input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+  cursor: pointer;
+}
+.qfc button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 100%;
+  font-size: 20px;
+  line-height: 1;
+  color: color-mix(in srgb, var(--ink) 40%, transparent);
+}
+.qer {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--danger);
+}
+.qfc button[hidden] {
+  display: none;
 }

@@ -1,6 +1,6 @@
 /* semsem — 네 화면 그리기
    들어 있는 것: 요약 줄, 하루 시간표(renderTL·수면 시간), 시계(renderClock), 주간(renderWeekView), 한달·트래커(renderMonth), render
-   (js/ 파일들은 index.html에서 i18n → core → views → edit → print → manage → ics → calin → main 순서로 불러옴. 같은 전역 공간을 같이 씀) */
+   (js/ 파일들은 index.html에서 i18n → core → views → quarter → edit → print → manage → ics → calin → main 순서로 불러옴. 같은 전역 공간을 같이 씀) */
 /* 주간: 일정 이름 펴기/접기(기억함, 기본 접힘) */
 let wevOpen = false;
 try {
@@ -643,7 +643,7 @@ function render() {
         L = D_.mon((d.getMonth() + 11) % 12);
         R = D_.mon((d.getMonth() + 1) % 12);
       }
-      w.innerHTML = `<button data-sh="-1">${L}</button><button data-sh="1">${R}</button>`;
+      w.innerHTML = `<button data-sh="-1">${L}</button>${view === 'month' ? qcMid(d.getFullYear()) : ''}<button data-sh="1">${R}</button>`;
     }
     $('prev').setAttribute('aria-label', _t(view === 'month' ? '이전 달' : '이전 주'));
     $('next').setAttribute('aria-label', _t(view === 'month' ? '다음 달' : '다음 주'));
