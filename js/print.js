@@ -2,24 +2,21 @@
    들어 있는 것: 영수증 전부(내용 rcLines · 그리기 drawReceipt), 눕힌 한 해 그림(yearH), A4 배치(packA4·a4Pages·a4Fit), 영수증 창(showReceipt)
    파일 지도·저장 모양·시험하는 법은 DEVELOP.md */
 /* 영수증: 지금 보는 화면(하루/주간/한달)을 영수증 이미지로 */
-/* 공통 틀: 어느 영수증이든 머리(제목 · 기간 + 발행 시각 · 실선) → 본문 → 메모(점선 아래) → 합계(완료율) → 끝 여백.
+/* 공통 틀: 어느 영수증이든 머리(날짜 한 줄 · 실선) → 본문 → 메모(점선 아래) → 합계(완료율) → 끝 여백.
    막대와 개수 줄은 하루·시계·주간에만, 한달 기록·타임라인·한 일 정리는 완료율 숫자 한 줄만.
    실선은 머리·본문·합계 사이와 구역 이름(오전·오후·저녁) 옆, 본문 안을 나누는 선은 점선. 한 것은 어디서나 네모 체크. 이름은 자르지 않고 줄을 바꿈 */
 function rcLines(vv, fm = 'rc') {
-  /* 줄 종류: t 글자 / meta 기간·발행 / sec 구역 머리 / ev 일정(시각 칸) / td 체크 / fl 타임라인 점 / pb 막대 / nl 이름 이어 쓰기 / dl 요일과 이름
+  /* 줄 종류: t 글자 / sec 구역 머리 / ev 일정(시각 칸) / td 체크 / fl 타임라인 점 / pb 막대 / nl 이름 이어 쓰기 / dl 요일과 이름
      mm 메모 / cnt 개수 한 줄 / hr 구분선 / g 여백. fm: 하루의 모양(rc 영수증 · flow 타임라인 · review 한 일 정리) */
   const L = [],
-    d = pd(sel),
-    now = new Date(),
-    fdt = x => `${x.getFullYear()}.${x.getMonth() + 1}.${x.getDate()}`;
+    d = pd(sel);
   const md = k => `${+k.slice(5, 7)}.${+k.slice(8)}`;
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0),
     push = o => L.push(o),
     G = h => push({ k: 'g', h });
-  const head = (title, when) => {
-    push({ k: 't', l: title, c: 1, b: 1, big: 1 });
-    G(4);
-    push({ k: 'meta', l: when, r: _t('발행 {0}', hm(now.getHours() * 60 + now.getMinutes())) });
+  /* 머리: 가운데 날짜 한 줄과 실선 */
+  const head = (when, sp) => {
+    push({ k: 't', l: when, c: 1, b: 1, big: 1, sp });
     push({ k: 'hr', c: '_' });
     G(6);
   };
@@ -43,9 +40,7 @@ function rcLines(vv, fm = 'rc') {
     /* 한 해(쿼터 캘린더) 목록: 시작한 날 순서로 날짜·이름·~마감, 반복은 다음 날짜들, 메모는 이름 밑. 그림은 yearH */
     const all = qcList(),
       tight = isSheet() && diary === 'a6'; /* A6 다이어리: 12개가 한 조각(12cm)에 들어가게 촘촘히 */
-    push({ k: 't', l: String(qcY), c: 1, b: 1, big: 1 });
-    push({ k: 'hr', c: '_' });
-    G(6);
+    head(String(qcY), 1);
     if (!all.length) push({ k: 't', l: _t('적어 둔 일정 없음'), c: 1, sm: 1 });
     all
       .sort((a, b) => (a.s < b.s ? -1 : +(a.s > b.s)))
@@ -63,7 +58,7 @@ function rcLines(vv, fm = 'rc') {
       em = new Set(evs.map(e => e.id));
     const dn = tds.filter(t => t.done).length,
       dd = fm === 'rc' ? null : dayData();
-    head(v === 'clock' && !dd ? 'CLOCK RECEIPT' : 'DAILY RECEIPT', `${fdt(d)} ${D_.wdl(d)}`);
+    head(D_.full(d));
     summary(
       dd ? null : [
         [_t('일정'), String(evs.length)],
@@ -160,10 +155,7 @@ function rcLines(vv, fm = 'rc') {
       E += ev.length;
       per.push({ x, dn, n: t.length, ev });
     }
-    head(
-      'WEEKLY RECEIPT',
-      `${fdt(st)} – ${en.getFullYear() === st.getFullYear() ? `${en.getMonth() + 1}.${en.getDate()}` : fdt(en)}`
-    );
+    head([st, en].map(x => (LANG === 'ko' ? md(ymd(x)) : D_.md(x.getMonth(), x.getDate()))).join(' – '));
     summary(
       [
         [_t('일정'), String(E)],
@@ -224,7 +216,7 @@ function rcLines(vv, fm = 'rc') {
       nd = new Date(y, m + 1, 0).getDate(),
       ms = pre + '01',
       me = pre + p2(nd);
-    head('MONTHLY PLAN', D_.ym(y, m));
+    head(D_.ym(y, m));
     const one = Object.entries(mevs)
         .filter(([k]) => k.startsWith(pre))
         .flatMap(([k, a]) => a.map(t => ({ s: k, e: k, t }))),
@@ -271,7 +263,7 @@ function rcLines(vv, fm = 'rc') {
         t = tds.filter(i => i.date === k);
       days.push({ k, dd, x: new Date(y, m, dd), n: t.length, dn: t.filter(i => i.done).length });
     }
-    head('MONTHLY RECEIPT', D_.ym(y, m));
+    head(D_.ym(y, m));
     push({ k: 'cal', days });
     G(4);
     summary(null, dn, tds.length);
@@ -291,6 +283,8 @@ function rcLines(vv, fm = 'rc') {
     push({ k: 'stp' });
   }
   G(8);
+  /* 날짜 바로 밑이 구역 선(오전 ——)이면 실선이 겹쳐 보이므로 머리의 실선을 뺌 */
+  if (L[3].k === 'sec') L.splice(1, 2, { k: 'g', h: 8 });
   return L;
 }
 /* 영수증용 원형 시계: 화면 시계와 같은 모양을 캔버스에 직접 그림 (372단위 정사각형) */
@@ -702,7 +696,6 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     rth: () => 17,
     rtr: () => LF,
     g: o => o.h * 0.8,
-    meta: () => 15,
     stp: () => 64,
     pcal: o => o.h
   };
@@ -785,15 +778,6 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
         ln = o.its.length ? wrapW(o.its.join(' · '), W - P * 2 - TC - (dl ? 0 : 38), 400, 11, ' · ') : [];
       if (dl) out.push({ ...o, l: o.l || ln.shift() || '', off: !!o.l });
       ln.forEach(l => out.push({ k: 'nl', l }));
-      return;
-    }
-    /* 머리 둘째 줄: 좁은 폭에서 기간과 발행이 닿으면 글씨를 줄이고, 그래도 안 되면 두 줄로 */
-    if (o.k === 'meta') {
-      let z = 11.5;
-      const w = () => ((x.font = fnt(600, z)), x.measureText(o.l).width + x.measureText(o.r).width + 10);
-      while (z > 9.5 && w() > W - P * 2) z -= 0.5;
-      if (w() <= W - P * 2) out.push({ ...o, z });
-      else out.push({ ...o, r: '', z: 11 }, { ...o, l: '', z: 11 });
       return;
     }
     /* 개수: 한 줄에 고르게. 좁아서 이름과 값이 붙어 보이면 한 줄에 하나씩 */
@@ -958,6 +942,15 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     x.textAlign = al;
     x.fillText(t, X, Y + off(w, z));
   };
+  /* 보이는 부분의 가운데를 X에. 스무 배로 그려 줄임: 작은 글씨 폭을 정수로 재는 브라우저에서도 글자 사이가 안 벌어지고 가운데가 맞게 */
+  const mid0 = (t, X, Y, w, z) => {
+    const k = yhInk(t, z, w);
+    x.save();
+    x.translate(X - k.w / 2 - k.l, Y);
+    x.scale(0.05, 0.05);
+    txt(t, 0, 0, 'left', w, z * 20);
+    x.restore();
+  };
   /* 날짜를 세로로 맞춘 목록(dt): 월은 점 왼쪽, 일은 점 오른쪽에 붙여 가운데 점과 "~", 점선 끝이 모든 줄에서 한 줄에 옴.
      숫자는 모두 0의 폭 칸 가운데에 하나씩. 폭은 크게 재서 나눔(작은 글씨 폭을 정수로 재는 브라우저에서도 사이가 안 벌어지게) */
   const adv = t => {
@@ -1037,7 +1030,7 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     const h = H[o.k](o),
       cy = y + h / 2;
     /* 요일 줄 바로 다음에서는 자르지 않음(요일만 따로 남지 않게) */ const cut =
-      (['ev', 'sec', 'hr', 'big', 'clk', 'cal', 'meta', 'wb', 'wr', 'fl', 'rth', 'rtr', 'dl'].includes(o.k) ||
+      (['ev', 'sec', 'hr', 'big', 'clk', 'cal', 'wb', 'wr', 'fl', 'rth', 'rtr', 'dl'].includes(o.k) ||
         (o.k === 'pb' && !o.wide) ||
         (o.k === 't' && o.c)) &&
       !(hold && ['wb', 'wr'].includes(o.k)) &&
@@ -1048,14 +1041,12 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     if (o.keep || o.k === 'wb') hold = 1;
     else if (o.k === 'wr') hold = 0; /* 요일 줄·일정 칸은 바로 밑 줄과 같이 */
     if (o.k === 't') {
-      if (o.c) {
-        x.letterSpacing = o.big ? '1.5px' : '0px';
+      if (o.big && !o.sp) mid0(o.l, W / 2, cy, 800, 16);
+      else if (o.c) {
+        x.letterSpacing = o.sp ? '1.5px' : '0px'; /* 한 해 숫자만 자간을 벌림 */
         txt(o.l, W / 2, cy, 'center', o.b ? 800 : 400, o.big ? 16 : o.sm ? 11 : 12.5);
         x.letterSpacing = '0px';
       } else txt(o.l, P + (o.ind || 0), cy, 'left', o.b ? 700 : 400, o.sm ? 11 : 12.5);
-    } else if (o.k === 'meta') {
-      txt(o.l, P, cy, 'left', 600, o.z);
-      txt(o.r, W - P, cy, 'right', 500, o.z);
     } else if (o.k === 'mm') {
       txt(o.l, P, cy, 'left', 700, 11.5);
       txt(o.t, P + o.lw, cy, 'left', 400, 12);
@@ -1213,8 +1204,13 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
       });
     }
     else if (o.k === 'pcal') {
-      const cw = (W - P * 2) / 7;
-      [1, 2, 3, 4, 5, 6, 0].forEach((w, i) => txt(WD[w], P + cw * i + cw / 2, y + 6, 'center', 600, 9.5));
+      /* 요일과 날짜 숫자는 보이는 부분의 가운데를 같은 자리(칸 왼쪽에서 mx)에. 한 자리도 두 자리도 같음.
+         mx: 가장 넓은 요일의 왼쪽 끝이 일정 이름의 왼쪽 끝(2)과 같게. 두 자리 숫자가 종이 밖으로 나가지 않는 만큼은 지킴 */
+      const cw = (W - P * 2) / 7,
+        wide = (a, w) => Math.max(...a.map(q => yhInk(q, 9.5, w).w)) / 2,
+        mx = Math.max(2 + wide(WD, 600), wide(['20', '24', '28', '30'], 900)),
+        mark = (q, i, Y, w) => mid0(q, P + cw * i + mx, Y, w, 9.5);
+      [1, 2, 3, 4, 5, 6, 0].forEach((w, i) => mark(WD[w], i, y + 6, 600));
       let yy = y + 16;
       o.weeks.forEach((wk, wi) => {
         /* 감열은 검정만 찍힘: 주 사이 선은 회색 대신 검정 점선, 2점 굵기(0.25mm)쯤. 긴 일정 테두리(실선)와 헷갈리지 않게 */
@@ -1223,7 +1219,7 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
         if (wi) x.setLineDash([2, 2.5]); /* 요일 밑은 실선, 주 사이는 점선 */
         hl(P, W - P, yy);
         x.restore();
-        wk.days.forEach((k, i) => k && txt(String(+k.slice(8)), P + cw * i + 2, yy + 7.5, 'left', k === T ? 900 : 700, 9.5));
+        wk.days.forEach((k, i) => k && mark(String(+k.slice(8)), i, yy + 7.5, k === T ? 900 : 700));
         wk.rs.forEach(r => {
           /* 긴 일정 테두리 : 감열 점 1개 굵기. 점 사이에 걸치면 흐려져 감열에서 끊기므로
              선은 점 한가운데에 맞추고, 둥근 끝은 조금 굵게(1.5점) 그려 끊기지 않게 */
