@@ -698,11 +698,12 @@ function renderMonth() {
   let h = `<div class="mpg" id="mpg"><div class="mpp" aria-label="${_t('중요 일정')}">`;
   h += mhH;
   h += monthWeeks(y, m, lead, nd, st, true); /* 첫 쪽은 쉬는 날 표시 안 함 */
-  h += `<div class="mlg mk-n2 gr-pp dn-no">${RCB().replace('class="rcb"', 'class="rcb rcp" data-rk="plan"')}</div>`; /* 첫 쪽 영수증 단추: 달력 밑 줄 오른쪽 끝, 둘째 쪽 단추와 같은 세로줄 */
   /* 쪽 전체가 옆으로 넘어가고, 점은 달력과 아래 내용 사이 */
   const dots = () =>
     `<div class="mdots" role="tablist">${[_t('중요 일정'), _t('완료 기록')].map((t, i) => `<button type="button" role="tab" data-pg="${i}" aria-label="${t}" aria-selected="${mPg === i}"></button>`).join('')}</div>`;
-  h += dots();
+  /* 달력 바로 밑 한 줄: 가운데 쪽 점, 오른쪽 끝 영수증 단추(둘째 쪽 단추와 같은 세로줄). 둘째 쪽은 오른쪽 끝이 "다 함" 표시 */
+  const under = r => `<div class="mdr">${dots()}<div class="mlg mk-n2 gr-pp dn-no${r[0]}">${r[1]}</div></div>`;
+  h += under(['', RCB().replace('class="rcb"', 'class="rcb rcp" data-rk="plan"')]);
   /* 이번 달에 가장 많이 한 것 순서 (할 일은 체크한 날, 일정은 지나간 날) */
   const pre2 = pre,
     mon = items.filter(i => i.date.startsWith(pre2)),
@@ -734,7 +735,7 @@ function renderMonth() {
       tdl = its.filter(i => i.type === 'td').sort(tdOrder);
     h += monthDay(sel, pd(sel), evs, tdl);
   }
-  h += `</div><div class="mpp pg2 pl-a" aria-label="${_t('완료 기록')}">${sbar}${mhH}${monthWeeks(y, m, lead, nd, st)}<div class="mlg pg2l mk-n2 gr-pp dn-no"><span><i class="md all">7</i>${_t('다 함')}</span></div>${dots()}`;
+  h += `</div><div class="mpp pg2 pl-a" aria-label="${_t('완료 기록')}">${sbar}${mhH}${monthWeeks(y, m, lead, nd, st)}${under([' pg2l', `<span><i class="md all">7</i>${_t('다 함')}</span>`])}`;
   h += `<div class="trk tq-ci"><div class="tk-h"><span class="lbl">${_t('이번 달 많이 한 것')}</span><span class="tk-l"><i class="q all"></i>${_t('함')}<i class="q none"></i>${T_NOT}</span></div><div class="tkg">`;
   rep.forEach(name => {
     let dn = 0,
@@ -772,6 +773,69 @@ function renderMonth() {
       [...pgEl.children].forEach(c => mPgRO.observe(c));
     }
   }
+}
+/* 날짜 숫자를 그 열 요일 글자의 가운데에. 글자 폭이 아니라 그려진 모양의 가운데끼리 맞춤.
+   오늘 표시와 둘째 쪽 다 한 날 검은 원은 원의 가운데를. 공휴일 이름은 숫자를 따라가고(간격 그대로), 일정 이름·회색 칸은 제자리 */
+const M_DL = [55, 143, 84, 66, 47, 81, 54, 76, 54, 54], /* 숫자 0~9 왼쪽·오른쪽 빈 자리(글자 크기의 1/1000). 글꼴 Pretendard 500, 폭이 같은 숫자 */
+  M_DR = [54, 204, 68, 53, 40, 56, 54, 76, 54, 54];
+/* 요일 글자: 그려진 모양의 가운데가 글자 폭의 가운데에서 벗어난 만큼(글자 크기의 비율). 크게 그려서 점을 셈(measureText의 모양 값은 브라우저마다 다름) */
+const mInkM = new Map();
+let mInkX;
+function mInkOff(t, wt, ff) {
+  const k = wt + ff + t;
+  if (mInkM.has(k)) return mInkM.get(k);
+  if (!mInkX) {
+    mInkX = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    mInkX.canvas.width = 300;
+    mInkX.canvas.height = 150;
+  }
+  mInkX.font = `${wt} 100px ${ff}`;
+  mInkX.clearRect(0, 0, 300, 150);
+  mInkX.fillText(t, 20, 110);
+  const d = mInkX.getImageData(0, 0, 300, 150).data;
+  let a = 300,
+    b = -1;
+  for (let i = 3; i < d.length; i += 4)
+    if (d[i] > 127) {
+      const x = ((i - 3) / 4) % 300;
+      if (x < a) a = x;
+      if (x > b) b = x;
+    }
+  const v = b < 0 ? 0 : ((a + b + 1) / 2 - 20 - mInkX.measureText(t).width / 2) / 100;
+  mInkM.set(k, v);
+  return v;
+}
+function mMid() {
+  const tops = [...document.querySelectorAll('#vMonth .mpp .mc .mtop')],
+    rg = document.createRange(),
+    box = e => (rg.selectNodeContents(e), rg.getBoundingClientRect());
+  tops.forEach(t => (t.style.translate = ''));
+  const mid = new Map();
+  document.querySelectorAll('#vMonth .mpp').forEach(p => {
+    const hs = [...p.querySelectorAll('.mh span')];
+    if (!hs.length) return;
+    const f = getComputedStyle(hs[0]);
+    mid.set(
+      p,
+      hs.map(e => {
+        const r = box(e);
+        return (r.left + r.right) / 2 + mInkOff(e.textContent, f.fontWeight, f.fontFamily) * parseFloat(f.fontSize);
+      })
+    );
+  });
+  const xs = tops.map(t => {
+    const p = t.closest('.mpp'),
+      n = t.querySelector('.md'),
+      c = mid.get(p)?.[parseInt(t.parentNode.style.gridColumnStart) - 1];
+    if (!n || c == null) return 0;
+    const ring = t.parentNode.classList.contains('today') || (p.classList.contains('pg2') && n.classList.contains('all')),
+      r = ring ? n.getBoundingClientRect() : box(n),
+      d = n.textContent;
+    let x = c - (r.left + r.right) / 2;
+    if (!ring) x -= ((M_DL[d[0]] - M_DR[d[d.length - 1]]) / 2000) * parseFloat(getComputedStyle(n).fontSize);
+    return x;
+  });
+  tops.forEach((t, i) => (t.style.translate = `${xs[i].toFixed(2)}px 0`));
 }
 /* 하루짜리 글자 폭: 화면 글꼴 그대로(자간 포함) 숨은 글자로 잼 */
 let mTwS;
@@ -811,6 +875,7 @@ function mStack() {
 }
 /* 종이 먼슬리: 칸·띠 글자가 넘치면 점(…) 없이 글자 단위로 끊기. 전체 이름은 밑 그날 목록에 */
 function mFit() {
+  mMid();
   document.querySelectorAll('#vMonth .gr-pp .mc.on .mhol').forEach(h => {
     if (h.closest('.mpp:not(.pg2)')) return; /* 첫 쪽은 고른 칸에 + 없음(누르면 그날 창), 공휴일 이름 그대로 */
     if (h.scrollWidth > h.clientWidth + 0.5) h.closest('.mc').classList.add('nh'); /* 고른 칸 + 자리 */
@@ -2304,6 +2369,8 @@ $('tabs').addEventListener('click', e => {
 if (document.fonts && document.fonts.ready)
   document.fonts.ready.then(() => {
     if (view === 'clock') renderClock();
+    mInkM.clear();
+    if (view === 'month') mMid();
   });
 $('vClock').addEventListener('click', e => {
   if (e.target.closest('[data-slp]')) {

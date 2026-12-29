@@ -2,13 +2,15 @@
 사용: python3 tests/ci_check.py [앱폴더]   (기본: 이 저장소)
 하나라도 틀리면 끝에 '실패'를 찍고 종료 코드 1 → 깃허브에 빨간 X가 뜸.
 앱 화면·동작은 바꾸지 않고, 브라우저로 열어서 확인만 함. 날짜는 2026-11-29 12:00(서울)로 고정."""
-import sys, os, json, re, threading, functools, tempfile, http.server, socketserver
+import sys, os, base64, json, re, threading, functools, tempfile, http.server, socketserver
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..'))
 KEY = 'daytl.v8'
 NOW = '2026-11-29T12:00:00+09:00'
 TODAY = '2026-11-29'
+# 글자를 정수 자리로 반올림하지 않게(휴대폰처럼). 숫자 가운데 맞춤을 재는 데 필요
+ARGS = ['--font-render-hinting=none', '--enable-font-subpixel-positioning']
 results = []
 
 
@@ -1927,16 +1929,70 @@ def t_month_move(b, url):
     a.close()
 
 
+# 한달 숫자·요일 글자만 검게 남기고 찍은 그림에서, 그려진 모양의 가로 가운데가 요일과 얼마나 어긋나는지(px)
+MID_CSS = """#vMonth *{color:transparent!important;-webkit-text-fill-color:transparent!important;background:none!important;border-color:transparent!important;box-shadow:none!important;text-decoration:none!important}
+#vMonth .mh span,#vMonth .mc:not(.x) .md{color:#000!important;-webkit-text-fill-color:#000!important}#vMonth .mtop::after,#vMonth .mc::before,#vMonth .mc::after{display:none!important}"""
+MID_JS = """async ([png,pg,Z])=>{const im=new Image();im.src='data:image/png;base64,'+png;await im.decode();const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;
+const x=cv.getContext('2d');x.drawImage(im,0,0);const P=document.querySelectorAll('.mpp')[pg];
+const mid=(e,a,b)=>{const r=e.getBoundingClientRect(),X=Math.max(0,Math.round((r.left-a)*Z)),w=Math.round((r.right+b)*Z)-X,h=Math.round(r.height*Z),d=x.getImageData(X,Math.round(r.top*Z),w,h).data;let lo=1e9,hi=-1;
+for(let i=0;i<w*h;i++)if(d[i*4]<110){const c=i%w;lo=Math.min(lo,c);hi=Math.max(hi,c)}return((lo+hi+1)/2+X)/Z};
+const H=[...P.querySelectorAll('.mh span')].map(e=>mid(e,2,-1));
+return[...P.querySelectorAll('.mc:not(.x)')].map(c=>{const n=c.querySelector('.md');return[n.textContent,+(mid(n,5,5)-H[parseInt(c.style.gridColumnStart)-1]).toFixed(2)]})}"""
+
+
+def t_month_mid(b, url):
+    print('[한달: 날짜 숫자가 요일 글자 가운데에, 달력 밑 한 줄]')
+    for lang in ('ko', 'en', 'ja'):
+        bad = []
+        for w in (320, 375, 393, 430):
+            ctx = b.new_context(viewport={'width': w, 'height': 850}, device_scale_factor=3, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+            a = App(b, url, {'items': [item(1)]}, ctx=ctx, before=f"try{{localStorage.setItem('semsem.lang','{lang}')}}catch(e){{}}")
+            a.pg.tap('[data-v=month]')
+            for pg in (0, 1):
+                a.ev(f'mGo({pg})')
+                a.pg.wait_for_timeout(420)
+                st = a.pg.add_style_tag(content=MID_CSS)
+                a.pg.wait_for_timeout(120)
+                r = a.pg.evaluate(MID_JS, [base64.b64encode(a.pg.screenshot()).decode(), pg, 3])
+                st.evaluate('e=>e.remove()')
+                off = [x for x in r if not abs(x[1]) <= 0.6]  # 0.5 안이 기준, 3배 화면의 한 점(0.33)만큼 잰 값이 흔들림
+                if off or len(r) != 30:
+                    bad.append(f'{w} {pg + 1}쪽 {len(r)} {off[:4]}')
+            a.close()
+        check(f'{lang}: 폭 네 가지, 두 쪽 모두 숫자 1~30이 요일 글자 가운데', not bad, '; '.join(bad))
+    a = kb_open(b, url, 320, 700, {'items': [{**item(1, date='2026-12-31', typ='ev', end=660), 'mo': True}], 'mevs': {'2026-12-31': list('가나다라'), '2026-05-05': ['소풍']}, 'mrng': [{'s': '2026-12-30', 'e': '2027-01-02', 't': '여행'}]})
+    bad, dist = [], set()
+    for d, wk in (('2027-02-10', 4), ('2026-12-10', 5), ('2026-08-10', 6)):
+        for w in (320, 393, 430):
+            a.pg.set_viewport_size({'width': w, 'height': 700})
+            for pg in (0, 1):
+                a.ev(f"mPg=0;sel='{d}';setView('month');mGo({pg});scrollTo(0,9999)")
+                a.pg.wait_for_timeout(420)
+                r = a.ev("""(pg=>{const P=document.querySelectorAll('.mpp')[pg],q=s=>P.querySelector(s)?.getBoundingClientRect(),k=[...P.querySelectorAll('.mwk')],z=k.at(-1).getBoundingClientRect().bottom,
+                  hit=(s,n)=>[...P.querySelectorAll(s)].every(e=>{const r=e.getBoundingClientRect();return[.1,.5,.9].every(u=>[.1,.5,.9].every(v=>{const x=r.left+r.width*u,y=r.top+r.height*v,t=document.elementFromPoint(x,y);return x>=innerWidth||y>=innerHeight||!t||e.contains(t)}))}),
+                  D=q('.mdots button');return{wk:k.length,dot:Math.round(D.top+D.height/2-z),day:pg?0:Math.round(q('.mday .mdt b').top-z),rc:pg?[44,44]:[q('.rcp').width,q('.rcp').height],hit:hit('.mdots button')&&(pg||hit('.rcp')&&hit('.mday .mdt'))}})(%d)""" % pg)
+                dist.add(r['dot'])
+                if r['wk'] != wk or r['rc'] != [44, 44] or not r['hit'] or r['day'] > 38:
+                    bad.append(f'{d} {w} {pg + 1}쪽 {r}')
+    check('4·5·6주 달, 폭 세 가지: 점·영수증·그날 제목이 가깝고 누르는 자리가 안 겹침', not bad, '; '.join(bad[:3]))
+    check('두 쪽 모두 점이 달력에서 같은 거리', len(dist) == 1, str(dist))
+    a.ev("mPg=0;sel='2026-05-05';setView('month')")
+    a.pg.wait_for_timeout(200)
+    r = a.ev("(()=>{const c=document.querySelector('.mpp .mc[data-go=\"2026-05-05\"]'),n=c.querySelector('.md').getBoundingClientRect(),h=c.querySelector('.mhol').getBoundingClientRect(),m=c.closest('.mwk').querySelector('.mbar.m1').getBoundingClientRect(),C=c.getBoundingClientRect();return[Math.round(h.left-n.right),Math.round(m.left-C.left),c.querySelector('.mhol').scrollWidth<=c.querySelector('.mhol').clientWidth+1]})()")
+    check('공휴일 이름은 숫자 옆 같은 틈, 일정 이름 자리는 그대로', r == [3, 3, True] and not a.errs, f'{r} {a.errs}')
+    a.close()
+
+
 def main():
     file_checks()
     srv, url = serve()
     chrome = os.environ.get('CHROME') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None)
     with sync_playwright() as p:
-        b = p.chromium.launch(executable_path=chrome) if chrome else p.chromium.launch()
+        b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
                   t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_month_star,
-                  t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_month_move]:
+                  t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_month_move, t_month_mid]:
             try:
                 t(b, url)
             except Exception as e:
