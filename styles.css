@@ -40,6 +40,17 @@ html,
 body {
   background: var(--paper);
 }
+/* 두 손가락·두 번 눌러 확대 막기(위아래·옆 스크롤은 그대로). viewport의 user-scalable=no를 안 따르는 기기가 있어 같이 씀. js/main.js에서도 막음 */
+html,
+body,
+dialog {
+  touch-action: pan-x pan-y;
+}
+/* 그래도 확대돼 있으면(이미 확대된 채로 열림, 적는 칸을 누를 때 저절로) 어디서든 움직이고 줄일 수 있게 다 품 */
+html.zm,
+html.zm * {
+  touch-action: auto !important;
+}
 body {
   margin: 0;
   color: var(--ink);

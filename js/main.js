@@ -32,6 +32,12 @@ document.addEventListener('visibilitychange', () => document.hidden || tabPull()
     { capture: true, passive: true }
   )
 );
+/* 두 손가락 확대 막기(손가락 기기만). 이미 확대돼 있으면(html.zm) 줄일 수 있게 안 막음 */
+const zmSet = () => document.documentElement.classList.toggle('zm', zoomed());
+window.visualViewport?.addEventListener('resize', zmSet);
+zmSet();
+['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => navigator.maxTouchPoints > 0 && !zoomed() && e.preventDefault(), { passive: false }));
+document.addEventListener('touchmove', e => e.touches.length > 1 && e.cancelable && !zoomed() && e.preventDefault(), { capture: true, passive: false });
 /* 처음 그리기 (index.html 글을 고른 언어로 먼저 바꿈) */
 applyLang();
 if (genSeries()) save();

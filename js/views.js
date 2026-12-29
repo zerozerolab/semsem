@@ -1466,6 +1466,7 @@ $('vMonth').addEventListener('pointerdown', e => {
   mNoClick = false;
   mDownAt = [e.clientX, e.clientY];
   clearTimeout(mDown?.tm);
+  if (zoomed()) return ((mSw = null), (mDown = null)); /* 확대돼 있으면 손가락은 화면 움직이기에만 */
   /* 쪽 넘기기 준비: 손가락·펜으로 쪽 위에서 누른 경우 */
   const pgEl = e.target.closest('#mpg');
   mSw = pgEl && e.pointerType !== 'mouse' ? { x: e.clientX, y: e.clientY, on: false, pts: [[e.timeStamp, e.clientX]] } : null;
@@ -2029,6 +2030,9 @@ function layH() {
   }
   return layP.offsetHeight || innerHeight;
 }
+/* 화면이 확대돼 있는지. 확대되면 보이는 높이도 줄어서 자판으로 잘못 알지 않게, 확대 전 크기로 잼 */
+const zoomed = () => (window.visualViewport?.scale || 1) > 1.02,
+  vvH = () => (window.visualViewport?.height || 0) * (zoomed() ? visualViewport.scale : 1);
 /* 자판이 올라오면 창 밑을 자판 바로 위까지 올림: 창은 화면 밑에 붙은 채 자판에 가리는 만큼(--kbb) 밑 테두리가 늘어남.
    자리가 모자라면 창 안에서 스크롤, 저장 줄은 자판 위에 늘 보임(styles.css .kbup). 자판이 내려가면 원래대로.
    아이폰은 초점이 가는 순간의 칸 자리를 보고 화면을 밀어 올림. 그래서 칸을 누르면 초점을 주기 전에 창을 먼저, 움직임 없이 옮김(kbTap). 나중에 옮기면 두 번 올라감.
@@ -2039,7 +2043,7 @@ let kbLast = 0;
 const kbGuess = () => kbLast || (screen.height || layH()) * (window.top === window ? 0.45 : 0.4);
 function kbCover(dg) {
   const H = layH(),
-    vh = window.visualViewport?.height || H;
+    vh = Math.min(H, vvH() || H);
   if (H - vh > 40) {
     kbLast = H - vh;
     return Math.max(0, H - vvTop() - vh);
@@ -2467,7 +2471,7 @@ function mevTall(dg, on) {
 /* 아이폰은 자판을 띄우며 보이는 자리를 스스로 아래로 밀 때가 있음(visualViewport.offsetTop, 자판 높이까지). 그러면 창을 보이는 자리에 맞춤.
    자판이 뜨는 동안에는 화면을 스크롤하지 않음: 스크롤한 값은 조금 뒤에야 바뀌어서, 옛 값을 보고 또 스크롤하면 창과 달력이 위아래로 튐.
    그래서 고른 주도 스크롤 대신 달력을 옮겨서(transform) 올림. 스크롤과 초점이 겹치면 아이폰이 칸 자리를 잘못 알고 화면을 밂 */
-const vvTop = () => Math.max(0, window.visualViewport?.offsetTop || 0);
+const vvTop = () => (zoomed() ? 0 : Math.max(0, window.visualViewport?.offsetTop || 0));
 /* 밀린 화면 되돌리기: 다 뜨고 0.25초 잠잠해진 뒤, 자판이 뜬 동안 딱 한 번. 안 되돌려지는 곳이면 스크롤만 제자리로 */
 function vvBack(dg) {
   if (!dg._un) return;
@@ -2484,7 +2488,7 @@ function vvBack(dg) {
 function mevFit(dg) {
   if (!dg?.open || !dg.classList.contains('tall')) return;
   const H = layH(),
-    vh = Math.min(H, window.visualViewport?.height || H),
+    vh = Math.min(H, vvH() || H),
     /* 적는 줄 밑(창 위에서 64)이 화면 56% 안, 자판 위에 들게. 자판이 뜨기 전에는 어림보다 55 더 위(자판에 바짝 붙으면 아이폰이 화면을 밂) */
     max = Math.max(0, Math.min(Math.round(H * 0.56), Math.floor(vh < H - 40 ? vh - 4 : H - kbGuess() - 55)) - 64);
   if (vvTop() > 0.5) vvBack(dg);

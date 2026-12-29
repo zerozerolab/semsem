@@ -2458,6 +2458,104 @@ def t_month_out(b, url):
     a.close()
 
 
+def t_no_zoom(b, url):
+    print('[화면 확대 막기]')
+    st = {'items': [item(i, title=f'일정 {i}', typ='ev') for i in range(1, 9)], 'mevs': {'2026-11-10': ['여행']}}
+    SC = 'Math.round(visualViewport.scale*100)/100'
+    META = 'maximum-scale=1,user-scalable=no'
+
+    def go(strip):
+        """strip: viewport의 확대 금지를 안 따르는 기기처럼 그 글을 빼고 엶"""
+        ctx = b.new_context(viewport={'width': 393, 'height': 600}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True, service_workers='block')
+        if strip:
+            ctx.route('**/*', lambda r: r.continue_() if r.request.resource_type != 'document' else (lambda f: r.fulfill(response=f, body=f.text().replace(',' + META, '')))(r.fetch()))
+        a = App(b, url, st, ctx=ctx)
+        c = ctx.new_cdp_session(a.pg)
+
+        def pinch(x, y, k):
+            for i in range(13):  # 두 손가락을 세로로 벌리거나 오므림
+                d = 40 * (1 + (k - 1) * i / 12) if k > 1 else 110 * (1 + (k - 1) * i / 12)
+                c.send('Input.dispatchTouchEvent', {'type': 'touchMove' if i else 'touchStart', 'touchPoints': [{'x': x, 'y': y - d, 'id': 0}, {'x': x, 'y': y + d, 'id': 1}]})
+                a.pg.wait_for_timeout(16)
+            c.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+            a.pg.wait_for_timeout(200)
+            return a.ev(SC)
+
+        def slide(x, y, dx, dy):
+            for i in range(13):
+                c.send('Input.dispatchTouchEvent', {'type': 'touchMove' if i else 'touchStart', 'touchPoints': [{'x': x + dx * i / 12, 'y': y + dy * i / 12, 'id': 0}]})
+                a.pg.wait_for_timeout(16)
+            c.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+            a.pg.wait_for_timeout(600)
+        return a, c, pinch, slide
+    for strip in (0, 1):
+        a, c, pinch, slide = go(strip)
+        bad = []
+        for v, at in (('day', (200, 400)), ('clock', (200, 350)), ('week', (200, 350)), ('month', (200, 350)), ('month', (200, 90))):
+            a.ev(f"setView('{v}')")
+            a.pg.wait_for_timeout(200)
+            r = [pinch(*at, 1.8)]
+            a.pg.touchscreen.tap(*at)
+            a.pg.touchscreen.tap(*at)
+            a.pg.wait_for_timeout(500)
+            r.append(a.ev(SC))
+            a.ev("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
+            a.pg.wait_for_timeout(300)
+            if r != [1, 1]:
+                bad.append(f'{v} {at} {r}')
+        for js in ("setView('month');openMev('2026-11-10')", "$('mevSheet').close();openSheet(items[0])"):
+            a.ev(js)
+            a.pg.wait_for_timeout(450)
+            if pinch(200, 470, 1.8) != 1:
+                bad.append(js)
+        a.ev("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
+        a.pg.wait_for_timeout(500)
+        check(('확대 금지를 안 따르는 기기: ' if strip else '') + '모든 화면과 창에서 두 손가락·두 번 누르기로 확대 안 됨', not bad and not a.errs, f'{bad} {a.errs}')
+        # 스크롤·쪽 넘기기·달 넘기기는 그대로
+        a.ev("setView('month');scrollTo(0,0)")
+        a.pg.wait_for_timeout(200)
+        slide(200, 400, 0, -120)
+        r = [a.ev('scrollY') > 30]
+        a.ev('scrollTo(0,0)')
+        slide(300, 400, -200, 0)
+        r.append(a.ev('mPg'))
+        slide(100, 400, 200, 0)
+        r.append(a.ev('mPg'))
+        a.ev("setView('day');scrollTo(0,0)")
+        slide(200, 450, 0, -200)
+        r.append(a.ev('scrollY') > 60)
+        check('위아래 스크롤과 옆으로 넘기기는 그대로', r == [True, 1, 0, True] and not a.errs, f'{r} {a.errs}')
+        if not strip:
+            check('viewport에 확대 금지', a.ev("document.querySelector('meta[name=viewport]').content").endswith(META))
+            a.close()
+            continue
+        # 이미 확대된 채: 달력 위에서도 움직이고 줄일 수 있고, 줄이면 전처럼
+        a.ev("setView('month');scrollTo(0,0)")
+        a.pg.wait_for_timeout(200)
+        G = "['gesturestart','gesturechange'].map(t=>{const e=new Event(t,{bubbles:true,cancelable:true});document.querySelector('.mg').dispatchEvent(e);return e.defaultPrevented})"
+        T2 = "[1,2].map(n=>{const el=document.querySelector('.mg'),t=[...Array(n)].map((_,i)=>new Touch({identifier:i,target:el,clientX:100+i*60,clientY:300})),e=new TouchEvent('touchmove',{bubbles:true,cancelable:true,touches:t,targetTouches:t,changedTouches:t});el.dispatchEvent(e);return e.defaultPrevented})"
+        r = [a.ev(G), a.ev(T2)]
+        c.send('Emulation.setPageScaleFactor', {'pageScaleFactor': 1.6})
+        a.pg.wait_for_timeout(300)
+        r += [a.ev(SC), a.ev(G), a.ev(T2), a.ev("getComputedStyle(document.querySelector('.gw .mc')).touchAction")]
+        check('손가락 하나는 안 막고, 확대된 동안에는 두 손가락도 안 막음', r == [[True, True], [False, True], 1.6, [False, False], [False, False], 'auto'], f'{r}')
+        x0 = a.ev('visualViewport.offsetLeft')
+        slide(300, 400, -150, 0)
+        r = [a.ev('visualViewport.offsetLeft') - x0 > 60, a.ev('mPg'), a.ev("!!$('mevSheet')?.open")]
+        a.ev("openMev('2026-11-10')")
+        a.pg.wait_for_timeout(500)
+        a.pg.evaluate("$('mevIn').focus()")
+        a.pg.wait_for_timeout(300)
+        r += [a.ev('vvTop()'), a.ev('Math.abs(vvH()-layH())<3')]
+        a.ev("document.activeElement.blur();$('mevSheet').close()")
+        a.pg.wait_for_timeout(600)
+        r += [pinch(200, 400, 0.4), a.ev("document.documentElement.classList.contains('zm')")]
+        slide(300, 400, -200, 0)
+        r.append(a.ev('mPg'))
+        check('확대된 채 열려도 달력 위에서 움직이고 줄일 수 있음. 줄이면 옆으로 넘기기도 전처럼', r == [True, 0, False, 0, True, 1, False, 1] and not a.errs, f'{r} {a.errs}')
+        a.close()
+
+
 def t_month_move(b, url):
     print('[한달에서 "한달에 표시" 일정 옮기기]')
     TO = '2026-11-25'
@@ -2922,7 +3020,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_dump_drag]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_dump_drag]:
             try:
                 t(b, url)
             except Exception as e:
