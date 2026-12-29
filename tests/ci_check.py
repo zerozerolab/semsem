@@ -1082,6 +1082,357 @@ def t_quarter_lang(b, url):
     a.close()
 
 
+# ---------- 11. 오래된 탭 · 백업 파일 바꿔 고르기 · 한달 개수 제한 ----------
+def t_stale_view(b, url):
+    print('[여러 탭: 오래된 탭에서 화면만 바꿈]')
+    deaf = "addEventListener('storage',e=>e.stopImmediatePropagation(),true);"  # 다른 탭 소식을 못 듣는 탭(멈춰 있던 탭)
+    for nm, code in [('보통 탭', ''), ('소식을 못 들은 탭', deaf)]:
+        x = App(b, url, {'items': [item(1, title='옛 기록')], 'dmemos': {D2: '옛 메모'}})
+        y = App(b, url, ctx=x.ctx, before=code)
+        memo(x, D1, 'A 메모')
+        y.pg.click('[data-v=week]')
+        y.pg.wait_for_timeout(200)
+        check(f'{nm}: 한쪽에서 메모를 적고 다른 쪽에서 주간만 눌러도 메모가 남음', x.saved().get('dmemos', {}).get(D1) == 'A 메모', str(x.saved().get('dmemos')))
+        x.pg.click('#mgOpen')
+        x.pg.click('.clr')
+        x.pg.click('.clr')
+        x.pg.wait_for_timeout(200)
+        y.pg.click('[data-v=month]')
+        y.pg.wait_for_timeout(200)
+        y.pg.locator('#vMonth .mc[data-go]').nth(9).click()
+        y.pg.wait_for_timeout(200)
+        s = json.dumps(x.saved(), ensure_ascii=False)
+        check(f'{nm}: 한쪽에서 모두 지운 뒤 다른 쪽에서 한달 화면·칸을 눌러도 안 살아남', '옛 ' not in s and 'A 메모' not in s, s[:200])
+        y.pg.reload()
+        y.pg.wait_for_timeout(300)
+        check(f'{nm}: 보던 화면은 기억함', y.ev('view') == 'month')
+        check(f'{nm}: 오류 없음', not x.errs + y.errs, '; '.join(x.errs + y.errs))
+        x.close()
+    a = App(b, url, {'items': [item(1)], 'view': 'week'})
+    was = a.ev(f"localStorage.getItem('{KEY}')")
+    for v in ['clock', 'month', 'day', 'week']:
+        a.pg.click(f'[data-v={v}]')
+        a.pg.wait_for_timeout(100)
+    check('화면만 바꾸면 기록 칸을 다시 쓰지 않음', a.ev(f"localStorage.getItem('{KEY}')") == was)
+    a.close()
+
+
+def t_bk_swap(b, url):
+    print('[백업: 파일을 바꿔 고르면 확인을 처음부터]')
+    A = tmpjson({'app': 'daytl', 'v': 1, 'items': [item(8, title='백업 A')]})
+    B = tmpjson({'app': 'daytl', 'v': 1, 'items': [item(9, title='백업 B')]})
+    a = App(b, url, {'items': [item(1, title='지금 기록')]})
+    names = lambda: [i['title'] for i in a.saved()['items']]
+    a.open_backup()
+    lab = a.ev("$('bkReplace').textContent")
+    a.load_file(A)
+    a.pg.click('#bkReplace')
+    a.load_file(B)
+    check('A에서 바꾸기를 한 번 누른 뒤 B를 고르면 단추가 처음 글로', a.ev("$('bkReplace').textContent") == lab, a.ev("$('bkReplace').textContent"))
+    a.pg.click('#bkReplace')
+    a.pg.wait_for_timeout(150)
+    check('B에서 한 번만 눌러서는 안 바뀜', names() == ['지금 기록'], str(names()))
+    a.pg.click('#bkReplace')
+    a.pg.wait_for_timeout(150)
+    check('B에서 두 번 누르면 B로 바뀜', names() == ['백업 B'], str(names()))
+    a.load_file(A)
+    a.pg.click('#bkReplace')
+    a.load_file(tmpjson(None, raw='{깨진'))
+    check('바꾸기를 한 번 누른 뒤 깨진 파일을 고르면 앞 파일도 거둠', a.ev("$('bkAsk').hidden&&$('bkReplace').textContent") == lab)
+    a.ev("bkApply(false)")
+    check('거둔 파일은 불러와지지 않음', names() == ['백업 B'], str(names()))
+    a.load_file(A)
+    a.pg.click('#bkReplace')
+    a.pg.wait_for_timeout(3500)
+    a.load_file(B)
+    a.pg.click('#bkReplace')
+    a.pg.wait_for_timeout(1000)
+    a.pg.click('#bkReplace')
+    a.pg.wait_for_timeout(150)
+    check('앞 파일의 4초 타이머가 새 확인을 건드리지 않음', names() == ['백업 B'] and '바꿨' in a.ev("$('bkInfo').textContent"), a.ev("$('bkInfo').textContent"))
+    check('파일 바꿔 고르기 오류 없음', not a.errs, '; '.join(a.errs))
+    a.close()
+
+
+def t_month_limit(b, url):
+    print('[한달: 개수 제한에서 기록이 안 사라짐]')
+    rng = [{'s': '2026-01-01', 'e': '2026-01-02', 't': f'기간 {i}'} for i in range(200)]
+    full = {'items': [], 'view': 'month', 'mrng': rng, 'mevs': {TODAY: ['하루 일정'], '2026-11-25': [f'꽉 {i}' for i in range(10)]}}
+
+    def edit(a, name, s, e):
+        a.ev(f"view='month';sel='{TODAY}';render();openMev('{TODAY}')")
+        a.pg.wait_for_timeout(350)
+        if name:
+            a.pg.locator('#mevSheet .mevr', has_text=name).click()
+            a.pg.wait_for_timeout(120)
+        else:
+            a.pg.fill('#mevIn', '새 일정')
+        a.pg.evaluate("([s,e])=>[['mevS',s],['mevE',e]].forEach(([i,v])=>{$(i).value=v;$(i).dispatchEvent(new Event('change',{bubbles:true}))})", [s, e])
+        a.pg.click('#mevSheet button[type=submit]')
+        a.pg.wait_for_timeout(200)
+        t = a.ev("$('mevErr')&&!$('mevErr').hidden?$('mevErr').textContent:''")
+        a.pg.reload()
+        a.pg.wait_for_timeout(300)
+        z = a.saved()
+        return t, len(z['mrng']), z['mevs']
+    a = App(b, url, full)
+    t, n, m = edit(a, '하루 일정', TODAY, D1)
+    check('여러 날 일정이 200개일 때 하루 일정을 여러 날로 바꾸면 알리고 원래 것 그대로', t == '더 적을 수 없음' and n == 200 and m[TODAY] == ['하루 일정'], f'{t} {n} {m.get(TODAY)}')
+    t, n, m = edit(a, '', TODAY, D1)
+    check('200개일 때 여러 날 일정을 새로 적으면 알리고 안 넣음', t == '더 적을 수 없음' and n == 200, f'{t} {n}')
+    t, n, m = edit(a, '하루 일정', '2026-11-25', '2026-11-25')
+    check('10개가 찬 날로 옮기면 알리고 원래 것 그대로', t == '더 적을 수 없음' and m[TODAY] == ['하루 일정'] and len(m['2026-11-25']) == 10, f'{t} {m.get(TODAY)}')
+    a.close()
+    a = App(b, url, {**full, 'mrng': rng[:198] + [{'s': '2026-11-28', 'e': '2026-11-30', 't': '여행'}]})
+    t, n, m = edit(a, '하루 일정', TODAY, D1)
+    check('199개일 때는 바뀌어 200개', t == '' and n == 200 and TODAY not in m, f'{t} {n}')
+    t, n, m = edit(a, '여행', '2026-11-28', D1)
+    check('200개여도 원래 여러 날 일정의 날짜는 고쳐짐', t == '' and n == 200 and any(r['t'] == '여행' and r['e'] == D1 for r in a.saved()['mrng']), f'{t} {n}')
+    t, n, m = edit(a, '여행', TODAY, TODAY)
+    check('200개여도 여러 날을 하루로 바꿀 수 있음', t == '' and n == 199 and m[TODAY] == ['여행'], f'{t} {n} {m.get(TODAY)}')
+    a.close()
+    # 이미 넘쳐 저장된 것(전 버전, 두 탭, 백업 합치기)도 다시 열 때 안 잘림
+    a = App(b, url, {**full, 'mrng': rng + [{'s': TODAY, 'e': D1, 't': '201번째'}]})
+    check('201개가 저장돼 있어도 다시 열 때 안 사라짐', a.ev("mrng.length===201&&mrng.some(r=>r.t==='201번째')"), str(a.ev('mrng.length')))
+    a.open_backup()
+    a.load_file(tmpjson({'app': 'daytl', 'v': 1, 'items': [], 'mrng': [{'s': D1, 'e': D2, 't': '백업 기간'}], 'mevs': {'2026-11-25': ['백업 하루']}}))
+    a.pg.click('#bkMerge')
+    a.pg.wait_for_timeout(150)
+    a.pg.reload()
+    a.pg.wait_for_timeout(300)
+    s = a.saved()
+    check('백업을 합쳐 제한을 넘어도 양쪽 다 남음', len(s['mrng']) == 202 and '백업 하루' in s['mevs']['2026-11-25'] and len(s['mevs']['2026-11-25']) == 11, f"{len(s['mrng'])} {len(s['mevs']['2026-11-25'])}")
+    check('개수 제한 시험 오류 없음', not a.errs, '; '.join(a.errs))
+    a.close()
+
+
+# ---------- 12. 백업 합치기: 반복은 지금 기기를 따름 ----------
+def t_merge_repeat(b, url):
+    print('[백업 합치기: 반복은 지금 기기를 따름]')
+    from datetime import date, timedelta
+    F0, END = '2026-11-20', '2026-11-28'
+
+    def ser(sid='s', r='d', until=None, title='물', typ='td', **k):
+        return {'sid': sid, 'type': typ, 'title': title, 'start': 600, 'end': 660 if typ == 'ev' else 600, 'cat': 'c1', 'star': False, 'r': r,
+                'from': F0, 'skip': [], **({'until': until} if until else {}), **k}
+
+    def its(pre, s, to, done=()):
+        """반복 규칙대로 to까지 만든 항목"""
+        d, out = date.fromisoformat(s['from']), []
+        while str(d) <= to:
+            if s['r'] == 'd' or d.weekday() == date.fromisoformat(s['from']).weekday():
+                out.append({**item(0, date=str(d), typ=s['type'], start=600, end=s['end'], title=s['title']), 'id': f"{pre}{s['sid']}{d}", 'sid': s['sid'], 'done': str(d) in done})
+            d += timedelta(1)
+        return out
+    FAR = '2027-02-27'  # 앱이 만들어 두는 90일치 끝
+
+    def go(mine, bk, how='#bkMerge'):
+        a = App(b, url, mine)
+        a.open_backup()
+        a.load_file(tmpjson({'app': 'daytl', 'v': 1, **bk}))
+        a.pg.click(how)
+        if how == '#bkReplace':
+            a.pg.click(how)
+        a.pg.wait_for_timeout(150)
+        a.pg.reload()  # 다시 열 때 앱이 반복을 이어 만드는 것까지
+        a.pg.wait_for_timeout(300)
+        s = a.saved()
+        if a.errs:
+            check('합치는 중 오류 없음', False, '; '.join(a.errs))
+        a.close()
+        return s
+
+    def days(s, sid='s'):
+        return sorted(i['date'] for i in s['items'] if i.get('sid') == sid)
+    on, off = ser(), ser(until=END)
+    s = go({'items': its('m', off, END), 'series': [off]}, {'items': its('b', on, FAR), 'series': [on]})
+    check('지금 기기에서만 끝냄: 끝난 채로, 뒤 날짜가 안 돌아옴', days(s)[-1] == END and len(days(s)) == 9 and s['series'][0]['until'] == END, f'{days(s)[-1]} {len(days(s))}')
+    s = go({'items': its('m', on, FAR), 'series': [on]}, {'items': its('b', off, END), 'series': [off]})
+    check('백업에서만 끝냄: 지금 기기의 반복은 계속', days(s)[-1] == FAR and len(days(s)) == 100 and 'until' not in s['series'][0], f'{days(s)[-1]} {len(days(s))}')
+    late = ser(until='2026-12-10')
+    s = go({'items': its('m', off, END), 'series': [off]}, {'items': its('b', late, '2026-12-10'), 'series': [late]})
+    check('둘 다 끝냄, 지금이 더 이름: 지금 날짜까지', days(s)[-1] == END and s['series'][0]['until'] == END, days(s)[-1])
+    s = go({'items': its('m', late, '2026-12-10'), 'series': [late]}, {'items': its('b', off, END), 'series': [off]})
+    check('둘 다 끝냄, 지금이 더 늦음: 지금 날짜까지', days(s)[-1] == '2026-12-10' and len(days(s)) == 21 and s['series'][0]['until'] == '2026-12-10', days(s)[-1])
+    s = go({'items': its('m', off, END), 'series': [off]}, {'items': its('b', on, FAR, done=('2026-11-30', '2026-12-02')), 'series': [on]})
+    check('끝낸 뒤 날짜라도 백업에서 이미 체크한 것은 남음', days(s)[-2:] == ['2026-11-30', '2026-12-02'] and len(days(s)) == 11, str(days(s)[-3:]))
+    wk = ser(r='w')
+    s = go({'items': its('m', wk, FAR), 'series': [wk]}, {'items': its('b', on, FAR, done=('2026-11-24',)), 'series': [on]})
+    fri = [d for d in days(s) if date.fromisoformat(d).weekday() == 4]
+    check('매일을 매주로 바꾼 뒤 옛 백업: 매일 것이 안 돌아오고 체크한 것만 남음', len(days(s)) == len(fri) + 1 and '2026-11-24' in days(s) and s['series'][0]['r'] == 'w', f'{len(days(s))} {len(fri)}')
+    back = ser(**{'from': '2026-11-27'}, r='w')
+    s = go({'items': its('m', back, FAR), 'series': [back]}, {'items': its('b', on, FAR), 'series': [on]})
+    check('규칙을 바꾸기 전 날짜의 옛 기록은 들어옴', days(s)[:8] == [f'2026-11-{d}' for d in range(20, 28)] and '2026-11-28' not in days(s), str(days(s)[:9]))
+    mv = its('b', wk, FAR)
+    mv[1] = {**mv[1], 'date': '2026-11-28'}
+    s = go({'items': its('m', wk, FAR), 'series': [wk]}, {'items': mv, 'series': [{**wk, 'skip': ['2026-11-27']}]})
+    check('백업에서 하루만 옮긴 반복은 안 빠짐', '2026-11-28' in days(s), str(days(s)[:4]))
+    # 이름·시각이 같아도 따로 만든 반복은 다른 것
+    p, q = ser('p', until=END), ser('q')
+    s = go({'items': its('m', p, END), 'series': [p]}, {'items': its('b', q, FAR) + its('b', ser('z', title='물 마시기'), FAR), 'series': [q, ser('z', title='물 마시기')]})
+    check('이름이 같거나 비슷한 다른 반복은 하나도 안 빠짐', [len(days(s, k)) for k in 'pqz'] == [9, 100, 100] and len(s['series']) == 3, str([len(days(s, k)) for k in 'pqz']))
+    one = [item(50, date='2026-12-05', title='물')]
+    s = go({'items': its('m', off, END), 'series': [off]}, {'items': one, 'series': []})
+    check('반복이 아닌 같은 이름 할 일도 안 빠짐', any(i['id'] == 'ci50' for i in s['items']))
+    # 끝냈다가 앱에서 다시 이어 간 반복
+    a = App(b, url, {'items': its('m', off, END), 'series': [off]})
+    a.ev(f"openSheet(items.find(i=>i.sid==='s'&&i.date==='{END}'))")
+    a.ev("setRep('d');setRepEnd('');$('form').requestSubmit()")
+    a.pg.wait_for_timeout(200)
+    a.open_backup()
+    a.load_file(tmpjson({'app': 'daytl', 'v': 1, 'items': its('b', off, END), 'series': [off]}))
+    a.pg.click('#bkMerge')
+    a.pg.wait_for_timeout(150)
+    a.pg.reload()
+    a.pg.wait_for_timeout(300)
+    s = a.saved()
+    check('끝냈다가 다시 이어 간 반복: 옛 백업을 합쳐도 앞으로의 일정이 안 사라짐', days(s)[-1] == FAR and len(days(s)) == 100 and 'until' not in s['series'][0] and not a.errs, f"{days(s)[-1]} {len(days(s))} {a.errs}")
+    a.close()
+    # 세부 할 일이 딸린 반복 일정
+    e0, e1 = ser(typ='ev', until=END, title='요가'), ser(typ='ev', title='요가')
+    L = its('b', e1, FAR)
+    sub = [item(60, title='매트', parent='bs2026-12-01', date='2026-12-01'), item(61, title='물통', parent='bs2026-12-03', date='2026-12-03', done=True), item(62, title='수건', parent='bs2026-11-25', date='2026-11-25')]
+    s = go({'items': its('m', e0, END), 'series': [e0]}, {'items': L + sub, 'series': [e1]})
+    g = {i['id']: i for i in s['items']}
+    check('안 가져온 일정의 세부 할 일은 같이 빠지고, 체크한 세부 할 일은 일정과 같이 남음',
+          'ci60' not in g and g.get('ci61', {}).get('parent') == 'bs2026-12-03' and 'bs2026-12-03' in g and len(days(s)) == 10, f"{len(days(s))} {'ci60' in g}")
+    check('양쪽에 다 있는 날의 세부 할 일은 지금 기기의 일정 밑으로', g.get('ci62', {}).get('parent') == 'ms2026-11-25', str(g.get('ci62')))
+    s = go({'items': its('m', off, END), 'series': [off]}, {'items': its('b', on, FAR), 'series': [on]}, '#bkReplace')
+    check('바꾸기는 전처럼 백업 그대로', len(days(s)) == 100 and 'until' not in s['series'][0], str(len(days(s))))
+    s = go({'items': []}, {'items': its('b', late, '2026-12-10'), 'series': [late]})
+    check('지금 기기에 없는 반복은 백업 그대로 들어옴', len(days(s)) == 21 and s['series'][0]['until'] == '2026-12-10')
+
+
+# ---------- 13. 되돌리기: 뒤에 새로 적은 것은 안 지움 ----------
+def t_undo(b, url):
+    print('[되돌리기: 뒤에 새로 적은 것은 안 지움]')
+    base = {'view': 'month', 'items': [item(1, title='장 보기')], 'mevs': {TODAY: ['여행 준비', '약속']}, 'mrng': [{'s': '2026-11-10', 'e': '2026-11-12', 't': '출장'}]}
+    TO = '2026-11-25'
+
+    def move(a):
+        """달력의 이름을 꾹 눌러 다른 날로 끌어 옮김"""
+        a.pg.click('[data-v=month]')
+        a.pg.wait_for_timeout(150)
+        p, q = a.ev("""(to=>{const c=e=>{const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]};
+          return [c(document.querySelector(`.mpp:not(.pg2) .mbar[data-mv="m:0:%s"]`)),c(document.querySelector(`.mpp:not(.pg2) .gw .mc[data-go="${to}"]`))]})('%s')""" % (TODAY, TO))
+        a.pg.mouse.move(*p)
+        a.pg.mouse.down()
+        a.pg.wait_for_timeout(380)
+        a.pg.mouse.move(*q, steps=5)
+        a.pg.mouse.up()
+        for _ in range(12):
+            a.pg.wait_for_timeout(50)
+            if shown(a):
+                break
+        return a.ev(f"mevs['{TO}']")
+
+    def shown(a):
+        return a.ev("!!$('mUndo')&&!$('mUndo').hidden&&!!$('mUndo').querySelector('button')")
+
+    def undo(a):
+        if shown(a):
+            a.ev("$('mUndo').querySelector('button').click()")
+        return a.saved()
+    a = App(b, url, base)
+    ok = move(a) == ['여행 준비'] and shown(a)
+    s = undo(a)
+    check('옮기고 바로 되돌리면 전처럼 제자리로', ok and s['mevs'] == base['mevs'] and s['mrng'] == base['mrng'] and not shown(a), f"{ok} {s['mevs']}")
+    a.close()
+
+    def after(name, do, keep):
+        a = App(b, url, base)
+        ok = move(a) == ['여행 준비'] and shown(a)
+        do(a)
+        a.pg.wait_for_timeout(60)
+        off = not shown(a)
+        s = undo(a)
+        check(name, ok and off and keep(s) and s['mevs'].get(TO, [''])[0] == '여행 준비' and not a.errs, f"옮김 {ok}, 거둠 {off}, {s['mevs']} {a.errs}")
+        a.close()
+
+    def write(a):
+        a.ev(f"openMev('{D1}')")
+        a.pg.fill('#mevIn', '새 일정')
+        a.pg.click('#mevSheet button[type=submit]')
+    after('옮긴 뒤 그날 창에서 새로 적으면 되돌리기가 사라지고 적은 것이 남음', write, lambda s: s['mevs'].get(D1) == ['새 일정'])
+
+    def rename(a):
+        a.ev("openMev('2026-11-10','2026-11-12','r:0')")
+        a.pg.fill('#mevIn', '긴 출장')
+        a.pg.click('#mevSheet button[type=submit]')
+    after('옮긴 뒤 다른 일정을 고치면 되돌리기가 사라지고 고친 것이 남음', rename, lambda s: [r['t'] for r in s['mrng']] == ['긴 출장'])
+
+    def remove(a):
+        a.ev(f"openMev('{TODAY}')")
+        for _ in range(2):
+            a.pg.click('#mevSheet .mevx')
+    after('옮긴 뒤 다른 일정을 지우면 되돌리기가 사라지고 지운 것이 안 돌아옴', remove, lambda s: TODAY not in s['mevs'])
+    after('옮긴 뒤 할 일을 체크해도 되돌리기가 사라짐', lambda a: a.ev("(i=>{i.done=true;save()})(items[0])"), lambda s: s['items'][0]['done'])
+    # 저장이 안 되는 때에도 새로 적으면 거둠
+    a = App(b, url, base)
+    a.ev("Storage.prototype.setItem=()=>{throw new DOMException('x','QuotaExceededError')};0")
+    move(a)
+    ok = shown(a)
+    a.ev(f"mevs['{D1}']=['새 일정'];save()")
+    check('저장이 안 되는 때에도 새로 적으면 되돌리기가 사라짐', ok and not shown(a), f'{ok} {shown(a)}')
+    a.close()
+    # 바뀐 것이 없으면 그대로
+    a = App(b, url, base)
+    move(a)
+    a.ev(f"openMev('{D1}')")
+    a.pg.wait_for_timeout(80)
+    a.ev("$('mevSheet').close();save()")
+    a.pg.wait_for_timeout(300)
+    ok = shown(a)
+    s = undo(a)
+    check('옮긴 뒤 창만 열었다 닫으면 되돌리기는 그대로 되고 제자리로 돌아감', ok and s['mevs'] == base['mevs'], f"{ok} {s['mevs']}")
+    a.close()
+    # 같은 날 순서 바꾸기도 같은 되돌리기
+    a = App(b, url, base)
+    a.ev("window.b4=JSON.stringify({mevs,mrng,n:syncN});mevs['%s'].reverse();save();mUndoShow(b4)" % TODAY)
+    ok = shown(a)
+    a.ev(f"dmemos['{D1}']='메모';save()")
+    check('순서 바꾸기의 되돌리기도 새로 적으면 사라짐', ok and not shown(a))
+    a.close()
+    # 다른 탭
+    x, y = tabs(b, url, base)
+    move(x)
+    y.pg.wait_for_timeout(60)
+    y.ev(f"tabPull();mevs['{TO}'].push('다른 탭 것');save()")
+    x.pg.wait_for_timeout(150)
+    off = not shown(x)
+    undo(x)
+    x.pg.wait_for_timeout(900)
+    s = x.saved()['mevs']
+    check('옮긴 뒤 다른 탭에서 적으면 되돌리기가 사라지고 적은 것이 남음', off and s.get(TO) == ['여행 준비', '다른 탭 것'], f'{off} {s}')
+    # 한 탭이 그날 마지막 것을 지우는 사이 다른 탭이 그날 적은 것
+    y.pg.wait_for_timeout(1600)
+    x.ev(f"openMev('{TODAY}')")
+    y.ev(f"mevs['{TODAY}'].push('늦게 적음');save()")
+    x.pg.wait_for_timeout(200)
+    for _ in range(2):
+        x.pg.click('#mevSheet .mevx')
+    x.pg.wait_for_timeout(300)
+    s = x.saved()['mevs']
+    check('한 탭이 그날 마지막 일정을 지워도 그 사이 다른 탭이 그날 적은 것은 남음', s.get(TODAY) == ['늦게 적음'], str(s))
+    check('다른 탭 되돌리기 시험 오류 없음', not x.errs + y.errs, '; '.join(x.errs + y.errs))
+    x.close()
+    # 캘린더에서 가져오기의 되돌리기
+    for late in (False, True):
+        a = App(b, url, base)
+        a.ev(f"$('cinSheet').showModal();$('cinA').value='{TODAY}';$('cinB').value='2026-12-31';cinSet('2026-12-03 10:00 | 2026-12-03 11:00 | 가져온 일정');$('cinGo').click()")
+        ok = len(a.saved()['items']) == 2 and a.ev("!$('cinUn').hidden")
+        if late:  # 가져오기 창을 연 채 자정이 지나 반복이 새로 만들어지는 경우처럼, 창 밖에서 기록이 바뀜
+            a.ev("inbox.push({id:'nn',title:'새 메모',done:false});save()")
+        off = a.ev("$('cinUn').hidden")
+        a.ev("$('cinUn').click()")
+        s = a.saved()
+        if late:
+            check('가져온 뒤 기록이 또 바뀌면 가져오기 되돌리기도 사라지고 새 것이 남음', ok and off and [i['id'] for i in s['inbox']] == ['nn'] and len(s['items']) == 2, f"{ok} {off} {s['inbox']}")
+        else:
+            check('가져오고 바로 되돌리면 전처럼 가져온 것만 빠짐', ok and not off and [i['id'] for i in s['items']] == ['ci1'] and not a.errs, f"{ok} {off} {a.errs}")
+        a.close()
+
+
 def main():
     file_checks()
     srv, url = serve()
@@ -1089,7 +1440,8 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=chrome) if chrome else p.chromium.launch()
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
-                  t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang]:
+                  t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo]:
             try:
                 t(b, url)
             except Exception as e:

@@ -2,7 +2,7 @@
    semsem — 데이터 · 저장 · 반복 · 공통 도구
    저장: 이 기기 브라우저(localStorage)에만. 서버·외부 연결 없음.
      daytl.v8   일정·할 일·덤프·메모·반복·도장   daytl.slp  수면 설정
-     daytl.rcz2 용지  daytl.rcf 모양  daytl.rdn 며칠  daytl.rwk 주간 영수증 요일별(막대/목록)  daytl.rdi 다이어리 크기  semsem.intro 처음 안내 봤음  semsem.lang 언어
+     daytl.rcz2 용지  daytl.rcf 모양  daytl.rdn 며칠  daytl.rwk 주간 영수증 요일별(막대/목록)  daytl.rdi 다이어리 크기  semsem.intro 처음 안내 봤음  semsem.lang 언어  semsem.view 보던 화면
 
    파일 지도 (index.html이 이 순서로 불러옴, 모두 같은 전역 공간)
      js/i18n.js    언어(한·영·일): 번역표, 날짜 글씨, 글꼴
@@ -304,6 +304,8 @@ const qcTint = L => {
   });
   return L;
 };
+const MEV_MAX = 10,
+  MRNG_MAX = 200; /* 한달에 적을 수 있는 개수: 하루 일정은 날짜마다, 여러 날 일정은 모두 합쳐 */
 const cleanAll = o => {
   o = o && typeof o === 'object' ? o : {};
   const arr = a => (Array.isArray(a) ? a : []);
@@ -324,18 +326,18 @@ const cleanAll = o => {
         .filter(([k, v]) => DRE.test(k) && S(v, 40))
         .map(([k, v]) => [k, S(v, 40)])
     ),
-    /* 한달 중요 이벤트: 날짜마다 짧은 글 여러 개(각 40자, 날짜당 10개까지). 일정과 따로 */
+    /* 한달 중요 이벤트: 날짜마다 짧은 글 여러 개(각 40자). 일정과 따로. 적을 때는 날짜당 10개까지, 읽을 때는 이미 저장된 것이 잘려 사라지지 않게 50개까지 */
     mevs: Object.fromEntries(
       Object.entries(o.mevs && typeof o.mevs === 'object' ? o.mevs : {})
         .filter(([k, v]) => DRE.test(k) && Array.isArray(v))
-        .map(([k, v]) => [k, v.map(t => S(t, 40)).filter(Boolean).slice(0, 10)])
+        .map(([k, v]) => [k, v.map(t => S(t, 40)).filter(Boolean).slice(0, 50)])
         .filter(([, v]) => v.length)
     ),
-    /* 한달 여러 날 이어지는 이벤트: 시작·끝 날짜 + 글(40자), 200개까지 */
+    /* 한달 여러 날 이어지는 이벤트: 시작·끝 날짜 + 글(40자). 적을 때는 200개까지, 읽을 때는 1000개까지 */
     mrng: arr(o.mrng)
       .filter(r => r && DRE.test(r.s) && DRE.test(r.e) && r.s < r.e && S(r.t, 40))
       .map(r => ({ s: r.s, e: r.e, t: S(r.t, 40) }))
-      .slice(0, 200),
+      .slice(0, 1000),
     /* 쿼터 캘린더(js/quarter.js): 이름(14자)·시작·마감(없으면 빈 글)·메모(80자, 여러 줄)·반복(r: 몇 달마다, 반복할 때만 있음)·점 색(c: 0~9). 적을 때는 한 해 12개까지, 백업을 합치면 넘을 수 있어 읽을 때는 모두 600개까지 */
     qcal: arr(o.qcal)
       .filter(x => x && S(x.id) && DRE.test(x.s) && S(x.n, 14).trim())
@@ -440,6 +442,12 @@ try {
     view = ['day', 'clock', 'week', 'month'].includes(o.view) ? o.view : 'day';
   }
 } catch (_) {}
+/* 보던 화면은 기록과 따로 저장: 화면만 바꿀 때 기록을 다시 쓰지 않음. 없으면 기록에 같이 적혀 있던 값(옛 버전) */
+const VKEY = 'semsem.view';
+try {
+  const v = localStorage.getItem(VKEY);
+  if (['day', 'clock', 'week', 'month'].includes(v)) view = v;
+} catch (_) {}
 /* ---------- 여러 탭: 저장 전에 다른 탭이 바꾼 것을 먼저 합침 ----------
    기준(이 탭이 마지막으로 본 저장 글) · 이 탭의 지금 기록 · 저장소의 지금 기록, 셋을 견줘서
    한쪽만 바꾼 것은 바꾼 쪽을 따름(지운 것도 지운 대로). 둘 다 같은 것을 바꿨으면 나중에 한 쪽을 따름:
@@ -507,6 +515,15 @@ const mixBag = (b = [], m, t, mine) => {
   };
   return mixList('j')(tag(b), tag(m), tag(t), mine).map(o => o.x);
 };
+/* 날짜마다 여러 개: 한 탭이 그날 마지막 것을 지워 날짜가 없어져도, 다른 탭이 그날 새로 적은 것은 남게 빈 목록으로 견줌 */
+const mixDays = (b, m, t, mine) => {
+  const o = {};
+  new Set([...Object.keys(t), ...Object.keys(m)]).forEach(k => {
+    const v = mix(b[k] || [], m[k] || [], t[k] || [], mine, mixBag);
+    if (v.length) o[k] = v;
+  });
+  return srtO(o);
+};
 const mixAll = (b, m, t, mine) => {
   const w = (k, f) => mix(b[k], m[k], t[k], mine, f),
     o = {
@@ -515,7 +532,7 @@ const mixAll = (b, m, t, mine) => {
       inbox: w('inbox', mixList('id')),
       memos: w('memos', mixMap()),
       dmemos: w('dmemos', mixMap()),
-      mevs: w('mevs', mixMap(mixBag)),
+      mevs: w('mevs', mixDays),
       mrng: w('mrng', mixBag),
       /* 옛 버전 탭이 저장해 이 칸이 없으면 지운 것으로 보지 않고 이 탭 것을 그대로 둠(곧 다시 저장됨) */
       qcal: t.qcal ? mix(b.qcal || [], m.qcal, t.qcal, mine, mixList('id')) : m.qcal,
@@ -547,6 +564,15 @@ const mixAll = (b, m, t, mine) => {
 };
 /* 합친 것을 이 탭에 넣음. 같은 항목은 같은 객체를 그대로 씀(끌고 있던 것·열어 둔 창이 안 끊기게) */
 let syncN = 0;
+/* 되돌리기(한달에서 옮기기·순서 바꾸기, 캘린더에서 가져오기)는 옛 기록을 통째로 되살림.
+   그래서 그 뒤에 기록이 또 바뀌면(이 탭이든 다른 탭이든) 거둠: 새로 적은 것까지 지워지지 않게 */
+let recTxt = null;
+const undoOff = () => {
+  const u = $('mUndo');
+  if (u?.dataset.b) u.hidden = true;
+  cinUndo = null;
+  $('cinUn').hidden = true;
+};
 const putBack = (cur, next, id) => {
   const by = new Map(cur.map(x => [x[id], x]));
   return next.map(n => {
@@ -568,8 +594,7 @@ const adoptAll = o => {
   qcal = qcTint(putBack(qcal, o.qcal, 'id'));
   ({ sample, memos, dmemos, mevs, mrng, rest } = o);
   syncN++;
-  const u = $('mUndo'); /* 되돌리기는 옛 기록을 통째로 되살리므로, 다른 탭 것이 섞인 뒤에는 거둠 */
-  if (u) u.hidden = true;
+  undoOff();
 };
 const jsonOr = raw => {
   try {
@@ -640,6 +665,10 @@ const tabOut = (key, over) => {
     tabBase(s); /* 오래된 own 비우기 */
     const prev = s.seen,
       txt = s.text();
+    if (key === KEY && txt !== recTxt) {
+      recTxt = txt;
+      undoOff();
+    }
     localStorage.setItem(key, txt);
     if (txt !== s.seen) s.own.push({ t: performance.now(), prev });
     s.seen = txt;
@@ -682,6 +711,7 @@ function tabPull() {
         if (raw === s.seen || raw === null) return;
         s.late ??= tabBase(s);
         w = true;
+        if (k === KEY) undoOff();
       });
       if (w) tabT = setTimeout(tabPull, 400);
       return;
@@ -707,6 +737,12 @@ const saveKey = (key, over) => {
 };
 const save = over => saveKey(KEY, over === true),
   saveSlp = over => saveKey(SKEY, over === true);
+const saveView = () => {
+  try {
+    localStorage.setItem(VKEY, view);
+  } catch (_) {}
+  if (noSave.size) save(); /* 앞서 저장이 안 된 기록이 있으면 이때 다시 */
+};
 /* 기록과 수면 시간을 같이 저장: 둘 다 되거나, 하나라도 안 되면 저장소를 원래대로 돌리고 false.
    수면을 먼저 저장하고, 기록이 안 되면 수면을 전 글로 돌림(전에 들어가 있던 길이라 자리가 모자라지 않음) */
 const saveBoth = over => {

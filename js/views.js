@@ -938,7 +938,6 @@ $('vMonth').addEventListener('click', e => {
       if (b.closest('.pg2')) {
         /* 둘째 쪽에서 날짜 누르면: 첫 쪽으로 넘어가 그날 보여 주기 */
         sel = b.dataset.go;
-        save();
         mPg = 1;
         renderMonth();
         requestAnimationFrame(() => mGo(0));
@@ -953,7 +952,6 @@ $('vMonth').addEventListener('click', e => {
       mTapSel = k;
       if (sel !== k) {
         sel = k;
-        save();
         renderMonth();
       }
       if (now) return openMev(k);
@@ -1197,7 +1195,7 @@ function mMoveApply(mv, n, from) {
     const t = (mevs[key] || [])[+i];
     if (t == null) return;
     const to = mShift(key, n);
-    if ((mevs[to] || []).length >= 10) return renderMonth();
+    if ((mevs[to] || []).length >= MEV_MAX) return renderMonth();
     mevs[key].splice(+i, 1);
     if (!mevs[key].length) delete mevs[key];
     (mevs[to] = mevs[to] || []).push(t);
@@ -1481,7 +1479,6 @@ function mPick(k) {
   mTapSel = k;
   if (sel === k) return;
   sel = k;
-  save();
   renderMonth();
 }
 document.addEventListener('pointerup', mDragEnd);
@@ -2025,7 +2022,8 @@ function openMev(k, ke = k, ed) {
         if (kind === 'r' && a < b) mrng[+i] = { ...mrng[+i], s: a, e: b, t }; /* 가져온 일정 열쇠(cal)는 남김 */
         else if (kind === 'm' && a === b && key === a) mevs[key][+i] = t;
         else {
-          if (a === b && (mevs[a] || []).length >= 10) return mevErr(_t('더 적을 수 없음'));
+          /* 옮겨 갈 쪽이 꽉 찼으면 원래 것을 빼기 전에 멈춤 */
+          if (a === b ? (mevs[a] || []).length >= MEV_MAX : mrng.length >= MRNG_MAX) return mevErr(_t('더 적을 수 없음'));
           if (kind === 'r') mrng.splice(+i, 1);
           else {
             mevs[key].splice(+i, 1);
@@ -2040,10 +2038,10 @@ function openMev(k, ke = k, ed) {
         return;
       }
       if (a < b) {
-        if (mrng.length >= 200) return mevErr(_t('더 적을 수 없음'));
+        if (mrng.length >= MRNG_MAX) return mevErr(_t('더 적을 수 없음'));
         mrng.push({ s: a, e: b, t });
       } else {
-        if ((mevs[a] || []).length >= 10) return mevErr(_t('더 적을 수 없음'));
+        if ((mevs[a] || []).length >= MEV_MAX) return mevErr(_t('더 적을 수 없음'));
         (mevs[a] = mevs[a] || []).push(t);
       }
       if (dg.dataset.k !== dg.dataset.e && a < b) [dg.dataset.k, dg.dataset.e] = [a, b]; /* 기간 창은 고친 기간을 따라감 */
@@ -2238,7 +2236,7 @@ const setView = v => {
   mevHalfClose();
   if (v === 'month') mPg = 0;
   view = v;
-  save();
+  saveView();
   scrollTo({ top: 0 });
   render();
   if (v === 'day') scrollToTime(sel === T ? nowMin() : 540);

@@ -2,7 +2,8 @@
    들어 있는 것: bkShow, bkApply, showIntro, rcPrint, rcSave, DAY OFF 길게 누르기, 수면 창
    (js/ 파일들은 index.html에서 i18n → core → views → edit → print → manage → ics → calin → main 순서로 불러옴. 같은 전역 공간을 같이 씀) */
 /* 백업: 서버 없이 파일로 저장하고 불러오기 */
-let bkData = null;
+let bkData = null,
+  bkN = 0; /* 몇 번째로 고른 파일인지 */
 const bkInfo = () => {
   const n = items.length + inbox.length;
   $('bkInfo').textContent = _t('일정·할 일 {0}개 · 메모 {1}개', n, Object.keys(memos).length);
@@ -122,14 +123,20 @@ $('bkFile').onchange = async e => {
   const f = e.target.files[0];
   e.target.value = '';
   if (!f) return;
+  /* 다른 파일을 고르면 앞 파일과 '한 번 더 누르면' 상태를 바로 거둠. 파일을 읽는 동안 또 고르면 나중 것만 */
+  const n = ++bkN;
+  bkData = null;
+  disarm($('bkReplace'));
+  $('bkAsk').hidden = true;
   try {
     const o = JSON.parse(await f.text());
+    if (n !== bkN) return;
     if (o.app !== 'daytl' || !Array.isArray(o.items)) throw 0;
     bkData = o;
     $('bkAskT').textContent = _t('{0} · 일정·할 일 {1}개', f.name, o.items.length + (o.inbox || []).length);
     $('bkAsk').hidden = false;
   } catch (_) {
-    $('bkAsk').hidden = true;
+    if (n !== bkN) return;
     $('bkInfo').textContent = _t('백업 파일이 아니에요. 백업 저장으로 만든 .json 파일을 골라 주세요.');
   }
 };
@@ -154,14 +161,34 @@ const bkApply = merge => {
       own = new Map(items.filter(i => i.sid).map(i => [rk(i), i.id])),
       cut = new Set(series.flatMap(x => (x.skip || []).map(d => x.sid + '|' + d))),
       re = {};
-    const add = o.items.filter(i => {
-      if (!i.sid) return true;
-      if (own.has(rk(i))) {
-        re[i.id] = own.get(rk(i));
-        return false;
-      }
-      return !cut.has(rk(i));
-    });
+    /* 양쪽에 다 있는 반복은 지금 기기를 따름: 여기서 끝낸 날 뒤의 것과, 여기서 바꾼 규칙(매일→매주 등)에 안 맞는 것은 안 가져옴.
+       이미 체크한 것(세부 할 일 하나라도)은 가져옴. 백업에서 하루만 옮긴 것은 규칙으로 만든 것이 아니라서 가져옴 */
+    const kept = new Set(o.items.filter(i => i.done).flatMap(i => [i.id, i.parent])),
+      off = new Set(),
+      gone = i => {
+        const m = series.find(x => x.sid === i.sid),
+          s = o.series.find(x => x.sid === i.sid);
+        return (
+          !!m &&
+          !kept.has(i.id) &&
+          ((!!m.until && i.date > m.until) ||
+            (i.date > m.from && !repOk(m.r, i.date, m.from) && !!s && repOk(s.r, i.date, s.from)))
+        );
+      };
+    const add = o.items
+      .filter(i => {
+        if (!i.sid) return true;
+        if (own.has(rk(i))) {
+          re[i.id] = own.get(rk(i));
+          return false;
+        }
+        if (gone(i)) {
+          off.add(i.id);
+          return false;
+        }
+        return !cut.has(rk(i));
+      })
+      .filter(i => !off.has(i.parent)); /* 안 가져온 일정의 세부 할 일도 같이 뺌 */
     add.forEach(i => {
       if (i.parent && re[i.parent]) i.parent = re[i.parent];
     });
@@ -176,12 +203,11 @@ const bkApply = merge => {
       if (!dmemos[k]) dmemos[k] = v;
     });
     Object.entries(o.mevs).forEach(([k, v]) => {
-      mevs[k] = [...new Set([...(mevs[k] || []), ...v])].slice(0, 10);
+      mevs[k] = [...new Set([...(mevs[k] || []), ...v])];
     });
     o.mrng.forEach(r => {
       if (!mrng.some(x => x.s === r.s && x.e === r.e && x.t === r.t)) mrng.push(r);
     });
-    mrng = mrng.slice(0, 200);
     qcal = by(qcal, o.qcal.filter(x => !qcal.some(q => q.n === x.n && q.s === x.s && q.e === x.e && q.r === x.r)), 'id');
     qcTint(qcal);
     o.cats.forEach(c => {

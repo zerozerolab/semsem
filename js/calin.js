@@ -496,7 +496,8 @@ $('cinGo').onclick = () => {
   try {
     tabIn(KEY); /* 다른 탭에서 바뀐 것을 먼저 합쳐야 되돌릴 때 같이 사라지지 않음 */
   } catch (_) {}
-  cinUndo = JSON.stringify([items, inbox]);
+  const before = JSON.stringify([items, inbox]),
+    n = syncN;
   r.add.forEach(e =>
     e.type === 'ib'
       ? inbox.push({ id: uid(), title: e.title, done: false })
@@ -528,7 +529,10 @@ $('cinGo').onclick = () => {
   $('cinGo').hidden = $('cinAll').hidden = true;
   $('cinDay').hidden = true;
   $('cinInfo').textContent = _t('{0}개 넣음', r.add.length + r.upd.length);
-  $('cinUn').hidden = false;
+  if (n === syncN) {
+    cinUndo = before; /* 저장하면서 다른 탭 것이 섞였으면 되돌리기 없음 */
+    $('cinUn').hidden = false;
+  }
   cinNow = null;
 };
 $('cinUn').onclick = () => {

@@ -487,24 +487,22 @@ $('goT').onclick = () => {
   if (view === 'day') scrollToTime(nowMin());
 };
 /* 미리보기 화면에서는 확인 창(confirm)이 막혀 있어서, 버튼을 한 번 더 누르는 방식으로 확인 */
+const disarm = btn => {
+  if (btn.dataset.armed !== '1') return false;
+  btn.dataset.armed = '';
+  clearTimeout(btn._t);
+  btn.classList.remove('armed');
+  if (btn._lab != null) btn.innerHTML = btn._lab;
+  return true;
+};
 const arm = (btn, msg) => {
-  if (btn.dataset.armed === '1') {
-    btn.dataset.armed = '';
-    clearTimeout(btn._t);
-    btn.classList.remove('armed');
-    if (btn._lab != null) btn.innerHTML = btn._lab;
-    return true;
-  }
+  if (disarm(btn)) return true;
   btn._lab = btn.innerHTML;
   btn.dataset.armed = '1';
   btn.classList.add('armed');
   btn.innerHTML = msg;
   clearTimeout(btn._t);
-  btn._t = setTimeout(() => {
-    btn.dataset.armed = '';
-    btn.classList.remove('armed');
-    btn.innerHTML = btn._lab;
-  }, 4000);
+  btn._t = setTimeout(() => disarm(btn), 4000);
   return false;
 };
 document.addEventListener('click', e => {
