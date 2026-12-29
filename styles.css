@@ -5767,6 +5767,28 @@ body.mevhalf {
   opacity: 0.55;
   background: var(--paper);
 }
+/* 주간에서 할 일을 다른 날로 끌기: 끄는 것이 다른 칸 위로, 놓일 칸은 연한 회색, 들어갈 자리는 검은 줄 */
+#vWeek .wd.tdsrc {
+  position: relative;
+  z-index: 3;
+}
+#vWeek .tdsrc .wl.tdr li.lift {
+  width: max-content;
+  max-width: 100%;
+  padding-right: 8px;
+  border-radius: 6px;
+  opacity: 1;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.16);
+}
+#vWeek .wd.tdto {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+#vWeek .wl li.tdin {
+  box-shadow: 0 -2px 0 var(--ink);
+}
+#vWeek .wl li.tdin2 {
+  box-shadow: 0 2px 0 var(--ink);
+}
 /* 그날 창 시작·마침: 연한 회색 칸 두 개를 나란히(위 작은 이름, 밑 날짜). 밑 목록 검은 선과 겹치는 선 없음 */
 #mevSheet.fix .mevl {
   margin-top: 10px;

@@ -2252,6 +2252,154 @@ const H=[...P.querySelectorAll('.mh span')].map(e=>mid(e,2,-1));
 return[...P.querySelectorAll('.mc:not(.x)')].map(c=>{const n=c.querySelector('.md');return[n.textContent,+(mid(n,5,5)-H[parseInt(c.style.gridColumnStart)-1]).toFixed(2)]})}"""
 
 
+def t_week_move(b, url):
+    print('[주간: 할 일을 꾹 눌러 다른 날로 끌기]')
+    D = '2026-11-%02d'
+    base = [item(1, date=D % 23, title='장보기'), item(2, date=D % 23, title='빨래', start=700, done=True, star=True), item(3, date=D % 23, title='전화', start=800),
+            item(4, date=D % 25, title='책 읽기', start=540), item(5, date=D % 25, title='운동', start=900), item(6, date=D % 25, typ='ev', start=690, end=780, title='회의')]
+    base = [{'star': False, **i} for i in base]
+    RC = """(s=>{const r=document.querySelector(s).getBoundingClientRect();return[r.left+20,r.top+r.height/2,r.bottom]})"""
+
+    def grab(a, i):
+        x, y, _ = a.ev(f"{RC}('#vWeek [data-tid=ci{i}]')")
+        a.pg.mouse.move(x, y)
+        a.pg.mouse.down()
+        a.pg.wait_for_timeout(380)
+
+    def to(a, sel, dy=0, up=True):
+        x, y, _ = a.ev(f"{RC}({json.dumps(sel)})")
+        a.pg.mouse.move(x, y + dy, steps=6)
+        a.pg.wait_for_timeout(40)
+        if up:
+            a.pg.mouse.up()
+            a.pg.wait_for_timeout(420)
+
+    def cell(d):
+        return f'#vWeek .go[data-go="{D % d}"]'
+
+    def ids(a, d):
+        return a.ev(f"[...document.querySelector('{cell(d)}').closest('.wd').querySelectorAll('[data-tid]')].map(e=>+e.dataset.tid.slice(2))")
+
+    def get(a, i):
+        return next(x for x in a.saved()['items'] if x['id'] == f'ci{i}')
+    a = App(b, url, {'items': base})
+    a.pg.click('[data-v=week]')
+    a.ev('save()')
+    was = a.saved()['items']
+    # 놓을 자리 표시 → 두 할 일 사이에 놓기 → 되돌리기
+    grab(a, 2)
+    to(a, '#vWeek [data-tid=ci5]', -6, up=False)
+    mark = a.ev("[document.querySelectorAll('#vWeek .tdto').length,document.querySelector('#vWeek .tdto .go').dataset.go,document.querySelector('#vWeek .tdin').dataset.tid]")
+    a.pg.mouse.up()
+    a.pg.wait_for_timeout(420)
+    g = get(a, 2)
+    left = a.ev("document.querySelectorAll('#vWeek :is(.tdto,.tdin,.tdin2,.lift,.tdsrc)').length")
+    check('끄는 동안 놓일 칸과 자리가 보이고, 놓으면 그 자리로', mark == [1, D % 25, 'ci5'] and ids(a, 25) == [4, 2, 5] and ids(a, 23) == [1, 3] and not left and not a.errs, f'{mark} {ids(a, 25)} {left} {a.errs}')
+    check('날짜만 바뀌고 이름·시각·체크·중요 표시·분류는 그대로', {k: v for k, v in g.items() if k not in ('date', 'ord', 'parent')} == {k: v for k, v in base[1].items() if k not in ('date', 'ord', 'parent')} and g['date'] == D % 25, str(g))
+    check('옮긴 날 그 시각에 일정이 있으면 그 일정의 할 일로(고치는 창과 같음)', g['parent'] == 'ci6', str(g))
+    a.pg.click('#mUndo button')
+    a.pg.wait_for_timeout(150)
+    check('되돌리기', a.saved()['items'] == was and ids(a, 23) == [1, 2, 3] and a.ev("view") == 'week' and a.ev("$('mUndo').hidden"), str(ids(a, 23)))
+    # 빈 날, 하나뿐인 할 일, 다른 날 맨 밑
+    grab(a, 1)
+    to(a, cell(24), 40)
+    r = [ids(a, 24), ids(a, 23)]
+    grab(a, 1)
+    to(a, cell(28), 20)
+    r += [ids(a, 28), ids(a, 24), get(a, 1).get('ord')]
+    check('빈 날로도, 하나뿐인 할 일도 옮겨짐', r == [[1], [2, 3], [1], [], None] and not a.errs, str(r))
+    # 메모 칸·달력 밖·화면 밖에 놓으면 제자리
+    now = a.saved()['items']
+    r = []
+    for s, dy in (('#memo', 0), ('#tabs', 0), ('#vWeek .sbar', 0)):
+        grab(a, 4)
+        to(a, s, dy)
+        r.append(a.saved()['items'] == now and ids(a, 25) == [4, 5] and not a.ev("document.querySelector('#vWeek .wl li[style*=translate]')"))
+    check('메모 칸이나 칸 밖에 놓으면 제자리', all(r) and not a.errs, f'{r} {a.errs}')
+    # 다른 칸에 갔다가 제 칸으로 돌아와 순서 바꾸기
+    grab(a, 5)
+    to(a, cell(28), 20, up=False)
+    to(a, '#vWeek [data-tid=ci4]', -8)
+    r = [ids(a, 25), get(a, 5)['date'], get(a, 5).get('ord'), get(a, 4).get('ord')]
+    check('제 칸 안에서는 전처럼 순서 바꾸기', r == [[5, 4], D % 25, 0, 1] and not a.errs, f'{r} {a.errs}')
+    # 꾹 누르지 않은 끌기·짧은 누름, 날짜 길게 누르기, 접힌 일정 줄
+    now = a.saved()['items']
+    x, y, _ = a.ev(f"{RC}('#vWeek [data-tid=ci4]')")
+    a.pg.mouse.move(x, y)
+    a.pg.mouse.down()
+    to(a, cell(28), 20)
+    r = [a.saved()['items'] == now]
+    x, y, _ = a.ev(f"{RC}({json.dumps(cell(27))})")
+    a.pg.mouse.move(x, y)
+    a.pg.mouse.down()
+    a.pg.wait_for_timeout(650)
+    a.pg.mouse.up()
+    a.pg.wait_for_timeout(450)
+    r += [a.saved()['rest'], a.saved()['items'] == now, a.ev("document.querySelectorAll('#vWeek .evn[data-tid], #vWeek .evl[data-tid]').length")]
+    a.pg.click('#vWeek [data-tid=ci4] .t')
+    r.append(a.ev("[$('sheet').open,$('fT').value]"))
+    check('안 누르고 끌면 그대로, 날짜 길게 누르면 쉬는 날, 짧게 누르면 고치는 창', r == [True, {D % 27: True}, True, 0, [True, '책 읽기']] and not a.errs, f'{r} {a.errs}')
+    a.close()
+    # 반복 할 일: 고치는 창에서 날짜만 바꿔 저장한 것과 같음
+    def ser(until=None):
+        return [{'sid': 'S', 'type': 'td', 'title': '물 주기', 'start': 600, 'end': 600, 'cat': 'c1', 'star': False, 'r': 'w', 'from': D % 23, 'skip': [], **({'until': until} if until else {})}]
+    st = {'items': [{**base[0], 'title': '물 주기', 'sid': 'S'}, base[3]], 'series': ser()}
+
+    def norm(a):
+        d = a.saved()
+        return [sorted(json.dumps({k: v for k, v in i.items() if k != 'id' or v in ('ci1', 'ci4')}, sort_keys=True) for i in d['items']), d['series']]
+    a = App(b, url, st)
+    a.pg.click('[data-v=week]')
+    grab(a, 1)
+    to(a, cell(24), 40)
+    got = norm(a)
+    skip = a.saved()['series'][0]['skip']
+    a.close()
+    a = App(b, url, st)
+    a.pg.click('[data-v=week]')
+    a.pg.click('#vWeek [data-tid=ci1] .t')
+    a.ev(f"$('fD').value='{D % 24}'")
+    a.pg.click('#form .pri')
+    a.pg.wait_for_timeout(200)
+    check('반복은 끈 하루만 옮겨지고, 고치는 창에서 바꾼 것과 같음', got == norm(a) and skip == [D % 23] and not a.errs, f'{skip} {a.errs}')
+    a.close()
+    a = App(b, url, {**st, 'series': ser(D % 25)})
+    a.pg.click('[data-v=week]')
+    now = a.saved()
+    grab(a, 1)
+    to(a, cell(27), 40)
+    r = [a.saved() == now, a.ev("$('mUndo').textContent"), ids(a, 23)]
+    check('반복이 끝난 뒤 날짜로는 안 옮겨지고 알림', r == [True, '반복 끝나는 날이 시작 날짜보다 빠름', [1]] and not a.errs, f'{r} {a.errs}')
+    a.close()
+    # 손가락: 화면 밑 끝으로 끌면 화면이 따라 움직여 아래 날에 놓을 수 있음
+    ctx = b.new_context(viewport={'width': 375, 'height': 520}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+    many = [item(10 + n, date=D % d, title=f'할 일 {n}', start=600 + n) for d in (23, 25, 27) for n in range(d, d + 6)]
+    a = App(b, url, {'items': [base[0], *[{**i, 'id': f'{i["id"]}{i["date"][-2:]}'} for i in many]]}, ctx=ctx)
+    a.pg.tap('[data-v=week]')
+    a.pg.wait_for_timeout(200)
+    cd = ctx.new_cdp_session(a.pg)
+
+    def touch(t, *q):
+        cd.send('Input.dispatchTouchEvent', {'type': t, 'touchPoints': [{'x': q[0], 'y': q[1]}] if q else []})
+    x, y, _ = a.ev(f"{RC}('#vWeek [data-tid=ci1]')")
+    touch('touchStart', x, y)
+    a.pg.wait_for_timeout(380)
+    bot = a.ev("document.querySelector('.dock').getBoundingClientRect().top") - 12
+    for k in range(1, 7):
+        touch('touchMove', x, y + (bot - y) * k / 6)
+        a.pg.wait_for_timeout(16)
+    a.pg.wait_for_timeout(1600)
+    sy, mx = a.ev('[scrollY,document.documentElement.scrollHeight-innerHeight]')
+    at = a.ev("(()=>{const r=document.querySelector('#vWeek .lift').getBoundingClientRect();return r.top+r.height/2})()")
+    q = a.ev(f"{RC}({json.dumps(cell(29))})")
+    touch('touchMove', q[0], q[1] + 30)
+    a.pg.wait_for_timeout(40)
+    touch('touchEnd')
+    a.pg.wait_for_timeout(420)
+    check('화면 끝으로 끌면 화면이 따라가고, 할 일은 손가락에 붙어 있음', sy > 60 and sy >= mx - 2 and abs(at - bot) < 3 and get(a, 1)['date'] == D % 29 and not a.errs, f'{sy}/{mx} {at} {bot} {get(a, 1)["date"]} {a.errs}')
+    a.close()
+
+
 def t_month_mid(b, url):
     print('[한달: 날짜 숫자가 요일 글자 가운데에, 달력 밑 한 줄]')
     for lang in ('ko', 'en', 'ja'):
@@ -2372,7 +2520,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move]:
             try:
                 t(b, url)
             except Exception as e:

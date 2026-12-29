@@ -1262,7 +1262,7 @@ const mvIt = mv => (mv.startsWith('i:') ? items.find(i => i.id === mv.slice(2)) 
 const mvUntil = it => (it?.sid && series.find(x => x.sid === it.sid)?.until) || '';
 function mMoveIt(it, date) {
   const sr = it.sid && series.find(x => x.sid === it.sid),
-    v = { kind: it.type, title: it.title, date, s: it.start, en: it.end, cat: it.cat, parent: null, star: !!it.star, mo: !!it.mo, repSel: sr ? sr.r : '', until: mvUntil(it) };
+    v = { kind: it.type, title: it.title, date, s: it.start, en: it.end, cat: it.cat, parent: it.type === 'td' ? hostAt(date, it.start, it.id) : null, star: !!it.star, mo: !!it.mo, repSel: sr ? sr.r : '', until: mvUntil(it) };
   itChange(it, v);
   itSeries(it, v);
 }
@@ -1321,7 +1321,8 @@ function mUndoShow(before) {
       mrng = o.mrng;
       if (o.items) ({ items, series } = o);
       save();
-      renderMonth();
+      if (view === 'month') renderMonth();
+      else render();
       u.hidden = true;
     });
   }
@@ -1708,7 +1709,7 @@ function mOrdEnd(ok) {
 document.addEventListener('pointerup', e => e.pointerType !== 'touch' && mOrdEnd(true));
 document.addEventListener('pointercancel', e => e.pointerType !== 'touch' && mOrdEnd(false));
 /* 주간 칸·한달 그날 목록의 할 일 순서 바꾸기: 0.3초 꾹 누르고 위아래로 끌기(그날 창 순서 바꾸기와 같은 느낌).
-   같은 날 안에서만. 시각은 그대로 두고 순서 값(ord)만 바꿈. 순서 값이 없는 할 일은 시각 순으로 그 밑에 */
+   주간에서는 다른 날 칸에 놓으면 그날로 옮김(tWk…). 시각은 그대로 두고 순서 값(ord)만 바꿈. 순서 값이 없는 할 일은 시각 순으로 그 밑에 */
 function tdOrder(a, b) {
   return (a.ord ?? 1e9) - (b.ord ?? 1e9) || a.start - b.start;
 }
@@ -1723,7 +1724,8 @@ function tOrdDown(li, x, y) {
     if (!tOrdP || mSw?.on) return;
     const rows = [...li.parentNode.querySelectorAll('[data-tid]')];
     tOrdP = null;
-    if (rows.length < 2) return;
+    const wk = !!li.closest('#vWeek');
+    if (rows.length < 2 && !wk) return;
     mSw = null; /* 한달 옆으로 넘기기와 안 부딪히게 */
     tNoClick = true;
     navigator.vibrate?.(10);
@@ -1732,6 +1734,7 @@ function tOrdDown(li, x, y) {
     tOrd = { rows, R, i, to: i, y };
     li.parentNode.classList.add('tdr');
     li.classList.add('lift');
+    if (wk) tWkStart(li, x, y);
   }, M_HOLD);
 }
 function tOrdMove(x, y) {
@@ -1740,6 +1743,8 @@ function tOrdMove(x, y) {
     tOrdP = null;
   }
   if (!tOrd) return;
+  if (tOrd.wk && tWkMove(x, y)) return;
+  if (tOrd.wk) y += scrollY - tOrd.wk.sy; /* 끄는 동안 화면이 움직인 만큼 */
   const { rows, R, i } = tOrd,
     h = R[i].height,
     dy = Math.max(R[0].top - R[i].top - h / 2, Math.min(R[R.length - 1].bottom - R[i].bottom + h / 2, y - tOrd.y)),
@@ -1749,7 +1754,7 @@ function tOrdMove(x, y) {
   if (to === i) for (let j = i - 1; j >= 0; j--) if (mid < R[j].top + R[j].height / 2) to = j;
   tOrd.to = to;
   rows.forEach((r, j) => {
-    if (j === i) r.style.transform = `translateY(${dy}px)`;
+    if (j === i) r.style.transform = tOrd.wk ? tWkAt(x, y) : `translateY(${dy}px)`;
     else r.style.transform = j > i && j <= to ? `translateY(${-R[i].height}px)` : j < i && j >= to ? `translateY(${R[i].height}px)` : '';
   });
 }
@@ -1757,13 +1762,18 @@ function tOrdEnd(ok) {
   clearTimeout(tOrdP?.tm);
   tOrdP = null;
   if (!tOrd) return;
-  const { i, to, rows, R } = tOrd;
+  const { i, to, rows, R, wk } = tOrd;
   tOrd = null;
   setTimeout(() => (tNoClick = false), 400);
   const li = rows[i];
+  if (wk) {
+    tWkMark(null);
+    wk.cell.classList.remove('tdsrc');
+    if (ok && wk.at && tWkDrop(li, wk)) return;
+  }
   li.classList.remove('lift');
   const redraw = () => (view === 'week' ? renderWeekView() : renderMonth());
-  if (!ok || to === i) {
+  if (!ok || to === i || (wk && wk.at !== '')) {
     rows.forEach(r => (r.style.transform = ''));
     return setTimeout(() => !tOrd && redraw(), 160);
   }
@@ -1781,6 +1791,85 @@ function tOrdEnd(ok) {
     },
     mCalm() ? 0 : 160
   );
+}
+/* 주간: 끄는 할 일이 손가락을 따라오고, 다른 날 칸에 오면 그 칸이 연한 회색 + 들어갈 자리에 검은 줄.
+   화면 위아래 끝에 가면 화면이 따라 움직임. wk.at: '' = 제 칸 안(순서 바꾸기), {cell, k, p} = 다른 날 칸의 p번째 자리, null = 놓을 곳 아님 */
+function tWkStart(li, x, y) {
+  const cell = li.closest('.wd'),
+    wk = (tOrd.wk = { cell, x0: x, y0: y, x, y, sy: scrollY, at: '' });
+  cell.classList.add('tdsrc');
+  const step = () => {
+    if (tOrd?.wk !== wk) return;
+    const a = (document.querySelector('.hd')?.getBoundingClientRect().bottom || 0) + 40,
+      b = (document.querySelector('.dock')?.getBoundingClientRect().top || layH()) - 40,
+      d = wk.y < a ? wk.y - a : wk.y > b ? wk.y - b : 0,
+      s0 = scrollY;
+    if (d) scrollBy({ top: Math.max(-10, Math.min(10, d / 5)), behavior: 'instant' });
+    if (scrollY !== s0) tOrdMove(wk.x, wk.y);
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+const tWkAt = (x, y) => `translate(${(x - tOrd.wk.x0).toFixed(1)}px, ${(y - tOrd.wk.y0).toFixed(1)}px)`;
+/* 제 칸 안이면 false(아래 순서 바꾸기로 이어짐) */
+function tWkMove(x, y) {
+  const wk = tOrd.wk,
+    { rows, i } = tOrd;
+  wk.x = x;
+  wk.y = y;
+  const cell = [...document.querySelectorAll('#vWeek .wd:not(.memo)')].find(c => {
+    const r = c.getBoundingClientRect();
+    return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+  });
+  if (cell === wk.cell) {
+    wk.at = '';
+    tWkMark(null);
+    return false;
+  }
+  rows.forEach((r, j) => (r.style.transform = j === i ? tWkAt(x, y + scrollY - wk.sy) : ''));
+  tOrd.to = i;
+  const L = cell ? [...cell.querySelectorAll('.wl li[data-tid]')] : [],
+    p = L.filter(e => {
+      const r = e.getBoundingClientRect();
+      return y > r.top + r.height / 2;
+    }).length;
+  wk.at = cell ? { cell, k: cell.querySelector('.go').dataset.go, p } : null;
+  tWkMark(cell, L, p);
+  return true;
+}
+function tWkMark(cell, L, p) {
+  document.querySelectorAll('#vWeek :is(.tdto, .tdin, .tdin2)').forEach(e => e.classList.remove('tdto', 'tdin', 'tdin2'));
+  if (!cell) return;
+  cell.classList.add('tdto');
+  if (L[p]) L[p].classList.add('tdin');
+  else L[p - 1]?.classList.add('tdin2');
+}
+/* 놓은 날로 옮김: 한달에서 끌어 옮기기(mMoveIt)·고치는 창에서 날짜를 바꿔 저장할 때와 같은 규칙. 날짜와 순서만 바뀜 */
+function tWkDrop(li, { at }) {
+  const it = items.find(t => t.id === li.dataset.tid),
+    un = mvUntil(it);
+  if (!it) return false;
+  if (un && at.k > un) return mNote(_t('반복 끝나는 날이 시작 날짜보다 빠름')), false; /* 고치는 창에서도 못 하는 것 */
+  const day = () => items.filter(t => t.type === 'td' && t.date === at.k).sort(tdOrder),
+    before = JSON.stringify({ mevs, mrng, n: syncN, items, series }),
+    was = new Map([...document.querySelectorAll('#vWeek .wl li[data-tid]')].map(e => [e.dataset.tid, e.getBoundingClientRect()]));
+  mMoveIt(it, at.k);
+  /* 놓은 자리가 시각 순 자리와 다르면 그날 순서를 놓은 대로 */
+  const L = day(),
+    n = L.indexOf(it);
+  if (n >= 0 && n !== at.p) {
+    L.splice(at.p, 0, L.splice(n, 1)[0]);
+    L.forEach((t, j) => (t.ord = j));
+  }
+  save();
+  render();
+  document.querySelectorAll('#vWeek .wl li[data-tid]').forEach(e => {
+    const a = was.get(e.dataset.tid),
+      b = e.getBoundingClientRect();
+    if (a) mSlide(e, a.left - b.left, a.top - b.top, 200);
+  });
+  mUndoShow(before);
+  return true;
 }
 document.addEventListener('pointerdown', e => {
   if (e.pointerType === 'touch') return; /* 손가락은 아래 터치 이벤트로 */
