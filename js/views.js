@@ -751,17 +751,19 @@ function renderMonth() {
     }
   }
 }
-/* 날짜 숫자를 그 열 요일 글자의 가운데에. 글자 폭이 아니라 그려진 모양의 가운데끼리 맞춤.
-   오늘 표시와 둘째 쪽 다 한 날 검은 원은 원의 가운데를. 공휴일 이름은 숫자를 따라가고(간격 그대로), 일정 이름·회색 칸은 제자리 */
+/* 달력 글자 자리. 글자 폭이 아니라 그려진 모양으로 맞춤.
+   첫 쪽(일정): 요일·날짜 숫자·일정 이름(긴 일정도)의 왼쪽 끝을 칸 왼쪽에서 M_IN에. 한 자리도 두 자리도 같음. 긴 일정은 테두리만 숫자보다 앞. 공휴일 이름은 숫자를 따라감(간격 그대로)
+   둘째 쪽(완료 기록): 숫자의 가운데를 그 열 요일 글자의 가운데에. 다 한 날 검은 원은 원의 가운데를 */
+const M_IN = 4.4;
 const M_DL = [55, 143, 84, 66, 47, 81, 54, 76, 54, 54], /* 숫자 0~9 왼쪽·오른쪽 빈 자리(글자 크기의 1/1000). 글꼴 Pretendard 500, 폭이 같은 숫자 */
   M_DR = [54, 204, 68, 53, 40, 56, 54, 76, 54, 54],
   M_BL = [38, 149, 68, 57, 43, 69, 50, 77, 48, 50], /* 굵기 800(오늘) */
   M_BR = [38, 189, 68, 52, 37, 57, 49, 81, 48, 49],
   mDigOff = (d, bold) => ((bold ? M_BL : M_DL)[d[0]] - (bold ? M_BR : M_DR)[d[d.length - 1]]) / 2000; /* 숫자 모양의 가운데가 글자 폭의 가운데에서 벗어난 만큼 */
-/* 요일 글자: 그려진 모양의 가운데가 글자 폭의 가운데에서 벗어난 만큼(글자 크기의 비율). 크게 그려서 점을 셈(measureText의 모양 값은 브라우저마다 다름) */
+/* 글자의 그려진 모양(글자 크기의 비율). o: 모양의 가운데가 글자 폭의 가운데에서 벗어난 만큼, l: 왼쪽 빈 자리. 크게 그려서 점을 셈(measureText의 모양 값은 브라우저마다 다름) */
 const mInkM = new Map();
 let mInkX;
-function mInkOff(t, wt, ff) {
+function mInk(t, wt, ff) {
   const k = wt + ff + t;
   if (mInkM.has(k)) return mInkM.get(k);
   if (!mInkX) {
@@ -781,7 +783,7 @@ function mInkOff(t, wt, ff) {
       if (x < a) a = x;
       if (x > b) b = x;
     }
-  const v = b < 0 ? 0 : ((a + b + 1) / 2 - 20 - mInkX.measureText(t).width / 2) / 100;
+  const v = b < 0 ? { o: 0, l: 0 } : { o: ((a + b + 1) / 2 - 20 - mInkX.measureText(t).width / 2) / 100, l: (a - 20) / 100 };
   mInkM.set(k, v);
   return v;
 }
@@ -790,36 +792,68 @@ function mMid() {
     rg = document.createRange(),
     box = e => (rg.selectNodeContents(e), rg.getBoundingClientRect());
   tops.forEach(t => (t.style.translate = ''));
-  const mid = new Map();
+  /* 쪽마다 열 일곱의 기준: 첫 쪽은 글자 왼쪽 끝, 둘째 쪽은 요일 글자의 가운데 */
+  const at = new Map();
   document.querySelectorAll('#vMonth .mpp').forEach(p => {
     const hs = [...p.querySelectorAll('.mh span')];
     if (!hs.length) return;
-    const f = getComputedStyle(hs[0]);
-    mid.set(
-      p,
-      hs.map(e => {
+    const f = getComputedStyle(hs[0]),
+      z = parseFloat(f.fontSize),
+      ink = e => mInk(e.textContent, f.fontWeight, f.fontFamily);
+    if (p.classList.contains('pg2')) {
+      const cs = hs.map(e => {
         const r = box(e);
-        return (r.left + r.right) / 2 + mInkOff(e.textContent, f.fontWeight, f.fontFamily) * parseFloat(f.fontSize);
-      })
-    );
+        return (r.left + r.right) / 2 + ink(e).o * z;
+      });
+      return at.set(p, cs);
+    }
+    hs.forEach(e => (e.style.translate = ''));
+    const cs = hs.map(e => e.getBoundingClientRect().left + M_IN),
+      dx = hs.map((e, i) => cs[i] - box(e).left - ink(e).l * z);
+    hs.forEach((e, i) => (e.style.translate = `${dx[i].toFixed(2)}px 0`));
+    at.set(p, cs);
   });
   const xs = tops.map(t => {
     const p = t.closest('.mpp'),
       n = t.querySelector('.md'),
-      c = mid.get(p)?.[parseInt(t.parentNode.style.gridColumnStart) - 1];
+      c = at.get(p)?.[parseInt(t.parentNode.style.gridColumnStart) - 1];
     if (!n || c == null) return [0, 0];
-    const ring = t.parentNode.classList.contains('today') || (p.classList.contains('pg2') && n.classList.contains('all')),
+    const pg2 = p.classList.contains('pg2'),
+      ring = t.parentNode.classList.contains('today') || (pg2 && n.classList.contains('all')),
       r = ring ? n.getBoundingClientRect() : box(n),
-      d = n.textContent;
+      d = n.textContent,
+      f = getComputedStyle(n),
+      z = parseFloat(f.fontSize),
+      bold = +f.fontWeight > 650,
+      off = mDigOff(d, bold) * z;
     let x = c - (r.left + r.right) / 2;
-    const f = getComputedStyle(n),
-      off = mDigOff(d, +f.fontWeight > 650) * parseFloat(f.fontSize);
-    if (!ring) x -= off;
+    if (!pg2) {
+      /* 첫 쪽: 숫자 모양의 왼쪽 끝을 c에. 오늘은 원 안 가운데가 먼저이고, 원은 칸 왼쪽 밖으로 나가지 않음(한 자리는 그만큼 안쪽) */
+      const L = (bold ? M_BL : M_DL)[d[0]],
+        w = box(n).width - ((L + (bold ? M_BR : M_DR)[d[d.length - 1]]) / 1000) * z;
+      x = ring ? Math.max(c - (r.width - w) / 2, c - M_IN) - r.left : c - r.left - (L / 1000) * z;
+    } else if (!ring) x -= off;
     return [x, ring ? -2 * off : 0]; /* 원 안에서는 숫자를 들여쓰기로 옮김(가운데 정렬이라 두 배) */
   });
   tops.forEach((t, i) => {
     t.style.translate = `${xs[i][0].toFixed(2)}px 0`;
     if (xs[i][1]) t.querySelector('.md').style.textIndent = `${xs[i][1].toFixed(2)}px`;
+  });
+}
+/* 일정 이름(하루·긴 일정)과 "+n"도 그날 숫자와 같은 자리에서 시작: 상자 왼쪽(칸에서 4)에서 첫 글자의 왼쪽 빈 자리만큼 빼고 옮김.
+   옮기면 넘친 것으로 재는 브라우저가 있어, 이름 줄이기(mFit)가 끝난 뒤에 함. 하루 이름은 상자 폭을 그대로 두고 상자째 옮김 */
+function mInd() {
+  ['.mbar.m1', '.mbar.sp i', '.mmo'].forEach(q => {
+    const es = [...document.querySelectorAll('#vMonth .mpp:not(.pg2) ' + q)].filter(e => e.textContent);
+    if (!es.length) return;
+    const f = getComputedStyle(es[0]);
+    es.forEach(e => {
+      const d = M_IN - 4 - mInk([...e.textContent][0], f.fontWeight, f.fontFamily).l * parseFloat(f.fontSize);
+      if (e.classList.contains('m1')) {
+        e.style.marginLeft = `${(4 + d).toFixed(2)}px`;
+        e.style.marginRight = `${(2 - d).toFixed(2)}px`;
+      } else e.style.translate = `${d.toFixed(2)}px 0`;
+    });
   });
 }
 /* 하루짜리 글자 폭: 화면 글꼴 그대로(자간 포함) 숨은 글자로 잼 */
@@ -922,6 +956,7 @@ function mFit() {
     while (w.length > 1 && over()) t = put((w = w.slice(0, -1)).join(' '));
     while (t.length > 1 && over()) t = put(t.slice(0, -1).replace(/[\s\-·,.(]+$/, ''));
   });
+  mInd();
 }
 /* 한달 첫 쪽 밑 '그날': 머리는 주간 칸처럼 '24 목 ›', 밑은 일정 | 할 일 두 칸 */
 function monthDay(k, sd, evs, tdl) {
@@ -2526,7 +2561,7 @@ if (document.fonts && document.fonts.ready)
   document.fonts.ready.then(() => {
     if (view === 'clock') renderClock();
     mInkM.clear();
-    if (view === 'month') mMid();
+    if (view === 'month') (mMid(), mInd());
   });
 $('vClock').addEventListener('click', e => {
   if (e.target.closest('[data-slp]')) {

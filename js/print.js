@@ -663,6 +663,7 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     TZ = NW ? 10 : 11,
     BX = 10,
     BT = 15 /* 체크칸 크기와, 칸 왼쪽 끝에서 이름까지. 모든 영수증·용지에서 같게 */,
+    BN = 0.4 /* 주간 목록: 할 일 이름의 보이는 왼쪽 끝은 BT에서 이만큼 */,
     EZ = TZ,
     EL = NW
       ? 13.5
@@ -731,6 +732,10 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     PL = 11.5,
     PD = 15,
     PB = 13,
+    PN = 4 /* 요일·숫자·이름(긴 일정도)의 왼쪽 끝 */,
+    PX = 0.3 /* 긴 일정 테두리 왼쪽 끝 */,
+    PR = 2.5 /* 긴 일정 테두리 오른쪽 끝과 칸 사이 */,
+    PW = 4.6 /* 이름 줄이 못 쓰는 폭: 옆 칸 테두리에 안 닿게 */,
     PMIN = 2;
   L.forEach(o => {
     if (o.k !== 'pcal') return;
@@ -738,36 +743,50 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     o.h = 16;
     o.weeks.forEach(w => {
       /* 띄어쓰기에서 먼저 나눔(화면과 같게). 칸보다 긴 낱말은 글자 단위로. 줄 수 제한 없음 */
-      w.lines = w.per.map(a =>
-        a.flatMap(t => {
+      const cell = w.per.map(a =>
+        a.map(t => {
           let z = PZ;
-          const long = () => ((x.font = fnt(500, z)), t.split(/ +/).some(q => x.measureText(q).width > cw - 3));
+          const long = () => ((x.font = fnt(500, z)), t.split(/ +/).some(q => x.measureText(q).width > cw - PW));
           while (z > 7.5 && long()) z -= 0.5;
           if (long()) z = PZ;
-          return wrapW(t, cw - 3, 500, z).map(l => ({ l, z }));
+          return wrapW(t, cw - PW, 500, z).map(l => ({ l, z }));
         })
       );
       /* 긴 일정 이름: 띠 안에 다 들어가면 안에. 이름은 처음 나온 주에만, 이어지는 주는 선만.
          시작하는 띠가 좁으면 같은 줄 오른쪽이 비어 있을 때 띠 바로 뒤에, 아니면 시작 날 글자 줄에 씀 */
       x.font = fnt(700, PZ);
+      const busy = [...Array(7)].map(() => []); /* 그날 긴 일정(또는 바로 뒤에 쓴 이름)이 쓰는 줄 */
       w.rs.forEach(r => {
-        const X0 = P + cw * r.a + (r.cl ? 0 : 1),
-          X1 = P + cw * (r.b + 1) - (r.cr ? 0 : 1),
+        const X1 = P + cw * (r.b + 1) - (r.cr ? 0 : PR),
+          N1 = P + cw * (r.b + 1) + PN /* 바로 뒤에 쓸 때: 다음 날 숫자와 같은 자리 */,
           tw = x.measureText(r.t).width;
         if (r.un) r.nm = '';
-        else if (tw <= X1 - X0 - 7) r.nm = 'in';
+        else if (tw <= X1 - P - cw * r.a - PN - 2.5) r.nm = 'in';
         else {
           const nx = w.rs.filter(q => q !== r && q.l === r.l && q.a > r.b).reduce((m, q) => Math.min(m, q.a), 7),
-            room = P + cw * nx - X1 - 6;
+            room = P + cw * nx - N1 - 1;
           if (tw <= room) r.nm = 'out';
           else {
             r.nm = '';
-            w.lines[r.a] = [...wrapW(r.t, cw - 3, 700, PZ).map(l => ({ l, b: 1 })), ...w.lines[r.a]];
+            cell[r.a].unshift(Object.assign(wrapW(r.t, cw - PW, 700, PZ).map(l => ({ l, b: 1 })), { y: (r.l + 1) * PB }));
           }
         }
+        const to = r.nm === 'out' ? N1 + tw - 1 : 0;
+        busy.forEach((q, i) => (i >= r.a && (i <= r.b || P + cw * i < to)) && q.push(r.l * PB));
+      });
+      /* 하루 일정은 그날 비어 있는 맨 윗줄부터(화면과 같게). 여러 줄로 바뀐 이름은 긴 일정에 겹치지 않는 자리에 통째로 */
+      w.lines = cell.map((a, i) => {
+        let y = 0;
+        return a.flatMap(ls => {
+          const h = ls.length * PL;
+          y = Math.max(y, ls.y || 0);
+          busy[i].sort((p, q) => p - q).forEach(b => b < y + h && y < b + PB && (y = b + PB));
+          y += h;
+          return ls.map((l, j) => ({ ...l, y: y - h + j * PL }));
+        });
       });
       /* 일정 없는 주도 이름 두 줄 높이는 지킴(화면의 '최소 세 줄'과 같은 생각). 많은 주만 더 커짐 */
-      w.h = PD + Math.max(w.nl * PB + Math.max(0, ...w.lines.map(l => l.length)) * PL, PMIN * PL) + 6;
+      w.h = PD + Math.max(w.nl * PB, ...w.lines.map(l => (l.length ? l[l.length - 1].y + PL : 0)), PMIN * PL) + 6;
       o.h += w.h;
     });
   });
@@ -943,14 +962,16 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     x.fillText(t, X, Y + off(w, z));
   };
   /* 보이는 부분의 가운데를 X에. 스무 배로 그려 줄임: 작은 글씨 폭을 정수로 재는 브라우저에서도 글자 사이가 안 벌어지고 가운데가 맞게 */
-  const mid0 = (t, X, Y, w, z) => {
+  const mid0 = (t, X, Y, w, z, left) => {
     const k = yhInk(t, z, w);
     x.save();
-    x.translate(X - k.w / 2 - k.l, Y);
+    x.translate(X - (left ? 0 : k.w / 2) - k.l, Y);
     x.scale(0.05, 0.05);
     txt(t, 0, 0, 'left', w, z * 20);
     x.restore();
   };
+  /* 보이는 부분의 왼쪽 끝을 X에(글자마다 다른 왼쪽 빈 자리를 뺌) */
+  const txL = (t, X, Y, w, z) => txt(t, X - yhInk(t, z, w).l, Y, 'left', w, z);
   /* 날짜를 세로로 맞춘 목록(dt): 월은 점 왼쪽, 일은 점 오른쪽에 붙여 가운데 점과 "~", 점선 끝이 모든 줄에서 한 줄에 옴.
      숫자는 모두 0의 폭 칸 가운데에 하나씩. 폭은 크게 재서 나눔(작은 글씨 폭을 정수로 재는 브라우저에서도 사이가 안 벌어지게) */
   const adv = t => {
@@ -1016,13 +1037,17 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
       })
     );
   };
-  /* 주간의 요일 이름표: 요일은 왼쪽 끝, 날짜 숫자는 한 자리든 두 자리든 보이는 가운데를 모든 줄에서 같은 자리(LX)에 */
+  /* 주간의 요일 이름표: 요일은 왼쪽 끝, 날짜 숫자는 모든 줄에서 같은 자리(LX)에. 한 자리도 두 자리도 같음.
+     목록(keep)은 숫자의 왼쪽 끝을 그 밑 할 일 이름의 왼쪽 끝에. 요일이 넓어(영어) 숫자가 못 들어가면 요일 뒤로 비켜 숫자끼리만 한 줄.
+     막대는 숫자의 가운데를 */
   const labs = out.filter(o => o.lab || o.keep).map(o => (o.lab || o.tm).split(' ')),
-    LX = labs.length ? P + Math.max(...labs.map(q => yhInk(q[0], 11.5, 800).w)) + 3.5 + yhInk('28', 11.5, 600).w / 2 : 0;
+    labL = out.some(o => o.keep),
+    labW = labs.length ? Math.max(...labs.map(q => yhInk(q[0], 11.5, 800).w)) + 3.5 : 0,
+    LX = P + (labL ? Math.max(BT + BN, labW) : labW + yhInk('28', 11.5, 600).w / 2);
   const dayLab = (t, Y, w, z) => {
     const [wd, n] = t.split(' ');
     txt(wd, P, Y, 'left', w, z);
-    mid0(n, LX, Y, w, z);
+    mid0(n, LX, Y, w, z, labL);
   };
   const hl = (x1, x2, yy) => {
     x.beginPath();
@@ -1170,10 +1195,10 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
       o.row.forEach(it => {
         const X = P + o.off + it.x;
         box(X, cy, it.done);
-        txt(it.l, X + BT, cy, 'left', 400, TZ);
+        txL(it.l, X + BT + BN, cy, 400, TZ);
       });
     } else if (o.k === 'wc') {
-      txt(o.l, P + o.off + BT, cy, 'left', 400, TZ);
+      txL(o.l, P + o.off + BT + BN, cy, 400, TZ);
     } else if (o.k === 'pb') {
       if (o.wide) {
         bar(P, y + 2, W - P * 2, 7, o.p);
@@ -1213,12 +1238,9 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
       });
     }
     else if (o.k === 'pcal') {
-      /* 요일과 날짜 숫자는 보이는 부분의 가운데를 같은 자리(칸 왼쪽에서 mx)에. 한 자리도 두 자리도 같음.
-         mx: 가장 넓은 요일의 왼쪽 끝이 일정 이름의 왼쪽 끝(2)과 같게. 두 자리 숫자가 종이 밖으로 나가지 않는 만큼은 지킴 */
+      /* 요일·날짜 숫자·일정 이름(하루·긴 일정)은 보이는 부분의 왼쪽 끝을 같은 자리(칸 왼쪽에서 PN)에. 한 자리도 두 자리도 같음 */
       const cw = (W - P * 2) / 7,
-        wide = (a, w) => Math.max(...a.map(q => yhInk(q, 9.5, w).w)) / 2,
-        mx = Math.max(2 + wide(WD, 600), wide(['20', '24', '28', '30'], 900)),
-        mark = (q, i, Y, w) => mid0(q, P + cw * i + mx, Y, w, 9.5);
+        mark = (q, i, Y, w) => mid0(q, P + cw * i + PN, Y, w, 9.5, 1);
       [1, 2, 3, 4, 5, 6, 0].forEach((w, i) => mark(WD[w], i, y + 6, 600));
       let yy = y + 16;
       o.weeks.forEach((wk, wi) => {
@@ -1235,8 +1257,8 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
           const nd = sc > 2 ? 2 : 1 /* 감열(약 8점/mm)은 1점, A4(300dpi)는 2점 = 둘 다 0.12~0.17mm */,
             d1 = nd / sc,
             sn = v => (Math.floor(v * sc) + (nd % 2 ? 0.5 : 0)) / sc,
-            X0 = sn(P + cw * r.a + (r.cl ? 0 : 1)),
-            X1 = sn(P + cw * (r.b + 1) - (r.cr ? 0 : 1)),
+            X0 = sn(P + cw * r.a + (r.cl ? 0 : PX)),
+            X1 = sn(P + cw * (r.b + 1) - (r.cr ? 0 : PR)),
             Y = sn(yy + PD + r.l * PB + 0.5),
             hh = sn(yy + PD + r.l * PB + 0.5 + PB - 2.5) - Y,
             rr = hh / 2;
@@ -1255,10 +1277,10 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
           if (!r.cl) (x.moveTo(X0 + rr, Y + hh), x.arc(X0 + rr, Y + rr, rr, Math.PI / 2, Math.PI * 1.5));
           x.stroke();
           x.restore();
-          if (r.nm === 'in') txt(r.t, X0 + 3.5, Y + hh / 2, 'left', 700, PZ);
-          else if (r.nm === 'out') txt(r.t, X1 + 3, Y + hh / 2, 'left', 700, PZ);
+          if (r.nm === 'in') txL(r.t, P + cw * r.a + PN, Y + hh / 2, 700, PZ);
+          else if (r.nm === 'out') txL(r.t, P + cw * (r.b + 1) + PN, Y + hh / 2, 700, PZ);
         });
-        wk.lines.forEach((ls, i) => ls.forEach((l, j) => txt(l.l, P + cw * i + 2, yy + PD + wk.nl * PB + j * PL + PL / 2, 'left', l.b ? 700 : 500, l.z || PZ)));
+        wk.lines.forEach((ls, i) => ls.forEach(l => txL(l.l, P + cw * i + PN, yy + PD + l.y + PL / 2, l.b ? 700 : 500, l.z || PZ)));
         yy += wk.h;
       });
     }
