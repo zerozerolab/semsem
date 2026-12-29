@@ -1464,6 +1464,71 @@ def t_paper(b, url):
         a.close()
 
 
+# ---------- 14-2. 영수증 공통 틀 ----------
+RC_ALL = """[['하루','day','rc'],['타임라인','day','flow'],['한 일 정리','day','review'],['시계','clock','rc'],['주간 목록','week','rc','list'],['주간 막대','week','rc','bar'],
+  ['한달 일정 달력','month','rc','cal'],['한달 일정 목록','month','rc','list'],['한달 기록','month','rc']]"""
+
+
+def t_receipt_frame(b, url):
+    print('[영수증 공통 틀]')
+    L = '가나다라마바사아자차카타파하' * 3
+    I = [item(1, typ='ev', start=540, end=600, title='산책', star=True), item(2, start=540, title='물 챙기기', done=True, parent='ci1'), item(3, start=540, title=L, parent='ci1'),
+         item(4, typ='ev', start=840, end=900, title='낱말 여러 개로 된 아주 긴 이름을 여기에 다 적어 두기'), item(5, start=1000, title=L + ' ' + L),
+         item(6, date='2026-11-24', typ='ev', start=600, end=660, title='치과'), item(7, date='2026-11-24', title='우표 사기', done=True), item(8, date='2026-11-25', title='달력 주문')]
+    st = {'items': I, 'rest': {'2026-11-25': True, '2026-11-27': True}, 'dmemos': {TODAY: '메모 한 줄'}, 'memos': {'2026-11-23': '주간 메모'},
+          'mevs': {'2026-11-03': ['약속']}, 'mrng': [{'s': '2026-11-14', 'e': '2026-11-17', 't': '여행'}, {'s': '2026-10-30', 'e': '2026-11-02', 't': '지난달부터'}]}
+    spy = "window.TXT=[];(()=>{const P=CanvasRenderingContext2D.prototype,f=P.fillText;P.fillText=function(t,...a){window.TXT.push(t);return f.call(this,t,...a)}})();"
+    run = """(o)=>{const R={};for(const [n,v,f,m] of %s){rcPlan=v==='month'&&!!m;if(v==='week')wkMode=m;if(rcPlan)mPlanForm=m;
+      const W=Math.round(240*rollMM()/48/PRINT_SCALE);TXT.length=0;const L=rcLines(v,f),c=drawReceipt(W,rollMM()*24/W,v,f);R[n]=o(L,c,TXT.join('\\n'))}rcPlan=false;return R}""" % RC_ALL
+    a = App(b, url, st, before=spy)
+    a.ev("paper='53'")
+    r = a.ev(f"({run})((L,c,t)=>({{k:L.slice(0,4).map(x=>x.k).join(),end:JSON.stringify(L.slice(-1)),bar:L.filter(x=>x.k==='pb'&&x.wide).length,code:/^\\d{{4,8}}(-\\d+)?$/m.test(t)||L.some(x=>x.k==='bar'),dots:/…/.test(t),no:/No\\./.test(t),big:L.filter(x=>x.k==='big').length}}))")
+    check('영수증 9가지의 머리와 끝 여백이 모두 같음', len(r) == 9 and all(x['k'] == 't,g,meta,hr' and x['end'] == '[{"k":"g","h":8}]' for x in r.values()), str(r))
+    check('메모가 없는 날은 메모 줄 없이 바로 완료율, 손글씨 칸 없음', not a.ev("(()=>{const m=dmemos;dmemos={};const r=['rc','flow','review'].some(f=>rcLines('day',f).some(x=>x.k==='mm'||x.k==='wl'));dmemos=m;return r})()"))
+    check('바코드·No.·말줄임이 어디에도 없음', not [n for n, x in r.items() if x['code'] or x['no'] or x['dots']], str(r))
+    check('완료율 막대는 하루·시계·주간에만, 한달 일정에는 완료율 없음',
+          [n for n, x in r.items() if x['bar']] == ['하루', '시계', '주간 목록', '주간 막대'] and [n for n, x in r.items() if not x['big']] == ['한달 일정 달력', '한달 일정 목록'], str(r))
+    t = a.ev(f"({run})((L,c,t)=>t.split('\\n'))")
+    check('제목: 한달 일정은 MONTHLY PLAN, 한달 기록은 MONTHLY RECEIPT', [t[k][0] for k in ('한달 일정 달력', '한달 일정 목록', '한달 기록')] == ['MONTHLY PLAN', 'MONTHLY PLAN', 'MONTHLY RECEIPT'])
+    check('한달 달력: 긴 일정 이름은 처음 나온 주에 한 번만(지난달에 시작한 것은 첫 주에)', t['한달 일정 달력'].count('여행') == 1 and '지난달부터' in ''.join(t['한달 일정 달력']), str(t['한달 일정 달력']))
+    check('이름은 끝까지 다 적힘', all(''.join(t[k]).replace(' ', '').count(L) >= 3 for k in ('하루', '타임라인', '시계')) and ''.join(t['한 일 정리']).replace(' ', '').count(L) >= 1)
+    y = a.ev("""()=>{const P=CanvasRenderingContext2D.prototype,f=P.fillText,o={};for(const [n,v,fm] of [['하루','day','rc'],['시계','clock','rc'],['타임라인','day','flow'],['한 일 정리','day','review']]){
+      const Y=new Set();P.fillText=function(t,x,y){if(y!==0&&!this.getTransform().b&&x>40&&this.textAlign==='left')Y.add(Math.round(y*2)/2);return f.apply(this,arguments)};drawReceipt(276,2,v,fm);P.fillText=f;
+      const a=[...Y].sort((p,q)=>p-q),g=a.slice(1).map((v,i)=>v-a[i]).filter(v=>v>1.5&&v<40);o[n]=[Math.min(...g),g.filter(v=>v>g.reduce((p,q)=>Math.min(p,q))+1.5&&v<24).length]}return o}""")
+    check('하루·시계·타임라인·한 일 정리: 구역 안의 줄 간격이 모두 같음', all(v[0] >= 15.5 and v[1] <= 1 for v in y.values()), str(y))
+    h = a.ev("(()=>{rcPlan=true;mPlanForm='cal';const o=rcLines('month').find(x=>x.k==='pcal');mevs={};mrng=[];const W=276,h0=drawReceipt(W,1,'month').height;mevs={'2026-11-03':['가','나']};const h1=drawReceipt(W,1,'month').height;mevs={'2026-11-03':['가','나','다','라']};const h2=drawReceipt(W,1,'month').height;rcPlan=false;return [h0<h1,h2>h1,h1]})()")
+    a.ev("(()=>{mevs={'2026-11-03':['가']};rcPlan=true})()")
+    h.append(a.ev("drawReceipt(276,1,'month').height"))
+    check('한달 달력: 이름이 두 줄 이하인 주는 높이가 같고, 넘는 주만 커짐', h[1] and h[2] == h[3], str(h))
+    b10 = a.ev("""()=>{const P=CanvasRenderingContext2D.prototype,f=P.roundRect,o={};P.roundRect=function(x,y,w,h,r){if(r===1.5)o[P.K].add([w,h].join());return f.apply(this,arguments)};
+      for(const [w,s] of [[Math.round(RW58*46/58),'A6'],[RW58,'58'],[276,'53'],[RW80,'80']])for(const [n,v,fm,m] of [['하루','day','rc'],['시계','clock','rc'],['타임라인','day','flow'],['한 일 정리','day','review'],['주간 목록','week','rc','list']]){if(m)wkMode=m;o[P.K=n+' '+s]=new Set();drawReceipt(w,1,v,fm)}
+      P.roundRect=f;return Object.fromEntries(Object.entries(o).map(([k,v])=>[k,[...v]]))}""")
+    check('체크칸은 어느 영수증·용지에서나 크기가 같음', len(b10) == 20 and all(v == ['10,10'] for v in b10.values()), str(b10))
+    a.close()
+    # 쉬는 날
+    a = App(b, url, st, before=spy)
+    d = a.ev("(()=>{wkMode='list';const L=rcLines('week'),f=x=>L.filter(o=>(o.lab||o.tm||'').endsWith(x))[0];return [f('27'),f('25'),f('24')]})()")
+    check('주간 목록: 할 일 없는 쉬는 날은 요일 옆 DAY OFF만, 할 일이 있으면 개수도', d[0]['k'] == 'dl' and d[0]['l'] == 'DAY OFF' and 'r' not in d[0] and [d[1]['l'], d[1]['r']] == ['DAY OFF', '0/1'] and [d[2]['l'], d[2]['r']] == ['', '1/1'], str(d))
+    check('주간 영수증은 목록이 첫 번째이자 기본', a.ev("[wkMode,$('rwk').children[0].dataset.w,$('rwk').children[1].dataset.w]") == ['list', 'list', 'bar'])
+    a.close()
+    a = App(b, url, st, {'daytl.rwk': 'bar'})
+    check('막대를 골라 둔 적이 있으면 그대로 막대', a.ev('wkMode') == 'bar')
+    check('영수증 공통 틀 시험 중 오류 없음', not a.errs, '; '.join(a.errs))
+    a.close()
+    # 종이는 검정만: 채우기·선 색
+    a = App(b, url, st, before="""window.COL=new Set();(()=>{const P=CanvasRenderingContext2D.prototype;for(const k of ['fillStyle','strokeStyle']){const d=Object.getOwnPropertyDescriptor(P,k);
+      Object.defineProperty(P,k,{get(){return d.get.call(this)},set(v){window.COL.add(v);d.set.call(this,v)}})}})();""" + spy)
+    a.ev(f"(({run})(()=>0))")
+    check('영수증에 쓰는 색은 검정과 흰색뿐', sorted(a.ev('[...COL]')) == ['#000', '#fff'], str(a.ev('[...COL]')))
+    a.close()
+    for lang in ('en', 'ja'):
+        a = App(b, url, {'items': [item(1, typ='ev', start=540, end=600, title='Walk'), item(2, title='Mail')], 'dmemos': {TODAY: 'x'}}, before=f"try{{localStorage.setItem('semsem.lang','{lang}')}}catch(e){{}}" + spy)
+        t = a.ev(f"({run})((L,c,t)=>t)")
+        ko = [n for n, x in t.items() if re.search('[가-힣]', x)]
+        check(f'{lang}: 영수증 9가지에 번역 안 된 한국어가 없음', not ko and not a.errs, str(ko))
+        a.close()
+
+
 # ---------- 15. 한달 달력의 중요 표시 ----------
 def t_month_star(b, url):
     print('[한달 달력의 중요 표시]')
@@ -1991,8 +2056,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_month_star,
-                  t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_month_move, t_month_mid]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_month_move, t_month_mid]:
             try:
                 t(b, url)
             except Exception as e:
