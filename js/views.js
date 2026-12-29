@@ -1926,6 +1926,7 @@ function openMev(k, ke = k, ed) {
       dg.classList.remove('tall');
       dg._uh = 0;
       dg._ty = null;
+      dg._back = null;
       document.body.style.paddingBottom = '';
       /* 절반 창 때문에 올린 달력을 열기 전 자리로 내린 뒤 밑 여백을 뺌(한 번에 빼면 화면이 튐) */
       if (dg._rs) {
@@ -2116,38 +2117,78 @@ function mevSee(k) {
    자판은 창 아래쪽만 덮어서 고른 칸과 적는 줄이 둘 다 보이고, 적는 동안 자리 고정. 자판이 내려가면 다시 절반.
    이때 창 위 날짜 줄·손잡이는 숨겨 적는 줄이 창 맨 위(고른 칸이 날짜를 보여 줌). 둘 다 안 들어가면 적는 줄을 먼저 */
 function mevTall(dg, on) {
-  if (on === dg.classList.contains('tall')) return;
+  if (on === dg.classList.contains('tall')) return on ? mevFit(dg, true) : undefined;
   dg.classList.toggle('tall', on);
   if (!on) {
     dg.style.height = dg._uh ? `${dg._uh}px` : ''; /* 끌어 둔 높이가 있으면 그 높이로 */
     document.body.style.paddingBottom = '';
-    if (dg._ty != null) scrollTo({ top: dg._ty, behavior: 'instant' }); /* 달력은 적기 전 자리로 */
-    else if (!dg._uh) mevSee(dg.dataset.k);
+    if (dg._ty != null) {
+      scrollTo({ top: dg._ty, behavior: 'instant' }); /* 달력은 적기 전 자리로 */
+      dg._back = [dg._ty, Date.now()]; /* 자판이 다 내려간 뒤 한 번 더 확인(mevKeep) */
+    } else if (!dg._uh) mevSee(dg.dataset.k);
     dg._ty = null;
     return;
   }
-  dg._ty = scrollY;
-  const hd = document.querySelector('.hd'),
+  dg._ty = dg._sy ?? scrollY; /* 누르기 전 자리. 자판이 뜬 뒤의 scrollY에는 아이폰이 민 만큼이 섞임 */
+  document.body.style.paddingBottom = `${innerHeight}px`; /* 칸을 위로 올릴 자리 */
+  mevFit(dg, true);
+}
+/* 아이폰은 자판을 띄우며 보이는 자리를 스스로 아래로 밀 때가 있음(visualViewport.offsetTop, 자판 높이까지).
+   그러면 위에 붙인 제목 줄·고른 칸·적는 줄이 화면 위로 나감. 밀린 만큼 되돌리고, 못 되돌리면 창을 보이는 자리에 맞춤.
+   첫 1.5초(자판이 뜨는 동안)만 달력까지 맞추고, 그 뒤에 밀리면 창만 보이는 자리에 머묾 */
+const vvTop = () => Math.max(0, window.visualViewport?.offsetTop || 0);
+const mevUnpan = () => vvTop() > 0.5 && scrollBy({ top: -vvTop(), behavior: 'instant' });
+function mevFit(dg, start) {
+  if (!dg?.open || !dg.classList.contains('tall')) return;
+  if (start) dg._fitAt = Date.now();
+  const vv = window.visualViewport,
+    vh = Math.min(innerHeight, vv?.height || innerHeight),
+    hd = document.querySelector('.hd'),
     c0 = document.querySelector(`.mpp:not(.pg2) .mc[data-go="${dg.dataset.k}"]`),
     c = c0?.closest('.mwk') || c0 /* 칸 글자가 칸 밖으로 넘칠 수 있어 그 주 줄 전체 */,
-    max = Math.round(innerHeight * 0.56) - 64; /* 적는 줄 밑이 화면 56%(자판 위) 안에 들게 */
-  let top = max;
-  if (c) {
-    document.body.style.paddingBottom = `${innerHeight}px`; /* 칸을 위로 올릴 자리 */
-    scrollBy({ top: c.getBoundingClientRect().top - hd.getBoundingClientRect().bottom - 6, behavior: 'instant' });
-    const r = c.getBoundingClientRect(),
-      hb = hd.getBoundingClientRect().bottom;
-    if (r.top < hb + 2) scrollBy({ top: r.top - hb - 6, behavior: 'instant' }); /* 제목 줄 높이가 바뀌었으면 한 번 더 */
-    top = Math.min(max, Math.round(c.getBoundingClientRect().bottom + 6));
+    edge = () => Math.max(hd.getBoundingClientRect().bottom, vvTop()) /* 고른 칸이 올라갈 자리: 제목 줄 밑 */,
+    /* 적는 줄 밑이 화면 56%(자판 위) 안에 들게. 자판 높이가 잡히면 그 위로 */
+    max = Math.min(Math.round(innerHeight * 0.56), vh < innerHeight - 40 ? Math.floor(vh) - 4 : innerHeight) - 64;
+  if (start || Date.now() - dg._fitAt < 1500) {
+    mevUnpan();
+    if (c)
+      for (let n = 0; n < 3; n++) {
+        const d = c.getBoundingClientRect().top - edge() - 6;
+        if (d > -4 && d < 1) break; /* 제목 줄 높이가 바뀌었으면 한 번 더 */
+        scrollBy({ top: d, behavior: 'instant' });
+        /* 자판이 떠 있으면 스크롤이 보이는 자리부터 밀므로, 끝까지 민 다음 되돌려 달력만 올림 */
+        const left = c.getBoundingClientRect().top - edge() - 6;
+        if (vvTop() > 0.5 && d > 0 && left > 1) scrollBy({ top: innerHeight - vh - vvTop() + left, behavior: 'instant' });
+        mevUnpan();
+      }
+    const r = c?.getBoundingClientRect();
+    dg._top = r ? Math.max(0, Math.round(r.bottom + 6 - vvTop())) : max; /* 보이는 화면 위에서부터 */
   }
-  dg.style.height = `${innerHeight - top}px`;
+  dg.style.height = `${innerHeight - Math.round(vvTop()) - Math.min(max, dg._top)}px`;
+  if (dg.scrollTop) dg.scrollTop = 0; /* 창 안이 밀렸으면 적는 줄이 맨 위로 */
+}
+/* 보이는 자리가 바뀔 때마다(자판이 뜨고 내려갈 때, 아이폰이 화면을 밀 때) */
+function mevKeep() {
+  const dg = $('mevSheet');
+  if (!dg?.open) return;
+  if (dg.classList.contains('tall')) return mevFit(dg);
+  if (dg._back && Date.now() - dg._back[1] < 1000 && Math.abs(scrollY - dg._back[0]) > 1) scrollTo({ top: dg._back[0], behavior: 'instant' });
+}
+if (window.visualViewport) {
+  visualViewport.addEventListener('resize', mevKeep);
+  visualViewport.addEventListener('scroll', mevKeep);
 }
 /* 적는 줄을 손가락으로 직접 눌렀을 때만 올림(다시 그리기·고치기로 바뀔 때 저절로 초점이 가도 높이는 그대로) */
 document.addEventListener(
   'touchstart',
   e => {
     const dg = $('mevSheet');
-    if (dg?.open && dg.contains(e.target) && e.target.matches?.(KB_SEL)) dg._tapIn = Date.now();
+    if (!dg?.open) return;
+    dg._back = null;
+    if (dg.contains(e.target) && e.target.matches?.(KB_SEL)) {
+      dg._tapIn = Date.now();
+      if (!dg.classList.contains('tall')) dg._sy = scrollY;
+    }
   },
   { capture: true, passive: true }
 );

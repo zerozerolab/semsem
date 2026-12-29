@@ -1703,6 +1703,150 @@ def t_bk_huge(b, url):
     a.close()
 
 
+# 아이폰이 자판을 띄울 때 하는 일을 흉내 냄: 보이는 높이가 자판만큼 줄고, 보이는 자리가 아래로 밀림(visualViewport.offsetTop).
+# 스크립트로 스크롤하면 보이는 자리가 먼저 움직이고, 끝에 닿으면 페이지가 따라 움직임(mode 'a', 사파리 방식). mode 'b'는 페이지만 움직임.
+KB_SIM = """(()=>{const K=window.__kb={mode:'a',vt:0,kb:0,log:[]},V=new EventTarget(),rs=window.scrollTo.bind(window),
+ rY=Object.getOwnPropertyDescriptor(window,'scrollY').get.bind(window),H=()=>innerHeight-K.kb;
+Object.defineProperties(V,{height:{get:H},width:{get:()=>innerWidth},offsetTop:{get:()=>K.vt},offsetLeft:{get:()=>0},pageTop:{get:()=>rY()+K.vt},scale:{get:()=>1}});
+Object.defineProperty(window,'visualViewport',{value:V,configurable:true});
+Object.defineProperty(window,'scrollY',{get:()=>rY()+(K.mode=='a'?K.vt:0),configurable:true});
+const ev=n=>V.dispatchEvent(new Event(n));
+K.to=p=>{const max=Math.max(0,document.documentElement.scrollHeight-H());p=Math.max(0,Math.min(max,p));let L=rY();const v0=K.vt;
+ if(p<L)L=p;else if(p+H()>L+innerHeight)L=p+H()-innerHeight;rs({top:L,behavior:'instant'});K.vt=Math.max(0,Math.min(K.kb,p-rY()));if(K.vt!=v0)setTimeout(()=>ev('scroll'))};
+const T=a=>typeof a[0]=='object'?a[0].top||0:a[1]||0;
+window.scrollTo=(...a)=>{K.kb&&K.mode=='a'?K.to(T(a)):rs({top:T(a),behavior:'instant'})};
+window.scrollBy=(...a)=>{K.kb&&K.mode=='a'?K.to(rY()+K.vt+T(a)):rs({top:rY()+T(a),behavior:'instant'})};
+K.up=(kb,pan)=>{K.kb=kb;K.vt=Math.min(kb,pan);ev('resize');ev('scroll')};
+K.pan=v=>{K.vt=Math.max(0,Math.min(K.kb,v));ev('scroll')};
+K.down=()=>{K.kb=0;K.vt=0;ev('resize');ev('scroll')};
+/* 지금 보이는 화면 안의 자리(위에서부터). 창이 움직이는 중이면 끝까지 기다린 뒤 부를 것 */
+K.at=s=>{const e=typeof s=='string'?document.querySelector(s):s,r=e.getBoundingClientRect();return{t:Math.round(r.top-K.vt),b:Math.round(r.bottom-K.vt)}};
+K.see=(...L)=>L.filter(s=>{const r=K.at(s);return r.t<0||r.b>H()}).map(s=>(s.id||s)+JSON.stringify(K.at(s)))})();"""
+# 이름, 화면 폭·높이, 자판 높이
+KB_PHONES = [('아이폰 홈 화면 앱', 393, 793, 342), ('아이폰 사파리', 393, 659, 342), ('작은 아이폰', 375, 647, 304), ('큰 아이폰', 440, 897, 360)]
+
+
+def kb_open(b, url, w, h, stored=None):
+    ctx = b.new_context(viewport={'width': w, 'height': h}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+    a = App(b, url, stored or {'mevs': {f'2026-11-{d:02d}': ['가', '나'] for d in (3, 17, 30)}}, ctx=ctx, before=KB_SIM)
+    a.pg.tap('[data-v=month]')
+    a.pg.wait_for_timeout(200)
+    return a
+
+
+def kb_sheet(a, day):
+    a.ev(f"openMev('2026-11-{day:02d}')")
+    a.pg.wait_for_timeout(380)
+
+
+def kb_type(a, kb, pan, late=250):
+    """적는 칸을 손가락으로 누르고, 자판이 뜨며 화면이 pan만큼 밀림. late: 창이 자리 잡은(60ms) 뒤에 밀림, 0이면 그 전에"""
+    a.pg.tap('#mevIn')
+    if late:
+        a.pg.wait_for_timeout(late)
+    a.ev(f'__kb.up({kb},{pan})')
+    a.pg.wait_for_timeout(330)
+    return a.ev("__kb.see('#mevIn','#mevSheet .trow .pri')")
+
+
+def kb_hide(a):
+    a.ev('document.activeElement.blur();__kb.down()')
+    a.pg.wait_for_timeout(420)
+
+
+def t_kb_sheet(b, url):
+    print('[한달 그날 창: 자판이 뜨며 화면이 밀릴 때]')
+    for name, w, h, kb in KB_PHONES:
+        a = kb_open(b, url, w, h)
+        bad, row = [], []
+        for day, pan, late, mode in [(3, 0, 250, 'a'), (3, 160, 0, 'a'), (3, kb, 250, 'a'), (3, kb, 250, 'b'), (30, 0, 250, 'a'), (30, 160, 250, 'a'), (30, kb, 0, 'a'), (30, kb, 250, 'a'), (30, kb, 0, 'b')]:
+            a.ev(f"__kb.mode='{mode}'")
+            kb_sheet(a, day)
+            hy = "[$('mevSheet').offsetHeight,Math.round(scrollY)]"
+            g0 = a.ev(hy)
+            r = kb_type(a, kb, pan, late)
+            k = f'{day}일 밀림{pan} {"나중" if late else "먼저"} {mode}'
+            c = a.ev(f"""__kb.at(document.querySelector('.mpp:not(.pg2) .mc[data-go="2026-11-{day:02d}"]').closest('.mwk'))""")
+            if mode == 'a' and (c['t'] < 0 or c['b'] > a.ev("__kb.at('#mevSheet').t") + 1):
+                row.append(f'{k} {c}')
+            kb_hide(a)
+            g1 = a.ev(hy)
+            r2 = kb_type(a, kb, pan, late)
+            if r or r2 or g1[0] != g0[0] or abs(g1[1] - g0[1]) > 2:
+                bad.append(f'{k} {r} 내린 뒤 {g0}->{g1} 다시 {r2}')
+            kb_hide(a)
+            a.ev("$('mevSheet').close()")
+            a.pg.wait_for_timeout(650)
+        check(f'{name}: 적는 칸·추가가 늘 보이고, 자판을 내리면 제자리, 다시 눌러도 같음', not bad and not a.errs, f'{len(bad)}가지: ' + '; '.join(bad[:3]) + str(a.errs))
+        check(f'{name}: 고른 칸도 창 위에 보임', not row, f'{len(row)}가지: ' + '; '.join(row[:3]))
+        a.close()
+
+
+def t_kb_more(b, url):
+    print('[자판: 고치기·손으로 바꾼 높이·적고 난 뒤·다른 창]')
+    _, w, h, kb = KB_PHONES[0]
+    SEE = "__kb.see('#mevIn','#mevSheet .trow .pri')"
+    hy = "[$('mevSheet').offsetHeight,Math.round(scrollY)]"
+    a = kb_open(b, url, w, h)
+    kb_sheet(a, 30)
+    a.pg.tap('.mevr')  # 이름을 눌러 고치기
+    a.pg.wait_for_timeout(200)
+    g0 = a.ev(hy)
+    r = kb_type(a, kb, kb)
+    kb_hide(a)
+    g1 = a.ev(hy)
+    check('고치기 창도 적는 칸·저장이 보이고, 내리면 그 높이로', not r and g0 == g1 and a.ev("$('mevIn').value") == '가', f'{r} {g0} {g1}')
+    a.ev("$('mevSheet').close()")
+    a.pg.wait_for_timeout(650)
+    # 손잡이로 바꾼 높이
+    bad = []
+    for day, uh in ((3, 600), (30, 200), (30, 513)):
+        kb_sheet(a, day)
+        a.ev(f"(()=>{{const d=$('mevSheet');d._uh={uh};d.style.height='{uh}px'}})()")
+        a.pg.wait_for_timeout(300)
+        g0 = a.ev(hy)
+        for _ in range(2):
+            r = kb_type(a, kb, kb)
+            kb_hide(a)
+            g1 = a.ev(hy)
+            if r or g0 != g1 or g1[0] != uh:
+                bad.append(f'{day} {uh} {r} {g0} {g1}')
+        a.ev("$('mevSheet').close()")
+        a.pg.wait_for_timeout(650)
+    check('손으로 바꾼 높이: 적는 칸이 보이고, 내리면 놓은 높이 그대로', not bad, '; '.join(bad))
+    # 자판이 뜬 채 한참 뒤에 밀려도, 밀린 것이 풀려도
+    kb_sheet(a, 30)
+    kb_type(a, kb, 0)
+    a.pg.wait_for_timeout(1400)
+    bad = []
+    for v in (kb, 100, 0):
+        a.ev(f'__kb.pan({v})')
+        a.pg.wait_for_timeout(300)
+        bad += a.ev(SEE)
+    check('적는 중 나중에 화면이 밀려도 적는 칸이 보임', not bad, str(bad))
+    # 적고 추가: 자판이 내려간 뒤 창이 원래 높이로, 다시 적을 때도 보임
+    a.pg.fill('#mevIn', '다')
+    a.pg.tap('#mevSheet .trow .pri')
+    a.ev('__kb.down()')
+    a.pg.wait_for_timeout(700)
+    g = a.ev("[$('mevSheet').classList.contains('tall'),$('mevSheet').offsetHeight,mevs['2026-11-30'].length]")
+    r = kb_type(a, kb, kb)
+    check('추가한 뒤 원래 높이로 돌아오고, 다시 적을 때도 보임', g == [False, round(h * 0.49), 3] and not r and not a.errs, f'{g} {r} {a.errs}')
+    a.close()
+    # 다른 창(위에 붙는 방식)은 전처럼 밀린 만큼 따라 내려감
+    a = kb_open(b, url, w, h)
+    a.pg.tap('[data-v=day]')
+    a.ev("openSheet({id:'z',type:'ev',date:sel,start:600,end:660,title:'가',cat:'c1',done:false,parent:null})")
+    a.pg.wait_for_timeout(300)
+    a.pg.locator('dialog.sheet[open] input.fld').first.tap()
+    a.pg.wait_for_timeout(250)
+    a.ev(f'__kb.up({kb},{kb})')
+    a.pg.wait_for_timeout(350)
+    r = a.ev("(()=>{const d=document.querySelector('dialog.sheet[open]');return[d.classList.contains('kbup'),d.style.transform,__kb.at(d).t,__kb.see(document.activeElement).length]})()")
+    check('다른 창은 전처럼 보이는 자리 맨 위에 붙음', r == [True, f'translateY({kb}px)', 8, 0] and not a.errs, f'{r} {a.errs}')
+    a.close()
+
+
 def main():
     file_checks()
     srv, url = serve()
@@ -1712,7 +1856,7 @@ def main():
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
                   t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_month_star,
-                  t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge]:
+                  t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more]:
             try:
                 t(b, url)
             except Exception as e:
