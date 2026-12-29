@@ -1693,6 +1693,30 @@ def t_receipt_align(b, url):
         check(f'{lang}: 한달 일정 달력의 요일과 날짜 숫자는 한 자리든 두 자리든 가운데가 같음(용지 다섯 가지), 요일 사이 고름', all(x[1] == 37 and x[2] < 0.5 and x[4] < 0.8 for x in r) and not a.errs, f'{r} {a.errs}')
         check(f'{lang}: 숫자가 왼쪽 여백 밖으로 안 나가고 제목은 종이 한가운데', all(x[3] > -0.2 and x[5] < 0.4 for x in r), str(r))
         a.close()
+    # 주간(목록·막대)의 요일 옆 숫자와 한달 목록의 날짜: 9와 10이 섞인 주, 한 자리·두 자리 월과 일이 섞인 목록
+    js = """()=>{const P0=CanvasRenderingContext2D.prototype,f=P0.fillText,F0=P0.fillRect,R=[],sp=a=>Math.max(...a)-Math.min(...a);
+      for(const [pn,pp,dw] of [['53','53'],['58','58'],['80','80'],['A6','a4',46],['A5','a4',58]]){paper=pp;const W=dw?Math.round(RW58*dw/58):Math.round(240*rollMM()/48/PRINT_SCALE),sc=dw?Math.round(dw*300/25.4)/W:rollMM()*24/W,P=rollPad(),r=[pn];
+        for(const wk of ['list','bar']){wkMode=wk;const at=[];P0.fillText=function(t){const m=this.getTransform();if(m.a<sc*.5&&/^\\d+$/.test(t))at.push([t,m.e/sc,m.f/sc]);return f.apply(this,arguments)};const cv=drawReceipt(W,sc,'week');P0.fillText=f;
+          const d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;
+          /* 숫자의 잉크: 적은 자리에서 막대·점선 앞까지. 요일과 숫자 사이, 숫자와 막대 사이가 비었는지도 봄 */
+          const k=at.map(([t,x,y])=>{let a=1e9,b=-1;const col=q=>{for(let v=Math.round((y-4)*sc);v<(y+4)*sc;v++)if(d[(v*cv.width+q)*4]<128)return 1;return 0};for(let q=Math.round((x-.6)*sc);q<(P+43)*sc;q++)if(col(q)){a=Math.min(a,q);b=Math.max(b,q)}let g=0;for(let q=a-1;q>0&&!col(q);q--)g++;return [(a+b+1)/2/sc,g/sc,P+44-(b+1)/sc]});
+          r.push(at.map(q=>q[0]).join(),sp(k.map(q=>q[0])),Math.min(...k.map(q=>q[1])),Math.min(...k.map(q=>q[2])))}
+        rcPlan=true;mPlanForm='list';const dot=[],til=[],lead={};P0.fillText=function(t,x,y){if(/600 11px/.test(this.font))(t==='.'?dot:t==='~'?til:[]).push(x);return f.apply(this,arguments)};
+        P0.fillRect=function(x,y,w,h){if(w===1.4&&h===1.4)lead[y]=Math.max(lead[y]||0,x);return F0.apply(this,arguments)};drawReceipt(W,sc,'month');P0.fillText=f;P0.fillRect=F0;rcPlan=false;
+        const L=dot.filter(x=>x<W/2),D=dot.filter(x=>x>W/2);r.push([L.length,D.length,til.length],Math.max(sp(L),sp(D),sp(til),sp(Object.values(lead))));R.push(r)}
+      return R}"""
+    st = {'items': [item(i, date=f'2026-11-{d:02d}', title='가') for i, d in enumerate((4, 8, 9, 10, 11))], 'rest': {'2026-11-12': True},
+          'mevs': {'2026-11-03': ['가'], '2026-11-12': ['나'], '2026-11-30': ['다']},
+          'mrng': [{'s': '2026-11-05', 'e': '2026-11-09', 't': '라'}, {'s': '2026-10-30', 'e': '2026-11-11', 't': '마'}, {'s': '2026-11-20', 'e': '2027-01-02', 't': '바'}, {'s': '2026-09-08', 'e': '2026-11-02', 't': '사'}]}
+    for lang in ('ko', 'en', 'ja'):
+        a = App(b, url, st, before=f"try{{localStorage.setItem('semsem.lang','{lang}')}}catch(e){{}}")
+        a.ev('fontReady()')
+        a.ev("sel='2026-11-09'")
+        r = a.ev(js)
+        check(f'{lang}: 주간 목록·막대의 요일 옆 숫자는 9와 10이 섞여도 가운데가 한 줄, 요일과 막대에 안 닿음',
+              all(x[1] == x[5] == '9,10,11,12,13,14,15' and x[2] < 0.5 and x[6] < 0.5 and min(x[3], x[7]) > 1.5 and min(x[4], x[8]) > 1.5 for x in r) and not a.errs, f'{r} {a.errs}')
+        check(f'{lang}: 한달 목록의 가운데 점·"~"·점선 끝이 모든 줄에서 한 줄', all(x[9] == [7, 4, 4] and x[10] < 0.01 for x in r), str(r))
+        a.close()
 
 
 # ---------- 15. 한달 달력의 중요 표시 ----------

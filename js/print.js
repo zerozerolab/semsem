@@ -248,7 +248,7 @@ function rcLines(vv, fm = 'rc') {
         weeks.push({ days, rs, nl: lanes.length, per: days.map(k => (k ? mevs[k] || [] : [])) });
       }
       push({ k: 'pcal', weeks });
-    } else all.forEach(o => push({ k: 'ev', tm: md(o.s), l: o.t, r: o.e > o.s ? '~' + md(o.e) : '' }));
+    } else all.forEach(o => push({ k: 'ev', tm: md(o.s), l: o.t, r: o.e > o.s ? '~' + md(o.e) : '', dt: 1 }));
   } else {
     /* 한달: 달력 한 장(다 한 날만 검정 원, 화면과 같은 규칙) + 합계. 범례 없음 */
     const y = d.getFullYear(),
@@ -1016,6 +1016,14 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
       })
     );
   };
+  /* 주간의 요일 이름표: 요일은 왼쪽 끝, 날짜 숫자는 한 자리든 두 자리든 보이는 가운데를 모든 줄에서 같은 자리(LX)에 */
+  const labs = out.filter(o => o.lab || o.keep).map(o => (o.lab || o.tm).split(' ')),
+    LX = labs.length ? P + Math.max(...labs.map(q => yhInk(q[0], 11.5, 800).w)) + 3.5 + yhInk('28', 11.5, 600).w / 2 : 0;
+  const dayLab = (t, Y, w, z) => {
+    const [wd, n] = t.split(' ');
+    txt(wd, P, Y, 'left', w, z);
+    mid0(n, LX, Y, w, z);
+  };
   const hl = (x1, x2, yy) => {
     x.beginPath();
     x.moveTo(x1, yy);
@@ -1061,7 +1069,7 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     } else if (o.k === 'nl') {
       txt(o.l, P + TC, cy, 'left', 400, 11);
     } else if (o.k === 'dl') {
-      txt(o.lab, P, cy, 'left', o.now ? 800 : 500, 11.5);
+      dayLab(o.lab, cy, o.now ? 800 : 500, 11.5);
       txt(o.l, P + TC, cy, 'left', o.off ? 700 : 400, 11);
     } else if (o.k === 'fl') {
       flow(o, P, y, h);
@@ -1107,7 +1115,8 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
         for (let dx = DW - 6; dx >= from; dx -= 4) x.fillRect(dx - 0.7, cy - 0.7, 1.4, 1.4);
       }
     } else if (o.k === 'ev') {
-      txt(o.tm, P, cy, 'left', o.now ? 800 : 600, 11);
+      if (o.keep) dayLab(o.tm, cy, o.now ? 800 : 600, 11);
+      else txt(o.tm, P, cy, 'left', o.now ? 800 : 600, 11);
       if (o.lite) {
         box(P + TC, cy, o.box);
         txt(o.l, P + TC + BT, cy, 'left', 400, 12);
@@ -1170,7 +1179,7 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
         bar(P, y + 2, W - P * 2, 7, o.p);
       } else {
         const lw = o.lw || 40;
-        txt(o.lab, P, cy, 'left', o.b ? 800 : 500, 11.5);
+        dayLab(o.lab, cy, o.b ? 800 : 500, 11.5);
         txt(o.r, W - P, cy, 'right', 600, 11);
         bar(P + lw, cy - 3.5, W - P * 2 - lw - 38, 7, o.p);
       }
