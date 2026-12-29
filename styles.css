@@ -5601,6 +5601,10 @@ html[lang='ja'] .calG li {
   padding-bottom: 12px;
   border-bottom: var(--kbb, 0) solid var(--paper);
 }
+/* 저장 줄이 없는 창: 맨 밑 칸이 자판에 바짝 안 붙게 */
+#cinSheet.kbup {
+  padding-bottom: 48px;
+}
 /* 저장 줄은 자판 위에 늘 보임 */
 .sheet.kbup :is(.acts, .qok) {
   position: sticky;

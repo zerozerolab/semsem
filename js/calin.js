@@ -459,7 +459,7 @@ $('cinPaste').onclick = async () => {
     cinSet(t);
   } catch (_) {
     $('cinT').hidden = false;
-    $('cinT').focus();
+    kbGo($('cinT'));
   }
 };
 $('cinT').oninput = e => {

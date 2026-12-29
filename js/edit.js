@@ -420,7 +420,7 @@ const addSub = () => {
     draftSubs.push({ id: uid(), title: v.slice(0, 200), done: false });
     $('subI').value = '';
     renderSubs();
-    $('subI').focus();
+    kbGo($('subI'));
     return;
   }
   const ev = items.find(i => i.id === editId);
@@ -439,7 +439,7 @@ const addSub = () => {
   save();
   renderSubs();
   render();
-  $('subI').focus();
+  kbGo($('subI'));
 };
 $('subB').onclick = addSub;
 $('subI').addEventListener('keydown', e => {
@@ -1020,7 +1020,7 @@ $('catAdd').onclick = () => {
   syncSheetCats();
   const ins = $('catList').querySelectorAll('input');
   const last = ins[ins.length - 1];
-  last.focus();
+  kbGo(last);
   last.select();
 };
 $('catClose').onclick = () => $('catSheet').close();

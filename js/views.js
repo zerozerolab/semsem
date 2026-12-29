@@ -1863,9 +1863,12 @@ function layH() {
 }
 /* 자판이 올라오면 창 밑을 자판 바로 위까지 올림: 창은 화면 밑에 붙은 채 자판에 가리는 만큼(--kbb) 밑 테두리가 늘어남.
    자리가 모자라면 창 안에서 스크롤, 저장 줄은 자판 위에 늘 보임(styles.css .kbup). 자판이 내려가면 원래대로.
-   자판 높이는 잡히면 그 높이로, 안 잡히면(앱 안 미리보기) 앞서 잡힌 높이나 기기 화면 높이로 어림잡음(자판과 그 위 도구 줄 ≈ 화면의 45%) */
+   아이폰은 초점이 가는 순간의 칸 자리를 보고 화면을 밀어 올림. 그래서 칸을 누르면 초점을 주기 전에 창을 먼저, 움직임 없이 옮김(kbTap). 나중에 옮기면 두 번 올라감.
+   자판 높이는 잡히면 그 높이로, 아직이면 앞서 잡힌 높이나 기기 화면 높이로 어림잡음(kbGuess) */
 const KB_SEL = 'input:not([type]), input[type=text], input[type=search], input[type=number], input[type=email], input[type=url], input[type=tel], textarea';
 let kbLast = 0;
+/* 자판과 그 위 도구 줄 ≈ 화면의 45%. 다른 앱 안(틀 안)에서는 도구 줄이 없고 자판 높이가 끝까지 안 잡힘 */
+const kbGuess = () => kbLast || (screen.height || layH()) * (window.top === window ? 0.45 : 0.4);
 function kbCover(dg) {
   const H = layH(),
     vh = window.visualViewport?.height || H;
@@ -1874,7 +1877,7 @@ function kbCover(dg) {
     return Math.max(0, H - vvTop() - vh);
   }
   if (window.top === window && performance.now() - dg._kbP > 1000) return 0; /* 화면 자판이 안 뜸(붙여 쓰는 자판) */
-  return Math.max(0, Math.min(kbLast || (screen.height || H) * 0.45, H - 236));
+  return Math.max(0, Math.min(kbGuess(), H - 236));
 }
 /* 자판 위 보이는 자리 안으로 창 안쪽을 스크롤 */
 function kbShow(el) {
@@ -1884,11 +1887,11 @@ function kbShow(el) {
     a = el.getBoundingClientRect(),
     z = dg.querySelector('.acts, .qok')?.getBoundingClientRect(),
     lo = d.top + 12,
-    hi = (z ? z.top : d.bottom - (parseFloat(dg.style.getPropertyValue('--kbb')) || 0)) - 12;
+    hi = z ? z.top - 12 : d.bottom - (parseFloat(dg.style.getPropertyValue('--kbb')) || 0) - 60; /* 자판에 바짝 붙은 칸은 아이폰이 화면을 밀어 올림 */
   if (a.bottom > hi) dg.scrollTop += Math.min(a.bottom - hi, Math.max(0, a.top - lo));
   else if (a.top < lo) dg.scrollTop -= lo - a.top;
 }
-function kbFit(dg) {
+function kbFit(dg, el) {
   if (!dg?.classList.contains('kbup')) return;
   /* 자판이 뜨는 동안 아이폰이 뒤 화면을 밀어 올렸으면 되돌림. 안 되돌려지는 곳이면 그대로 두고 창만 맞춤 */
   if (vvTop() > 0.5 && performance.now() - dg._kbP < 1500 && !dg._unT && (dg._unN || 0) < 3) {
@@ -1907,6 +1910,7 @@ function kbFit(dg) {
   }
   dg.style.setProperty('--kbb', kbCover(dg).toFixed(0) + 'px');
   dg.style.setProperty('--kbm', (layH() - vvTop() - 8).toFixed(0) + 'px');
+  if (el) return kbShow(el);
   const ae = document.activeElement;
   if (ae && dg.contains(ae)) requestAnimationFrame(() => kbShow(ae));
 }
@@ -1920,23 +1924,70 @@ function kbOff(dg) {
   if (Math.abs(scrollY - kbBack[0]) > 1) scrollTo({ top: kbBack[0], behavior: 'instant' });
 }
 let kbBack = null; /* 자판이 다 내려간 뒤 뒤 화면이 원래 자리인지 한 번 더 확인 */
-function kbSet(dg, on) {
+function kbSet(dg, on, el) {
   if (dg && dg.classList.contains('fix')) return; /* 자리 고정 그날 창은 자판이 떠도 안 움직임 */
   if (!dg) return;
-  if (dg.classList.contains('kbup') === on) return kbFit(dg);
+  if (dg.classList.contains('kbup') === on) return kbFit(dg, el);
   dg._kbAt = Date.now();
   dg._kbP = performance.now();
-  const r0 = dg.getBoundingClientRect();
   if (on) {
+    /* 올라갈 때는 움직임 없이: 움직이는 중에 초점이 가면 아이폰이 옛 자리를 보고 화면을 밂 */
     dg.classList.add('kbup');
-    kbFit(dg);
+    kbFit(dg, el);
     setTimeout(() => kbFit(dg), 1050); /* 그때까지 자판이 안 잡히면 제자리로 */
-  } else kbOff(dg);
+    return;
+  }
+  const r0 = dg.getBoundingClientRect();
+  kbOff(dg);
   const d = r0.top - dg.getBoundingClientRect().top,
     /* 내려가는 동안 창 밑이 비지 않게 */
     sh = `0 ${Math.abs(d) / 2}px 0 var(--paper), 0 ${Math.abs(d)}px 0 var(--paper)`;
   if (!mCalm() && dg.open) dg.animate?.([{ translate: `0 ${d.toFixed(1)}px`, boxShadow: sh }, { translate: '0 0', boxShadow: sh }], { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)' });
 }
+/* 창 안 적는 칸에 초점: 창을 자판에 안 가릴 자리로 먼저 옮긴 뒤 초점을 줌 */
+function kbGo(el) {
+  const dg = el?.closest('dialog.sheet[open]');
+  if (dg && matchMedia('(pointer: coarse)').matches) {
+    if (dg.classList.contains('half')) {
+      dg.style.transition = 'none';
+      mevTall(dg, true);
+      requestAnimationFrame(() => requestAnimationFrame(() => (dg.style.transition = '')));
+    } else {
+      if (!dg.classList.contains('kbup')) dg._py = scrollY;
+      kbSet(dg, true, el);
+    }
+    dg.getBoundingClientRect();
+  }
+  el?.focus({ preventScroll: true });
+}
+/* 손가락으로 칸을 톡 누르면 뒤따르는 누름을 막고 kbGo로. 이미 올라온 창에서 칸을 옮겨 다닐 때는 그대로(글자 사이 누르기가 되게) */
+let kbTap = null;
+document.addEventListener(
+  'touchstart',
+  e => {
+    const el = e.target.closest?.(KB_SEL),
+      dg = el?.closest('dialog.sheet[open]'),
+      t = e.touches[0];
+    kbTap = dg && e.touches.length === 1 && !el.readOnly && el !== document.activeElement && !dg.matches('.kbup, .tall') ? { el, x: t.clientX, y: t.clientY, at: performance.now() } : null;
+  },
+  { capture: true, passive: true }
+);
+document.addEventListener('touchmove', e => kbTap && Math.hypot(e.touches[0].clientX - kbTap.x, e.touches[0].clientY - kbTap.y) > 10 && (kbTap = null), { passive: true });
+document.addEventListener('touchcancel', () => (kbTap = null));
+document.addEventListener(
+  'touchend',
+  e => {
+    const t = kbTap;
+    kbTap = null;
+    if (!t || e.touches.length || !e.cancelable || performance.now() - t.at > 500 || !t.el.isConnected) return;
+    e.preventDefault();
+    kbGo(t.el);
+    try {
+      t.el.setSelectionRange(t.el.value.length, t.el.value.length);
+    } catch (_) {}
+  },
+  { passive: false }
+);
 document.addEventListener('focusin', e => {
   const dg = e.target.closest?.('dialog.sheet[open]');
   if (!dg || !e.target.matches(KB_SEL) || !matchMedia('(pointer: coarse)').matches) return;
@@ -2151,7 +2202,7 @@ function openMev(k, ke = k, ed) {
         a = $('mevS').value,
         b = $('mevE').value,
         ed = dg.dataset.ed;
-      if (!t) return mevErr(_t('이름 없음')), $('mevIn').focus();
+      if (!t) return mevErr(_t('이름 없음')), kbGo($('mevIn'));
       if (!a || !b) return mevErr(_t('날짜 없음'));
       if (b < a) return mevErr(_t('끝나는 날이 시작 날보다 앞'));
       /* 고치기: 원래 것을 빼고 새로 넣음 (같은 자리면 그 자리에) */
@@ -2280,8 +2331,8 @@ function mevFit(dg, start) {
     c0 = document.querySelector(`.mpp:not(.pg2) .mc[data-go="${dg.dataset.k}"]`),
     c = c0?.closest('.mwk') || c0 /* 칸 글자가 칸 밖으로 넘칠 수 있어 그 주 줄 전체 */,
     edge = () => Math.max(hd.getBoundingClientRect().bottom, vvTop()) /* 고른 칸이 올라갈 자리: 제목 줄 밑 */,
-    /* 적는 줄 밑이 화면 56%(자판 위) 안에 들게. 자판 높이가 잡히면 그 위로 */
-    max = Math.min(Math.round(H * 0.56), vh < H - 40 ? Math.floor(vh) - 4 : H) - 64;
+    /* 적는 줄 밑(창 위에서 64)이 화면 56% 안, 자판 위에 들게. 자판이 뜨기 전에는 어림보다 55 더 위(자판에 바짝 붙으면 아이폰이 화면을 밂) */
+    max = Math.max(0, Math.min(Math.round(H * 0.56), Math.floor(vh < H - 40 ? vh - 4 : H - kbGuess() - 55)) - 64);
   if (start || Date.now() - dg._fitAt < 1500) {
     mevUnpan();
     if (c)

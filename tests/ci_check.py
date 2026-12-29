@@ -1989,6 +1989,41 @@ def t_kb_live(b, url):
     a.close()
 
 
+# 앱 안 미리보기처럼 틀 안에서 열렸을 때: 자판 높이가 안 잡히고, 아이폰은 초점이 간 순간 칸 자리를 보고 바깥 화면을 밂.
+# 실제 캡처와 맞춘 값: 화면 852 중 틀은 129부터 723, 자판 윗선 551, 칸 밑이 자판보다 55 넘게 위에 있어야 안 밂.
+KB_FOCUS = """addEventListener('focusin',e=>{if(!e.target.matches('input:not([type=date]),textarea'))return;const r=e.target.getBoundingClientRect(),v=innerHeight-(window.kbH||301);
+ window.kbPan=Math.max(0,r.bottom+55-v);window.kbN=(window.kbN||0)+1},true)"""
+
+
+def t_kb_first(b, url):
+    print('[자판: 초점이 가기 전에 창이 먼저 자리 잡음(아이폰이 화면을 안 밀게)]')
+    for name, w, h, kb, frame in [('틀 안', 393, 723, 301, True), *[(n, w, h, kb, False) for n, w, h, kb in KB_PHONES]]:
+        ctx = b.new_context(viewport={'width': w, 'height': 852 if frame else h}, screen={'width': w, 'height': 667 if h == 647 else 956 if h == 897 else 852}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+        ctx.add_init_script(KB_FOCUS + f';window.kbH={kb}')
+        a = App(b, url, {**KB_ONE, 'mevs': {'2026-11-30': ['가']}}, ctx=ctx)
+        pg = f = a.pg
+        if frame:
+            pg.evaluate("""u=>{document.documentElement.innerHTML='<body style="margin:0"><iframe style="position:absolute;top:129px;left:0;width:393px;height:723px;border:0"></iframe></body>';document.querySelector('iframe').src=u}""", pg.url)
+            pg.wait_for_timeout(700)
+            f = pg.frames[-1]
+        f.evaluate("document.querySelector('[data-v=month]').click()")
+        bad = []
+        for sel, opn, inp, sv in [*KB_SHEETS, ('#mevSheet', "openMev('2026-11-30')", '#mevIn', '.trow .pri')]:
+            f.evaluate((f"qcW.open||qcW.showModal();" if sel == '#qcForm' else '') + opn + ';0')
+            pg.wait_for_timeout(420)
+            f.evaluate('window.kbPan=-1;window.kbN=0')
+            f.locator(f'{sel} {inp}').first.tap()
+            pg.wait_for_timeout(700)
+            r = f.evaluate(f"""(()=>{{const v=innerHeight-kbH,q=s=>{{const e=document.querySelector(s),r=e&&e.getBoundingClientRect();return !e||r.top>=0&&r.bottom<=v+1}};
+              return[kbPan,kbN,q('{sel} {inp}'),{f"q('{sel} {sv}')" if sv else 'true'},document.activeElement===document.querySelector('{sel} {inp}')]}})()""")
+            if r != [0, 1, True, True, True]:
+                bad.append(f'{sel} {inp} {r}')
+            f.evaluate(f"document.activeElement.blur();document.querySelector('{sel}').close();qcW.open&&qcW.close()")
+            pg.wait_for_timeout(650 if sel == '#mevSheet' else 200)
+        check(f'{name}: 칸을 누르면 화면이 안 밀리고 칸·저장이 자판 위에 보임', not bad and not a.errs, f'{bad} {a.errs}')
+        a.close()
+
+
 def t_month_move(b, url):
     print('[한달에서 "한달에 표시" 일정 옮기기]')
     TO = '2026-11-25'
@@ -2200,7 +2235,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring]:
             try:
                 t(b, url)
             except Exception as e:
