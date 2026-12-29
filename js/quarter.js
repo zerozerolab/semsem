@@ -1,5 +1,5 @@
 /* semsem — 쿼터 캘린더: 한 해를 분기로 보는 창
-   여는 곳: 한달 화면 맨 위 가운데의 해(#qcMid). 한달 위로 뜨고, 닫으면 보던 달 그대로
+   여는 곳: 한달 화면의 큰 제목 "○년 ○월"(#qcMid). 한달 위로 뜨고, 닫으면 보던 달 그대로
    첫 쪽 = 1~12월 세로 축에 항목마다 세로선(빈 점 = 시작, 꽉 찬 점 = 마감), 옆으로 넘기면 분기 네 쪽
    반복하는 항목은 선 대신 점선에 꽉 찬 점 여러 개. 점 색은 적을 때 항목마다 하나씩 정해져 저장되고(c), 선과 글씨는 검정
    데이터: qcal(js/core.js) = [{ id, n 이름, s 시작, e 마감(없으면 ''), m 메모, r 몇 달마다(반복할 때만), c 점 색 번호 }]. 시작한 날의 해에 속함.
@@ -70,8 +70,9 @@ const qcList = () => qcal.filter(x => x.s.slice(0, 4) === String(qcY)),
         return `<i class="qg${k}">${esc(c)}</i>`;
       })
       .join('');
-/* 한달 맨 위 가운데의 해 (js/views.js render) */
-const qcMid = y => `<button type="button" id="qcMid" aria-label="${_t('{0} 쿼터 캘린더 열기', y)}">${y}</button>`;
+/* 한달 큰 제목 (js/views.js renderMonth) */
+const qcMid = (y, m) =>
+  `<button type="button" id="qcMid" aria-haspopup="dialog" aria-label="${D_.ym(y, m)}, ${_t('{0} 쿼터 캘린더 열기', y)}">${D_.ym(y, m)}</button>`;
 function qcYear(L) {
   const ax = [...Array(12)]
       .map((_, m) => `<span style="top:${qcPos(`${qcY}-${p2(m + 1)}-01`)}%">${m + 1}</span>`)
@@ -214,7 +215,7 @@ function qcGo(y) {
   qcRender();
   qcW.focus({ preventScroll: true });
 }
-$('wkn').addEventListener('click', e => e.target.closest('#qcMid') && qcGo(pd(sel).getFullYear()));
+$('mon').addEventListener('click', e => e.target.closest('#qcMid') && qcGo(pd(sel).getFullYear()));
 /* 닫으면 그려 둔 글도 비움(모두 지우기 뒤에 화면 뒤에 남지 않게) */
 qcW.addEventListener('close', () => {
   if (qcW.open) return;

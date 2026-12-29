@@ -605,7 +605,7 @@ def qitem(i, n=None, s='2026-03-02', e='', m=''):
 
 
 def qopen(a, day=None):
-    """한달로 가서 맨 위 가운데의 해를 누름"""
+    """한달로 가서 큰 제목을 누름"""
     if a.ev("$('qcSheet').open"):
         a.pg.click('#qcCl')
         a.pg.wait_for_timeout(50)
@@ -633,9 +633,10 @@ def t_quarter(b, url):
     check('쿼터 캘린더가 없던 기록으로 열어도 빈 목록이고 옛 기록 그대로',
           a.ev('qcal.length') == 0 and {i['id'] for i in OLD['items']} <= {i['id'] for i in a.ev('items')})
     hid = [v for v in ['day', 'clock', 'week'] if a.ev(f"(view='{v}',render(),!!$('qcMid'))")]
-    check('가운데 해는 한달 화면에만 있음', not hid, ','.join(hid))
+    check('쿼터 캘린더를 여는 제목은 한달 화면에만 있음', not hid, ','.join(hid))
     qopen(a)
-    check('가운데 2026을 누르면 2026 창이 뜸', a.ev("[$('qcSheet').open,document.querySelector('.qhd h2').textContent]") == [True, '2026'])
+    check('화살표 줄에는 앞뒤 달만 있음', a.ev("$('wkn').textContent") == '10월12월', a.ev("$('wkn').textContent"))
+    check('제목 "2026년 11월"을 누르면 2026 창이 뜸', a.ev("$('qcMid').textContent") == '2026년 11월' and a.ev("[$('qcSheet').open,document.querySelector('.qhd h2').textContent]") == [True, '2026'])
     a.pg.click('#qcAdd')
     errs = [qform(a, '', '2026-03-02'), qform(a, '이름', ''), qform(a, '이름', '2026-03-02', '2026-03-01'),
             qform(a, '이름', '2027-03-02'), qform(a, '이름', '2026-12-30', '2027-01-02')]
@@ -1461,6 +1462,39 @@ def t_paper(b, url):
         a.close()
 
 
+# ---------- 15. 한달 달력의 중요 표시 ----------
+def t_month_star(b, url):
+    print('[한달 달력의 중요 표시]')
+    I = [item(1, '2026-11-03', 'ev', 600, 660, '병원 예약', mo=True, star=True), item(2, '2026-11-04', 'ev', 600, 660, '도서관', mo=True),
+         item(3, '2026-11-05', 'ev', 600, 660, '가나다라마바사아자차카타파하', mo=True, star=True), item(4, '2026-11-06', 'ev', 600, 660, '안 보이는 것', star=True),
+         *[item(10 + i, '2026-11-12', 'ev', 600 + i * 60, 640 + i * 60, f'{n} 긴 이름', mo=True, star=True) for i, n in enumerate(['하나', '둘', '셋'])]]
+    st = {'items': I, 'mevs': {'2026-11-03': ['직접 적은 것']}}
+    for imp, mk in (('dot', '•'), ('line', '☆'), ('star', '★')):
+        bad = []
+        for w in (320, 375, 430):
+            a = App(b, url, st, before=f"try{{localStorage.setItem('semsem.imp','{imp}');localStorage.setItem('semsem.view','month')}}catch(e){{}}")
+            a.pg.set_viewport_size({'width': w, 'height': 800})
+            a.ev('render()')
+            a.pg.wait_for_timeout(200)
+            r = a.ev("Object.fromEntries([...document.querySelectorAll('.mpp:not(.pg2) .mbar')].map(e=>[e.dataset.mv,[e.textContent,e.scrollWidth<=e.clientWidth+.5&&e.scrollHeight<=e.clientHeight+.5]]))")
+            for i in ('ci1', 'ci3', 'ci10', 'ci11', 'ci12'):
+                t, fit = r['i:' + i]
+                if not t.endswith('\u00a0' + mk) or len(t) < 3 or not fit:
+                    bad.append(f'{w} {i} {t} {fit}')
+            if r['i:ci2'][0] != '도서관' or r['m:0:2026-11-03'][0].endswith(mk) or 'i:ci4' in r:
+                bad.append(f'{w} {r}')
+            if w == 375:
+                a.ev("openMev('2026-11-03')")
+                a.pg.wait_for_timeout(400)
+                if a.ev("[...document.querySelectorAll('.mevr .mevn')].map(e=>e.textContent)") != ['직접 적은 것', '병원 예약\u00a0' + mk]:
+                    bad.append('그날 창 ' + str(a.ev("[...document.querySelectorAll('.mevr .mevn')].map(e=>e.textContent)")))
+                if mk not in a.ev("document.querySelector('.mpp:not(.pg2) .mc[data-go=\"2026-11-03\"]').getAttribute('aria-label')"):
+                    bad.append('화면 읽기')
+            bad += a.errs
+            a.close()
+        check(f'중요 표시 {mk}: 달력 칸과 그날 창에 하루와 같은 표시, 긴 이름을 줄여도 남음', not bad, str(bad))
+
+
 def main():
     file_checks()
     srv, url = serve()
@@ -1469,7 +1503,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome) if chrome else p.chromium.launch()
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_month_star]:
             try:
                 t(b, url)
             except Exception as e:

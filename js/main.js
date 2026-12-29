@@ -36,6 +36,8 @@ document.addEventListener('visibilitychange', () => document.hidden || tabPull()
 applyLang();
 if (genSeries()) save();
 render();
+/* 글꼴이 늦게 오면 한달 칸의 이름 길이를 다시 맞춤 */
+document.fonts?.ready.then(() => view === 'month' && renderMonth());
 if (view === 'day') scrollToTime(sel === T ? nowMin() : 540);
 /* 저장이 막힌 브라우저면 켤 때 바로 알림(지금까지는 처음 적을 때 떴음) */
 try {

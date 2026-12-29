@@ -643,7 +643,7 @@ function render() {
         L = D_.mon((d.getMonth() + 11) % 12);
         R = D_.mon((d.getMonth() + 1) % 12);
       }
-      w.innerHTML = `<button data-sh="-1">${L}</button>${view === 'month' ? qcMid(d.getFullYear()) : ''}<button data-sh="1">${R}</button>`;
+      w.innerHTML = `<button data-sh="-1">${L}</button><button data-sh="1">${R}</button>`;
     }
     $('prev').setAttribute('aria-label', _t(view === 'month' ? '이전 달' : '이전 주'));
     $('next').setAttribute('aria-label', _t(view === 'month' ? '다음 달' : '다음 주'));
@@ -676,7 +676,7 @@ function renderMonth() {
   const tds = mi.filter(i => i.type === 'td'),
     done = tds.filter(i => i.done).length,
     evn = mi.length - tds.length;
-  $('mon').textContent = D_.ym(y, m);
+  $('mon').innerHTML = qcMid(y, m); /* 제목을 누르면 그 해의 쿼터 캘린더 */
   $('vMonth').classList.add('vmon-s');
   const st = k => {
     const t = tds.filter(i => i.date === k);
@@ -864,11 +864,13 @@ function mFit() {
     if (!over()) return;
     /* 이어지는 주의 기간 이름: 안 들어가면 이름 없이 선만 */
     if (el !== box && box.classList.contains('cl')) return (el.textContent = '');
-    /* 낱말 단위로 줄이고, 한 낱말도 안 들어가면 글자 단위로 */
-    let w = el.textContent.split(' ');
-    while (w.length > 1 && over()) el.textContent = (w = w.slice(0, -1)).join(' ');
-    let t = el.textContent;
-    while (t.length > 1 && over()) el.textContent = t = t.slice(0, -1).replace(/[\s\-·,.(]+$/, '');
+    /* 낱말 단위로 줄이고, 한 낱말도 안 들어가면 글자 단위로. 중요 표시는 줄인 이름 뒤에 그대로 */
+    const im = box.dataset.im || '',
+      put = s => ((el.textContent = s + im), s);
+    let t = el.textContent.slice(0, el.textContent.length - im.length),
+      w = t.split(' ');
+    while (w.length > 1 && over()) t = put((w = w.slice(0, -1)).join(' '));
+    while (t.length > 1 && over()) t = put(t.slice(0, -1).replace(/[\s\-·,.(]+$/, ''));
   });
 }
 /* 한달 첫 쪽 밑 '그날': 머리는 주간 칸처럼 '24 목 ›', 밑은 일정 | 할 일 두 칸 */
@@ -1008,7 +1010,7 @@ function monthWeeks(y, m, lead, nd, st, noRest) {
       const q = st(k),
         off = rest[k] && !noRest,
         cs = rest[k] ? (noRest ? '' : 'rest') : !q.n ? '' : q.d === q.n ? 'all' : k > T ? 'fut' : 'part',
-        names = [...(mevs[k] || []), ...moIts(k).map(i => i.title), ...mrng.filter(r => r.s <= k && r.e >= k).map(r => r.t)];
+        names = [...(mevs[k] || []), ...moIts(k).map(i => i.title + mImp(i)), ...mrng.filter(r => r.s <= k && r.e >= k).map(r => r.t)];
       const hol = LANG === 'ko' ? HOL[k] : ''; /* 공휴일 이름은 한국어 화면에서만 */
       h += `<button class="mc${cs ? ' c-' + cs : ''}${k === T ? ' today' : ''}${k === sel ? ' on' : ''}" style="grid-column:${c + 1}" data-go="${k}" aria-label="${off ? _t('{0} {1} 쉬는 날', D_.md(m, dd), '') : _t('{0} 할 일 {1}/{2}', D_.md(m, dd), q.d, q.n)}${hol ? ' · ' + hol : ''}${names.length ? ' · ' + esc(names.join(', ')) : ''} · ${_t('그날 일정 보기·적기')}"><span class="mtop"><span class="md ${cs}">${dd}</span>${hol ? `<span class="mhol">${hol}</span>` : ''}</span></button>`;
     });
@@ -1021,7 +1023,7 @@ function monthWeeks(y, m, lead, nd, st, noRest) {
     days.forEach((k, c) => {
       if (k.startsWith(pre)) (mevs[k] || []).forEach((t, i) => ev.push({ a: c, b: c, t, mv: `m:${i}:${k}` }));
       /* 하루·주간 일정 중 "한달에 표시"를 켠 것: 복사 말고 그 일정을 그대로 보여 줌. 반복 일정은 켠 그날만 */
-      if (k.startsWith(pre)) moIts(k).forEach(i => ev.push({ a: c, b: c, t: i.title, mv: 'i:' + i.id }));
+      if (k.startsWith(pre)) moIts(k).forEach(i => ev.push({ a: c, b: c, t: i.title, im: mImp(i), mv: 'i:' + i.id }));
     });
     /* 여러 주에 걸친 긴 일정은 늘 위 줄부터 */
     ev.sort((x, y) => +!!(y.sp && (y.cl || y.cr)) - +!!(x.sp && (x.cl || x.cr)));
@@ -1045,7 +1047,7 @@ function monthWeeks(y, m, lead, nd, st, noRest) {
     });
     /* 긴 하루짜리 이름: 밑 줄이 비어 있으면 두 줄로 (점 없이 글자 단위로 끊음) */
     put
-      .filter(q => !q.e.sp && q.rows === 1 && tw(q.e.t) > colw)
+      .filter(q => !q.e.sp && q.rows === 1 && tw(q.e.t + (q.e.im || '')) > colw)
       .forEach(q => {
         if (q.l + 1 < LANES && !occ[q.l + 1][q.e.a]) {
           occ[q.l + 1][q.e.a] = true;
@@ -1053,7 +1055,7 @@ function monthWeeks(y, m, lead, nd, st, noRest) {
         }
       });
     put.forEach(({ e, l, b, rows }) => {
-      h += `<span class="mbar${e.sp ? ' sp st' + e.st : ' m1'}${e.sp && e.a === e.b && !e.cl && !e.cr && mrng.some(r => r.t === e.t && r.s === r.e) ? ' d1' : ''}${rows > 1 ? ' r2' : ''}${e.cl ? ' cl' : ''}${e.cr ? ' cr' : ''}" data-c="${e.a}" data-e="${e.b}" data-mv="${e.mv || ''}" data-t="${esc(e.t)}" style="grid-column:${e.a + 1}/${b + 2};grid-row:${l + 2}${rows > 1 ? ' / span 2' : ''}">${e.sp ? `${!e.cl && (e.cr || e.b > e.a) ? '<b class="mst" aria-hidden="true"></b>' : ''}<i>${esc(e.t)}</i>${!e.cr && (e.cl || e.b > e.a) ? `<b class="mend" aria-hidden="true">${+days[e.b].slice(8)}</b>` : ''}` : esc(e.t)}</span>`;
+      h += `<span class="mbar${e.sp ? ' sp st' + e.st : ' m1'}${e.sp && e.a === e.b && !e.cl && !e.cr && mrng.some(r => r.t === e.t && r.s === r.e) ? ' d1' : ''}${rows > 1 ? ' r2' : ''}${e.cl ? ' cl' : ''}${e.cr ? ' cr' : ''}" data-c="${e.a}" data-e="${e.b}" data-mv="${e.mv || ''}" data-t="${esc(e.t)}"${e.im ? ` data-im="${e.im}"` : ''} style="grid-column:${e.a + 1}/${b + 2};grid-row:${l + 2}${rows > 1 ? ' / span 2' : ''}">${e.sp ? `${!e.cl && (e.cr || e.b > e.a) ? '<b class="mst" aria-hidden="true"></b>' : ''}<i>${esc(e.t)}</i>${!e.cr && (e.cl || e.b > e.a) ? `<b class="mend" aria-hidden="true">${+days[e.b].slice(8)}</b>` : ''}` : esc(e.t) + (e.im || '')}</span>`;
     });
     /* 주 높이: 주마다 쓴 줄만큼(최대 세 줄) */
     const used = occ.reduce((n, row, i) => (row.some(Boolean) ? i + 1 : n), 0),
@@ -1078,6 +1080,8 @@ const mShift = (k, n) => {
   d.setDate(d.getDate() + n);
   return ymd(d);
 };
+/* 한달에 나오는 하루 일정의 중요 표시: 하루와 같은 모양. 이름과 떨어져 혼자 다음 줄로 가지 않게 붙는 빈칸을 씀 */
+const mImp = i => (i.star ? '\u00a0' + impC() : '');
 /* 누른 자리의 일정: 같은 주에서 손가락 위아래 4px까지 넉넉히, 가장 가까운 것 하나 */
 const moIts = k => items.filter(i => i.mo && i.type === 'ev' && i.date === k).sort((a, b) => a.start - b.start);
 function mHitBar(cell, x, y) {
@@ -2218,7 +2222,7 @@ function drawMev() {
     `<label class="frow mevd"><span class="k">${lab}</span><span class="v"><b id="${id}L">${mevMd(val)}</b><i aria-hidden="true">›</i></span><input type="date" id="${id}" value="${val}"${min ? ` min="${min}"` : ''} aria-label="${lab}"></label>`;
   /* 목록: 긴 일정(위, 고정) · 하루 일정(둘 이상이면 꾹 눌러 순서 바꾸기) · 하루 화면에서 "한달에 표시"한 일정(누르면 원래 수정 창) */
   const IT = one ? moIts(k) : [],
-    rowI = i => `<button type="button" class="frow mevr" data-it="${esc(i.id)}"><span class="mevn">${esc(i.title)}</span><span class="v"><small>${hm(i.start)}</small><i aria-hidden="true">›</i></span></button>`,
+    rowI = i => `<button type="button" class="frow mevr" data-it="${esc(i.id)}"><span class="mevn">${esc(i.title + mImp(i))}</span><span class="v"><small>${hm(i.start)}</small><i aria-hidden="true">›</i></span></button>`,
     mo = L.length > 1 ? ' mo1' : '',
     any = R.length + L.length + IT.length;
   dg.classList.add('fix');

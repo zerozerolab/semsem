@@ -5775,16 +5775,13 @@ body.mevhalf {
 }
 
 /* ---------- 쿼터 캘린더 (js/quarter.js) ----------
-   한달 맨 위 가운데의 해, 위로 뜨는 창(.qw), 적기 창(.qsh) */
+   한달 큰 제목(#qcMid), 위로 뜨는 창(.qw), 적기 창(.qsh) */
 #qcMid {
-  position: relative;
-  padding: 0 14px;
-  font-variant-numeric: tabular-nums;
-}
-#qcMid::after {
-  content: '';
-  position: absolute;
-  inset: -4px -20px;
+  height: 44px;
+  margin: 0 -10px;
+  padding: 0 10px;
+  letter-spacing: inherit;
+  white-space: nowrap;
 }
 .qw {
   --qp: clamp(18px, 5.6vw, 22px); /* 양옆 여백 */
