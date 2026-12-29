@@ -797,6 +797,22 @@ def t_quarter_repeat(b, url):
     when = a.ev("[['11-26','12-02'],['11-29','12-01'],['11-20','11-27'],['11-30','12-04']].map(([s,e])=>qcWhen({s:'2026-'+s,e:'2026-'+e}))")
     check('하고 있는 것은 며칠째, 시작 전이거나 끝난 것은 시작 – 마감', when == ['11/26 시작 · 4일째', '11/29 시작 · 1일째', '11/20 – 11/27', '11/30 – 12/4'], str(when))
     a.close()
+    # 점이 자리에 따라 눌리지 않는지: 화면을 찍어 그려진 점의 가로·세로를 잼(화소 2배·3배, 폭 두 가지)
+    seen = []
+    for w, k in [(390, 3), (430, 3), (390, 2)]:
+        a = App(b, url, {'items': [], 'qcal': [{**qitem(i, f'항목 {i}', f'2026-{i:02d}-{i * 2 + 3:02d}', '' if i % 4 == 1 else f'2026-{min(i + 3, 12):02d}-{i + 9:02d}'), **({'r': 2} if i % 4 == 2 else {})} for i in range(1, 11)]},
+                ctx=b.new_context(viewport={'width': w, 'height': 844}, device_scale_factor=k, locale='ko-KR', timezone_id='Asia/Seoul'))
+        qopen(a)
+        a.pg.add_style_tag(content='.qb,.qtd,.qnv,.qrs u,.qr button,.qr time{visibility:hidden!important}')
+        for pg in (0, 3):
+            a.ev(f"(()=>{{const g=qcW.querySelector('.qpg');g.scrollLeft={pg}*g.clientWidth}})()")
+            a.pg.wait_for_timeout(150)
+            shot = base64.b64encode(a.pg.screenshot()).decode()
+            seen += a.ev(f"""async()=>{{const k={k},im=new Image();im.src='data:image/png;base64,{shot}';await im.decode();const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);
+              return [...qcW.querySelectorAll('.qd,.ql i')].map(e=>e.getBoundingClientRect()).filter(r=>r.left>0&&r.right<innerWidth&&r.bottom<innerHeight).map(r=>{{const X=Math.round((r.left-2)*k),Y=Math.round((r.top-2)*k),W=Math.round((r.width+4)*k),d=x.getImageData(X,Y,W,W).data,C=Array(W).fill(0),R=Array(W).fill(0);
+                for(let j=0;j<W;j++)for(let i=0;i<W;i++){{const v=1-d[(j*W+i)*4]/255;C[i]=Math.max(C[i],v);R[j]=Math.max(R[j],v)}}const s=q=>q.reduce((m,v)=>m+v,0);return [+s(C).toFixed(1),+s(R).toFixed(1)]}})}}""")
+        a.close()
+    check('쿼터 화면의 점은 어느 자리에서나 가로·세로가 같은 원', len(seen) > 40 and all(p > 8 and abs(p - q) < 0.5 for p, q in seen), str([v for v in seen if abs(v[0] - v[1]) >= 0.5][:6]))
     # 백업·이상한 값
     mine = [{**qitem(1, '점검', '2026-02-28'), 'r': 6}, qitem(2, '그냥', '2026-03-01')]
     a = App(b, url, {'items': [], 'qcal': mine + [{**qitem(3 + i), 'r': v} for i, v in enumerate([0, -1, 12, 1.5, '3', None, True])]})

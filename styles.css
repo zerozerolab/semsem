@@ -5976,11 +5976,12 @@ body.mevhalf {
   /* border dotted는 사파리에서 자리에 따라 이어진 선으로 보여서 직접 그림 */
   background: repeating-linear-gradient(color-mix(in srgb, var(--ink) 30%, transparent) 0 1px, transparent 1px 3px);
 }
+/* 점 크기는 정수, 자리는 선과 정수만큼 차이: 브라우저가 자리를 픽셀에 맞춰도 늘 동그랗고 선 한가운데 */
 .qw .qd {
   position: absolute;
   box-sizing: border-box;
-  width: 6.5px;
-  height: 6.5px;
+  width: 6px;
+  height: 6px;
   border: 1.5px solid var(--ink);
   border-radius: 50%;
   background: var(--paper);
@@ -5989,16 +5990,16 @@ body.mevhalf {
   background: var(--ink);
 }
 .qw .qd.rp {
-  width: 5.5px;
-  height: 5.5px;
+  width: 5px;
+  height: 5px;
 }
 .qln .qd {
-  left: calc(var(--x) - 3.25px);
-  margin-top: -3.25px;
+  left: calc(var(--x) - 3px);
+  margin-top: -3px;
 }
 .qln .qd.rp {
-  left: calc(var(--x) - 2.75px);
-  margin-top: -2.75px;
+  left: calc(var(--x) - 2.5px);
+  margin-top: -2.5px;
 }
 .qnv {
   position: absolute;
@@ -6107,12 +6108,12 @@ body.mevhalf {
   height: 2px;
 }
 .qr .qd {
-  top: 23.75px;
-  margin-left: -3.25px;
+  top: 24px;
+  margin-left: -3px;
 }
 .qr .qd.rp {
-  top: 24.25px;
-  margin-left: -2.75px;
+  top: 24.5px;
+  margin-left: -2.5px;
 }
 .qr button {
   position: absolute;
