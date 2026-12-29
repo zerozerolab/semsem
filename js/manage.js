@@ -292,12 +292,14 @@ const isIOS = () =>
   /iP(hone|ad|od)/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 /* 영수증 이미지(data URL)를 PNG 파일로. fetch(data:)는 CSP connect-src에 막히고 사용자 동작도 끊기므로 바로 변환 */
+const rcSrc = (im, i) => rcPrn[i] || im.src /* 눕힌 그림은 종이에 맞게 돌린 것을 내보냄 */,
+  rcName = (imgs, i) => `semsem-${rcYear ? qcY : sel}${imgs.length > 1 ? '-' + (i + 1) : ''}.png`;
 const rcFiles = imgs =>
   imgs.map((im, i) => {
-    const b = atob(im.src.split(',')[1]),
+    const b = atob(rcSrc(im, i).split(',')[1]),
       u = new Uint8Array(b.length);
     for (let j = 0; j < b.length; j++) u[j] = b.charCodeAt(j);
-    return new File([u], `semsem-${sel}${imgs.length > 1 ? '-' + (i + 1) : ''}.png`, { type: 'image/png' });
+    return new File([u], rcName(imgs, i), { type: 'image/png' });
   });
 $('rcPrint').onclick = async () => {
   /* 아이폰·아이패드: window.print()가 반응 없는 경우가 있어 공유 시트(프린트 포함)로 넘김 */
@@ -329,6 +331,7 @@ $('rcPrint').onclick = async () => {
   }
   p.className = isSheet() ? '' : 'roll';
   p.innerHTML = $('rcw').innerHTML;
+  p.querySelectorAll('img').forEach((im, i) => rcPrn[i] && (im.src = rcPrn[i]));
   if (isSheet()) {
     const land = a4Orient === 'landscape',
       [w, h] = paper === 'letter' ? [215.9, 279.4] : [210, 297];
@@ -338,7 +341,7 @@ $('rcPrint').onclick = async () => {
     const pw = +paper,
       iw = rollMM(),
       ims = [...document.querySelectorAll('#rcw img')],
-      h = Math.max(...ims.map(i => i.naturalHeight / i.naturalWidth)) * iw;
+      h = Math.max(...ims.map((q, i) => (rcPrn[i] ? q.naturalWidth / q.naturalHeight : q.naturalHeight / q.naturalWidth))) * iw;
     ps.textContent = `@page{size:${pw}mm ${Math.ceil(h) + 2}mm;margin:0}@media print{#prt.roll img{width:${iw}mm;height:auto;max-width:none;margin:0 auto;break-after:page}}`;
   }
   try {
@@ -352,7 +355,6 @@ $('rcSheet').addEventListener('click', e => {
 $('rcSave').onclick = async () => {
   const imgs = [...document.querySelectorAll('#rcw img')];
   if (!imgs.length) return;
-  const name = i => `semsem-${sel}${imgs.length > 1 ? '-' + (i + 1) : ''}.png`;
   try {
     const files = rcFiles(imgs);
     if (navigator.canShare && navigator.canShare({ files })) {
@@ -373,8 +375,8 @@ $('rcSave').onclick = async () => {
     if (e && e.name === 'AbortError') return;
     imgs.forEach((im, i) => {
       const a = document.createElement('a');
-      a.href = im.src;
-      a.download = name(i);
+      a.href = rcSrc(im, i);
+      a.download = rcName(imgs, i);
       document.body.appendChild(a);
       a.click();
       a.remove();

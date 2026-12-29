@@ -1464,6 +1464,110 @@ def t_paper(b, url):
         a.close()
 
 
+# ---------- 14-3. 한 해 영수증 ----------
+def t_quarter_print(b, url):
+    print('[한 해 영수증]')
+    L = [qitem(i, '가나다라마바사아자차카타파하', f'2026-{i:02d}-10', f'2026-{min(i + 2, 12):02d}-28') for i in range(1, 13)]
+    L[0], L[11] = L[11], L[0]
+    L[3].update(r=3, e='', m='메모 한 줄')
+    L[5].update(e='')
+    a = App(b, url, {'items': [], 'qcal': L, 'mevs': {TODAY: ['약속']}})
+    qopen(a)
+
+    def shape():
+        return a.ev("[...document.querySelectorAll('#rmp button')].filter(x=>!x.hidden).map(x=>x.textContent+(x.getAttribute('aria-pressed')==='true'?'*':'')).join(' ')")
+
+    def rc(sel='.qhd .rcb'):
+        a.pg.click(sel)
+        a.pg.wait_for_timeout(300)
+    rc()
+    check('처음에는 그림이 골라져 있음', shape() == '목록 그림*' and a.ev("$('rmpW').hidden") is False, shape())
+    gray = """async()=>{for(const im of document.querySelectorAll('#rcw img')){await im.decode();const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;
+      const x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,c.width,c.height).data;let k=0,g=0;
+      for(let i=0;i<d.length;i+=4){if(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])>8)return 'color';if(d[i]<40)k++;else if(d[i]<215){const w=c.width*4,m=j=>d[j]>=40&&d[j]<215;if(m(i-8)&&m(i-4)&&m(i+4)&&m(i+8)&&m(i-w)&&m(i+w)&&m(i-2*w)&&m(i+2*w))g++}} /* 글씨 가장자리가 아니라 회색으로 칠한 면만 */
+      if(k<2000||g>k*0.02)return k+' '+g}return document.querySelectorAll('#rcw img').length}"""
+    bad = []
+    for f in ('list', 'pic'):
+        a.pg.click(f'#rmp [data-p={f}]')
+        for z in ('a4', '53', '58', '80'):
+            a.pg.click(f'#rsz [data-z="{z}"]')
+            for d in (('a5', 'b6', 'a6') if z == 'a4' else ('',)):
+                if d:
+                    a.pg.click(f'#rdi [data-d={d}]')
+                a.pg.wait_for_timeout(80)
+                r = a.ev(gray)
+                if r != 1:
+                    bad.append(f'{f} {z}{d} {r}')
+    check('두 모양 × 모든 용지에서 한 장이 나오고, 색도 연한 회색 면도 없음', not bad, str(bad))
+    # 그림: 달 칸 폭이 똑같고 숫자는 그려진 가운데가 칸 가운데, 양 끝 여백이 같음 (실제로 그려진 점으로 잼)
+    m = a.ev("""()=>{const W=276,s=8,c=drawYearH([],W,s),y0=(YH.P+YH.mon-6)*s,d=c.getContext('2d').getImageData(0,y0,c.width,12*s),R=[];let a=-1,z=-1;
+      for(let x=0;x<=d.width;x++){let k=0;if(x<d.width)for(let y=0;y<d.height;y++)if(d.data[(y*d.width+x)*4]<128){k=1;break}
+        if(k){if(a<0)a=x;z=x}else if(a>=0&&(x-z>6*s||x===d.width)){R.push([a/s,(z+1)/s]);a=-1}}return R}""")
+    ctr = [(p + q) / 2 for p, q in m]
+    gap = [q - p for p, q in zip(ctr, ctr[1:])]
+    check('한 해 그림: 월 숫자 12개, 가운데끼리 간격이 모두 같고 양 끝 여백도 같음', len(m) == 12 and max(gap) - min(gap) < 0.4 and abs((m[0][0] - 4) - (521 - 4 - m[-1][1])) < 0.4, str([round(g, 2) for g in gap]))
+    # 어느 종이에서도 이름·선·점이 안 겹치고 종이 안. 날짜는 그 달 칸 안, 이름은 시작점이나 끝점에 맞음
+    lay = """(its)=>[[250,0],[276,0],[375,0],[675,1]].map(([h,fit])=>{const k=Math.max(1,Math.ceil(its.length/yhCap(h))),per=Math.ceil(its.length/k),B=[];
+      for(let q=0;q<k;q++){const {rows,f,r,c,H}=yhLay(its.slice(q*per,(q+1)*per),h,fit);let bot=YH.P+YH.mon+4;rows.forEach(w=>{const s=w.ds[0]-r,e=w.ds[w.ds.length-1]+r;
+        if(w.ny-f*.5<bot-.6)B.push('겹침 '+w.o.n);bot=w.y+r;if(bot>H-1||s<YH.P-.01||e>521-YH.P+.01||w.nx<YH.P-.01||w.nx+w.w>521-YH.P+.01)B.push('밖 '+w.o.n);
+        if(Math.abs(w.nx-s)>.01&&Math.abs(w.nx+w.w-e)>.01)B.push('이름 자리 '+w.o.n);if(w.range&&w.ds[1]-w.ds[0]<2*r+3.3)B.push('점 '+w.o.n);
+        const m=+w.o.s.slice(5,7)-1;if(m<11&&(w.ds[0]<YH.P+m*c-.01||w.ds[0]>YH.P+(m+1)*c+r))B.push('달 '+w.o.n)});
+        if(f*.192<1.5)B.push('글자 '+f)}return [k,B]})"""
+    mk = "((a)=>a.map(([n,s,e,r],i)=>({id:'l'+i,n,s:'2026-'+s,e:e?'2026-'+e:'',m:'',c:0,...(r?{r}:{})})))"
+    cases = {
+        '3개': ("[['가나다','01-01','04-30'],['라마','08-07','08-14'],['바사','11-20']]", [1, 1, 1, 1]),
+        '긴 이름 12개': ("[...Array(12)].map((_,i)=>['가나다라마바사아자차카타파하',String(i+1).padStart(2,'0')+'-28',''])", [1, 1, 1, 1]),
+        '12월에 몰림': ("[['가나 다라','12-01','12-31'],['마바','12-03'],['사아 자차','12-30','12-31'],['카타 파하','12-31'],['다달이','01-31','',1],['바 사아','01-10','',2]]", [1, 1, 1, 1]),
+        '13개': ("[...Array(13)].map((_,i)=>['항목 '+i,'0'+(i%9+1)+'-05',''])", [2, 2, 1, 1]),
+        '18개': ("[...Array(18)].map((_,i)=>['항목 '+i,'0'+(i%9+1)+'-05','12-2'+i%9])", [2, 2, 1, 1]),
+    }
+    out = {k: a.ev(f"({lay})({mk}({v}))") for k, (v, _) in cases.items()}
+    check('한 해 그림: 3개·긴 이름 12개·연말·13개·18개가 58·53·80mm·낱장 어디서나 안 겹치고 종이 안, 넘치면 나눔',
+          all([x[0] for x in out[k]] == n and not any(x[1] for x in out[k]) for k, (_, n) in cases.items()), str(out))
+    a.pg.click('#rmp [data-p=pic]')
+    a.pg.click('#rsz [data-z="53"]')
+    a.pg.wait_for_timeout(200)
+    t = a.ev("""async()=>{const im=document.querySelector('#rcw img');await im.decode();const p=new Image();p.src=rcPrn[0];await p.decode();const g=q=>{const c=document.createElement('canvas');c.width=q.naturalWidth;c.height=q.naturalHeight;const x=c.getContext('2d');x.drawImage(q,0,0);return x.getImageData(0,0,c.width,c.height)};
+      const A=g(im),B=g(p);let bad=0;for(let y=0;y<A.height;y+=7)for(let x=0;x<A.width;x+=7)if(A.data[(y*A.width+x)*4]!==B.data[(x*B.width+(B.width-1-y))*4])bad++;
+      window.__p=[];window.print=()=>__p.push([document.querySelector('#prt img').src===rcPrn[0],$('pgsz').textContent.match(/size:[^;]+/)[0]]);window.File=class{constructor(b,n){window.__s=[b[0].length,n]}};rcFiles([im]);return [[A.width,A.height],[B.width,B.height],bad,window.__s[0]===atob(rcPrn[0].split(',')[1]).length,window.__s[1]]}""")
+    a.pg.click('#rcPrint')
+    check('감열지: 화면은 눕힌 그림, 저장과 인쇄는 옆으로 돌린 같은 그림(폭 53mm)', t[0][1] == 1272 and t[1] == [1272, t[0][0]] and t[2] == 0 and t[3] and t[4] == 'semsem-2026.png' and a.ev('__p') == [[True, 'size:53mm 103mm']], f"{t} {a.ev('__p')}")
+    a.pg.click('#rsz [data-z="a4"]')
+    check('낱장은 돌리지 않음', a.ev("[rcPrn.length,$('rcw').classList.contains('wide'),$('rcw').classList.contains('a4')]") == [0, False, True])
+    a.pg.click('#rmp [data-p=list]')
+    rows = a.ev("rcLines().filter(x=>['ev','t'].includes(x.k)).map(x=>[x.tm||'',x.l,x.r||''].join('|'))")
+    ev = [x for x in rows if x[0] != '|']
+    check('목록은 시작한 날 순서, 마감과 반복 날짜와 메모가 같이 나옴',
+          [x.split('|')[0] for x in ev] == [f'{i}.10' for i in range(1, 13)] and ev[0].endswith('|~3.28') and ev[5].endswith('|')
+          and '|7.10 · 10.10|' in rows and '|메모 한 줄|' in rows, str(rows))
+    n = a.ev("""()=>{const z=paper,d=diary;paper='a4';diary='a6';const keep=JSON.stringify(qcal),W=Math.round(RW58*46/58),s=Math.round(46*300/25.4)/W;
+      const one=(qcal.forEach(q=>q.n='여름 캠프 준비'),a4Pages([drawReceipt(W,s)])._n);qcal=JSON.parse(keep);paper=z;diary=d;return one}""")
+    check('A6 다이어리에도 12개 목록이 한 조각에 들어감', n == 1, str(n))
+    a.pg.click('#rcClose')
+    check('인쇄 창을 닫으면 쿼터 캘린더로 돌아옴', a.ev("[$('rcSheet').open,$('qcSheet').open]") == [False, True])
+    a.pg.click('#qcCl')
+    rc('.mpp:not(.pg2) .rcb')
+    m = shape()
+    a.pg.click('#rmp [data-p=cal]')
+    a.pg.click('#rcClose')
+    qopen(a)
+    rc()
+    check('한달 일정 영수증의 모양과 따로 기억함', m == '목록* 달력' and shape() == '목록* 그림', f'{m} / {shape()}')
+    a.pg.click('#rcClose')
+    qopen(a, '2030-03-01')
+    rc()
+    check('빈 해는 다른 영수증처럼 한 줄 안내', a.ev("rcLines().filter(x=>x.k==='t').map(x=>x.l)") == ['2030', '적어 둔 일정 없음'] and a.ev(gray) == 1)
+    check('한 해 영수증 시험 중 오류 없음', not a.errs, '; '.join(a.errs))
+    a.close()
+    for lang in ('en', 'ja'):
+        a = App(b, url, {'items': [], 'qcal': [qitem(1, 'Run', '2026-03-02', '2026-05-01')]}, before=f"try{{localStorage.setItem('semsem.lang','{lang}')}}catch(e){{}}")
+        qopen(a)
+        rc()
+        t = a.ev("$('rcSheet').innerText+JSON.stringify(rcLines())")
+        check(f'{lang}: 인쇄 창과 영수증에 번역 안 된 한국어가 없음', not re.search('[가-힣]', t) and not a.errs, ''.join(re.findall('[가-힣 ]+', t))[:80])
+        a.close()
+
+
 # ---------- 14-2. 영수증 공통 틀 ----------
 RC_ALL = """[['하루','day','rc'],['타임라인','day','flow'],['한 일 정리','day','review'],['시계','clock','rc'],['주간 목록','week','rc','list'],['주간 막대','week','rc','bar'],
   ['한달 일정 달력','month','rc','cal'],['한달 일정 목록','month','rc','list'],['한달 기록','month','rc']]"""
@@ -2235,7 +2339,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring]:
             try:
                 t(b, url)
             except Exception as e:

@@ -1648,6 +1648,11 @@ dialog[tabindex]:focus {
   align-items: center;
   gap: 12px;
 }
+/* 눕힌 그림(한 해): 화면 폭을 다 씀 */
+.rcw.wide img {
+  width: 100%;
+  max-width: 520px;
+}
 .rcw.a4 img {
   width: 100%;
   max-width: 560px;
@@ -5877,7 +5882,8 @@ body.mevhalf {
   align-items: center;
   gap: 6px;
 }
-.qhd #qcAdd {
+.qhd #qcAdd,
+.qhd .rcb {
   display: grid;
   place-items: center;
   width: 44px;
@@ -5887,7 +5893,7 @@ body.mevhalf {
   min-height: 44px;
   padding: 0 0 0 8px;
 }
-.qhd path {
+#qcAdd path {
   fill: none;
   stroke: var(--ink);
   stroke-width: 1.5;

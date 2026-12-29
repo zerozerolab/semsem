@@ -3,7 +3,7 @@
    첫 쪽 = 1~12월 세로 축에 항목마다 세로선(빈 점 = 시작, 꽉 찬 점 = 마감), 옆으로 넘기면 분기 네 쪽
    반복하는 항목은 선 대신 점선에 꽉 찬 점 여러 개. 점 색은 적을 때 항목마다 하나씩 정해져 저장되고(c), 선과 글씨는 검정
    데이터: qcal(js/core.js) = [{ id, n 이름, s 시작, e 마감(없으면 ''), m 메모, r 몇 달마다(반복할 때만), c 점 색 번호 }]. 시작한 날의 해에 속함.
-     일정·할 일과 따로 저장되고, 하루·주간·한달 달력이나 영수증에는 안 나옴 */
+     일정·할 일과 따로 저장되고, 하루·주간·한달 달력이나 그 영수증에는 안 나옴. 이 창의 영수증은 js/print.js(rcYear) */
 const QC_MAX = 12 /* 한 해에 적을 수 있는 개수. 백업을 합쳐 넘친 것은 그대로 보여 주고 더 적기만 막음 */,
   QC_N = 14 /* 이름 글자 수 */,
   QC_TOP = 7.6 /* 세로 축: 1월 1일 자리(%) */,
@@ -180,7 +180,7 @@ function qcRender() {
   qcHide();
   qcW.setAttribute('aria-label', _t('{0} 쿼터 캘린더', qcY));
   $('qcIn').innerHTML =
-    `<div class="qhd"><h2>${qcY}</h2><span><button type="button" id="qcAdd" aria-label="${_t('추가')}"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg></button><button type="button" class="lk" id="qcCl">${_t('닫기')}</button></span></div><div class="qpg">${[
+    `<div class="qhd"><h2>${qcY}</h2><span>${RCB().replace('class="rcb"', 'class="rcb" data-rk="year"')}<button type="button" id="qcAdd" aria-label="${_t('추가')}"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg></button><button type="button" class="lk" id="qcCl">${_t('닫기')}</button></span></div><div class="qpg">${[
       qcYear(L),
       ...[0, 1, 2, 3].map(q => qcQuarter(q, L))
     ]

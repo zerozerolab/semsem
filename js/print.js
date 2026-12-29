@@ -1,5 +1,5 @@
 /* semsem — 인쇄 출력
-   들어 있는 것: 영수증 전부(내용 rcLines · 그리기 drawReceipt), A4 배치(packA4·a4Pages·a4Fit), 영수증 창(showReceipt)
+   들어 있는 것: 영수증 전부(내용 rcLines · 그리기 drawReceipt), 눕힌 한 해 그림(yearH), A4 배치(packA4·a4Pages·a4Fit), 영수증 창(showReceipt)
    (js/ 파일들은 index.html에서 i18n → core → views → edit → print → manage → ics → calin → main 순서로 불러옴. 같은 전역 공간을 같이 씀) */
 /* 영수증: 지금 보는 화면(하루/주간/한달)을 영수증 이미지로 */
 /* 공통 틀 (2026-12-29): 어느 영수증이든 머리(제목 · 기간 + 발행 시각 · 실선) → 본문 → 메모(점선 아래) → 합계(완료율) → 끝 여백.
@@ -39,8 +39,25 @@ function rcLines(vv, fm = 'rc') {
     push({ k: 'hr', c: '-' });
     push({ k: 'mm', l: _t('메모'), t });
   };
-  const v = vv || view;
-  if (v === 'day' || v === 'clock') {
+  const v = vv || (rcYear ? 'year' : view);
+  if (v === 'year') {
+    /* 한 해(쿼터 캘린더) 목록: 시작한 날 순서로 날짜·이름·~마감, 반복은 다음 날짜들, 메모는 이름 밑. 그림은 yearH */
+    const all = qcList(),
+      tight = isSheet() && diary === 'a6'; /* A6 다이어리: 12개가 한 조각(12cm)에 들어가게 촘촘히 */
+    push({ k: 't', l: String(qcY), c: 1, b: 1, big: 1 });
+    push({ k: 'hr', c: '_' });
+    G(6);
+    if (!all.length) push({ k: 't', l: _t('적어 둔 일정 없음'), c: 1, sm: 1 });
+    all
+      .sort((a, b) => (a.s < b.s ? -1 : +(a.s > b.s)))
+      .forEach(o => {
+        const ds = o.r ? qcDots(o).map(md) : [md(o.s)];
+        push({ k: 'ev', tm: ds[0], l: o.n, r: !o.r && o.e ? '~' + md(o.e) : '' });
+        if (ds[1]) push({ k: 't', l: ds.slice(1).join(' · '), sm: 1, ind: 44, sep: ' · ' });
+        if (o.m) push({ k: 't', l: o.m, sm: 1, ind: 44 });
+        G(tight ? 1 : 5);
+      });
+  } else if (v === 'day' || v === 'clock') {
     const day = items.filter(i => i.date === sel),
       evs = day.filter(i => i.type === 'ev').sort((a, b) => a.start - b.start),
       tds = day.filter(i => i.type === 'td'),
@@ -521,6 +538,137 @@ function drawClockC(x, X0, Y0, S) {
   x.font = `600 ${15 * S}px ${F}`;
   ink(D_.wdl(d), cx, cy + 18 * S);
   x.restore();
+}
+/* ---------- 한 해(쿼터 캘린더) 그림 ----------
+   눕힌 그림: 달은 왼쪽에서 오른쪽, 항목마다 한 줄, 이름은 선 위에 시작점부터. 빈 점 = 시작, 꽉 찬 점 = 마감·하루짜리·반복하는 날(점선).
+   종이는 검정만이라 점 색·오늘 줄·메모는 없음. 감열지에는 옆으로 돌려 찍음(turn90). 길이 단위는 영수증과 같음 */
+const YH = {
+  L: 521 /* 긴 쪽(감열 약 100mm) */,
+  P: 4,
+  title: 10,
+  rule: 22,
+  mon: 33,
+  top: 43 /* 첫 항목 줄 */,
+  max: 25 /* 줄 높이 */,
+  min: 16.2 /* 이보다 좁아지면 나눔 */
+};
+const yhRoom = h => h - YH.top - YH.P * 2 - 4,
+  /* 한 장에 들어가는 항목 수. 좁은 감열지(53·58mm)는 한 해 한도까지만 */
+  yhCap = h => Math.max(1, Math.min(Math.floor(yhRoom(h) / YH.min), h < 300 ? QC_MAX : 99)),
+  yhCtx = document.createElement('canvas').getContext('2d');
+/* 그려진 모양의 왼쪽 자리와 폭. 숫자는 브라우저가 작은 글씨 폭을 정수로 재기도 해서 크게 재고 나눔(k).
+   이름은 그릴 크기 그대로 재야(k = 1) 글자마다 반올림된 폭까지 맞음 */
+const yhInk = (t, z, wt, k = 20) => {
+  yhCtx.font = `${wt} ${z * k}px ${PF}`;
+  const m = yhCtx.measureText(t);
+  return { l: -m.actualBoundingBoxLeft / k, w: (m.actualBoundingBoxLeft + m.actualBoundingBoxRight) / k };
+};
+/* 달 칸 열둘은 폭이 똑같고, 숫자는 그려진 모양의 가운데를 칸 가운데에. 1과 12의 폭 차이만큼 칸을 조금 줄여 양 끝 여백도 같게 */
+function yhMonths(w) {
+  const n = [...Array(12)].map((_, i) => yhInk(String(i + 1), 9.5, 700)),
+    c = (w - (n[11].w - n[0].w) / 2) / 12;
+  return { c, tx: n.map((q, i) => c * (i + 0.5) - q.w / 2 - q.l) };
+}
+/* 자리 계산. h = 종이 폭(감열) 또는 가장 큰 높이, fit이면 항목 수만큼만 씀 */
+function yhLay(its, h, fit) {
+  const { P, L } = YH,
+    w = L - P * 2,
+    n = Math.max(its.length, 1),
+    rh = Math.min(YH.max, yhRoom(h) / n),
+    f = Math.min(11, rh * 0.49),
+    r = Math.min(2.8, rh * 0.128),
+    { c, tx } = yhMonths(w),
+    X = (d, end) => {
+      const [y, m, q] = d.split('-').map(Number),
+        k = m - 1 + (q - (end ? 0 : 1)) / new Date(y, m, 0).getDate();
+      return Math.min(L - P - r, Math.max(P + r, P + k * c));
+    };
+  const rows = its.map((o, i) => {
+    const range = !o.r && o.e && o.e !== o.s,
+      ds = o.r ? qcDots(o).map(d => X(d)) : range ? [X(o.s), X(o.e, 1)] : [X(o.s)],
+      ny = P + YH.top + rh * i + f * 0.55,
+      y = ny + f * 0.5 + rh * 0.115 + r,
+      ink = yhInk(o.n, f, 600, 1);
+    /* 짧은 기간도 두 점이 안 겹치게 */
+    if (range && ds[1] - ds[0] < r * 2 + 3.4) {
+      ds[1] = Math.min(L - P - r, ds[0] + r * 2 + 3.4);
+      ds[0] = ds[1] - r * 2 - 3.4;
+    }
+    /* 이름이 오른쪽으로 넘치면 끝점에 오른쪽을 맞춤 */
+    const a = ds[0] - r,
+      nx = a + ink.w > L - P ? Math.max(P, ds[ds.length - 1] + r - ink.w) : a;
+    return { o, ds, range, y, ny, nx, l: ink.l, w: ink.w };
+  });
+  return { rows, rh, f, r, c, tx, H: fit ? YH.top + P * 2 + 4 + rh * n : h };
+}
+function drawYearH(its, h, sc, fit) {
+  const { P, L } = YH,
+    { rows, f, r, tx, H } = yhLay(its, h, fit),
+    cv = document.createElement('canvas'),
+    x = cv.getContext('2d'),
+    txt = (t, X, Y, wt, z) => {
+      x.font = `${wt} ${z}px ${PF}`;
+      const m = x.measureText(/[0-9]/.test(t[0]) ? '0' : '가');
+      x.fillText(t, X, Y + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+    };
+  cv.width = Math.round(L * sc);
+  cv.height = Math.round(H * sc);
+  x.scale(sc, sc);
+  x.fillStyle = '#fff';
+  x.fillRect(0, 0, L, H);
+  x.fillStyle = '#000';
+  x.strokeStyle = '#000';
+  x.textAlign = 'left';
+  const y4 = String(qcY),
+    ty = yhInk(y4, 16, 800);
+  x.letterSpacing = '1.5px';
+  txt(y4, L / 2 - (ty.w + 1.5 * (y4.length - 1)) / 2 - ty.l, P + YH.title, 800, 16);
+  x.letterSpacing = '0px';
+  x.fillRect(P, P + YH.rule - 0.5, L - P * 2, 1);
+  tx.forEach((X, i) => txt(String(i + 1), P + X, P + YH.mon, 700, 9.5));
+  if (!rows.length) {
+    const t = _t('적어 둔 일정 없음');
+    txt(t, L / 2 - yhInk(t, 11, 400, 1).w / 2, P + YH.top + YH.max / 2, 400, 11);
+  }
+  rows.forEach(({ o, ds, range, y, ny, nx, l }) => {
+    x.lineWidth = 1.2;
+    x.setLineDash(o.r ? [1.4, 2.6] : []);
+    x.beginPath();
+    x.moveTo(ds[0], y);
+    x.lineTo(ds[ds.length - 1], y);
+    x.stroke();
+    x.setLineDash([]);
+    ds.forEach((X, j) => {
+      const open = range && !j;
+      x.beginPath();
+      x.arc(X, y, open ? r - 0.6 : r, 0, Math.PI * 2);
+      x.fillStyle = open ? '#fff' : '#000';
+      x.fill();
+      if (open) x.stroke();
+      x.fillStyle = '#000';
+    });
+    txt(o.n, nx - l, ny, 600, f);
+  });
+  return cv;
+}
+/* 시작일 순서로 그리고, 줄이 넘치면 고르게 나눠 여러 장 */
+function yearH(h, sc, fit) {
+  const all = qcList().sort((a, b) =>
+      a.s !== b.s ? (a.s < b.s ? -1 : 1) : (a.e || a.s) < (b.e || b.s) ? -1 : +((a.e || a.s) > (b.e || b.s))
+    ),
+    k = Math.max(1, Math.ceil(all.length / yhCap(h))),
+    per = Math.ceil(all.length / k);
+  return [...Array(k)].map((_, i) => drawYearH(all.slice(i * per, (i + 1) * per), h, sc, fit));
+}
+function turn90(c) {
+  const o = document.createElement('canvas'),
+    x = o.getContext('2d');
+  o.width = c.height;
+  o.height = c.width;
+  x.translate(o.width, 0);
+  x.rotate(Math.PI / 2);
+  x.drawImage(c, 0, 0);
+  return o;
 }
 function drawReceipt(W = 240, sc = 1.6, vv, fm) {
   /* W = 논리 폭. 실제 점 수 = W*sc. 58mm 감열(384점)은 240×1.6 → 본문 글씨가 약 2.6mm로 실제 영수증 글씨 크기 */
@@ -1149,6 +1297,14 @@ let rcPlan = false,
 try {
   mPlanForm = localStorage.getItem('daytl.rmp') === 'cal' ? 'cal' : 'list';
 } catch (_) {}
+/* 한 해 영수증: rcYear = 쿼터 캘린더 창의 단추로 열었을 때, 모양은 그림(처음)·목록, 고른 것은 기억.
+   rcPrn = 화면에 보이는 그림 대신 저장·인쇄할 그림(감열지에 맞게 돌린 것) */
+let rcYear = false,
+  yrForm = 'pic',
+  rcPrn = [];
+try {
+  yrForm = localStorage.getItem('daytl.ryf') === 'list' ? 'list' : 'pic';
+} catch (_) {}
 let printForm = 'rc';
 try {
   printForm = ['flow', 'review'].includes(localStorage.getItem('daytl.rcf'))
@@ -1327,8 +1483,11 @@ function showReceipt() {
   $('rdnW').hidden = true;
   $('rdiW').hidden = !a4;
   const plan = view === 'month' && rcPlan;
-  $('rmpW').hidden = !plan;
-  document.querySelectorAll('#rmp button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === mPlanForm));
+  $('rmpW').hidden = !plan && !rcYear;
+  document.querySelectorAll('#rmp button').forEach(b => {
+    b.hidden = b.dataset.p === (rcYear ? 'cal' : 'pic');
+    b.setAttribute('aria-pressed', b.dataset.p === (rcYear ? yrForm : mPlanForm));
+  });
   const pr = (id, k, v) =>
     document
       .querySelectorAll(`#${id} button`)
@@ -1340,8 +1499,27 @@ function showReceipt() {
   pr('rdi', 'd', diary);
   $('rcT').textContent = _t(fm === 'flow' ? '타임라인' : fm === 'review' ? '한 일 정리' : '영수증');
   const days = n > 1 ? _t('{0}일 · ', n) : '';
+  const wide = rcYear && yrForm === 'pic';
   let cvs;
-  if (fm !== 'rc') {
+  rcPrn = [];
+  if (wide && a4) {
+    /* 한 해 그림: 낱장에는 돌리지 않고 다이어리 조각 두 배 폭(116·104·92mm)으로 */
+    const w = Math.round((DIARY[diary].w * 2 * 300) / 25.4),
+      H = Math.round((DIARY[diary].h * 300) / 25.4),
+      cs = yearH((H / w) * YH.L, w / YH.L, true);
+    cvs = packA4(
+      cs.map(c => ({ src: c, off: 0, h: c.height, w, ho: c.height })),
+      Math.round((10 * 300) / 25.4),
+      Math.round((6 * 300) / 25.4)
+    );
+    a4Orient = cvs._o;
+    $('rzHint').textContent = _t('{0}장 · {1} · 점선대로 오리기', cvs.length, _t('그대로'));
+  } else if (wide) {
+    const W = Math.round((240 * rollMM()) / 48 / PRINT_SCALE);
+    cvs = yearH(W, (rollMM() * 24) / W);
+    rcPrn = cvs.map(c => turn90(c).toDataURL('image/png'));
+    $('rzHint').textContent = _t('{0}mm 용지 폭에 맞춤', paper);
+  } else if (fm !== 'rc') {
     /* 실제 인쇄 폭: A4는 영수증과 같은 5.8cm(300dpi), 감열은 찍히는 폭 1mm당 24px(58→1152px, 53→1272px, 80→1728px). 글씨는 PRINT_SCALE 배 */
     const dw = DIARY[diary].w,
       PW = Math.round((a4 ? (240 * dw) / 58 : (240 * rollMM()) / 48) / PRINT_SCALE),
@@ -1376,6 +1554,7 @@ function showReceipt() {
     }
   }
   $('rcw').classList.toggle('a4', a4);
+  $('rcw').classList.toggle('wide', wide && !a4);
   $('rcw').innerHTML = cvs
     .map(
       (c, i) =>
@@ -1414,9 +1593,10 @@ $('rfm').addEventListener('click', e => {
 $('rmp').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
-  mPlanForm = b.dataset.p === 'cal' ? 'cal' : 'list';
+  if (rcYear) yrForm = b.dataset.p === 'pic' ? 'pic' : 'list';
+  else mPlanForm = b.dataset.p === 'cal' ? 'cal' : 'list';
   try {
-    localStorage.setItem('daytl.rmp', mPlanForm);
+    localStorage.setItem(rcYear ? 'daytl.ryf' : 'daytl.rmp', rcYear ? yrForm : mPlanForm);
   } catch (_) {}
   showReceipt();
 });
@@ -1452,6 +1632,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('.rcb')) {
     const rb = e.target.closest('.rcb');
     rcPlan = view === 'month' && rb.dataset.rk === 'plan'; /* 한달 첫 쪽 단추만 중요 일정 영수증 */
+    rcYear = rb.dataset.rk === 'year';
     $('rcSheet').showModal();
     fontReady().then(showReceipt);
   }
