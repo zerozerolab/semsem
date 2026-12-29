@@ -1847,6 +1847,86 @@ def t_kb_more(b, url):
     a.close()
 
 
+def t_month_move(b, url):
+    print('[한달에서 "한달에 표시" 일정 옮기기]')
+    TO = '2026-11-25'
+    ev = {**item(1, title='회의', typ='ev'), 'id': 'mt', 'start': 600, 'end': 690, 'cat': 'c2', 'star': True, 'mo': True}
+    sub = [{**item(2, title='자료'), 'id': 's1', 'start': 630, 'end': 630, 'parent': 'mt', 'done': True},
+           {**item(3, title='메일'), 'id': 's2', 'start': 600, 'end': 600, 'parent': 'mt'}]
+    CATS = [{'id': 'c1', 'name': '하나', 'p': 'line'}, {'id': 'c2', 'name': '둘', 'p': 'line'}]
+
+    def ser(until=None):
+        return [{'sid': 'S', 'type': 'ev', 'title': '회의', 'start': 600, 'end': 690, 'cat': 'c2', 'star': True, 'r': 'd', 'from': TODAY, 'skip': [], **({'until': until} if until else {})}]
+    plain = {'items': [ev, *sub, {**item(4), 'id': 'etc'}], 'cats': CATS, 'mevs': {TO: ['약속']}}
+    sets = {'세부 할 일이 딸린 일정': plain,
+            '끝없는 반복': {**plain, 'items': [{**ev, 'sid': 'S'}, *sub], 'series': ser()},
+            '끝이 있는 반복': {**plain, 'items': [{**ev, 'sid': 'S'}, *sub], 'series': ser('2026-11-30')}}
+
+    def drag(a, to=TO, mv='i:mt'):
+        a.pg.click('[data-v=month]')
+        a.pg.wait_for_timeout(150)
+        p, q = a.ev("""(([to,mv])=>{const c=e=>{const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]};
+          return [c(document.querySelector(`.mpp:not(.pg2) .mbar[data-mv="${mv}"]`)),c(document.querySelector(`.mpp:not(.pg2) .gw .mc[data-go="${to}"]`))]})(%s)""" % json.dumps([to, mv]))
+        a.pg.mouse.move(*p)
+        a.pg.mouse.down()
+        a.pg.wait_for_timeout(380)
+        a.pg.mouse.move(*q, steps=5)
+        a.pg.mouse.up()
+        a.pg.wait_for_timeout(450)
+
+    def norm(a):
+        """저장된 일정·반복. 새로 만들어진 반복 날의 임의 id는 뺌"""
+        d = a.saved()
+        L = sorted(json.dumps({k: v for k, v in i.items() if k != 'id' or v in ('mt', 's1', 's2', 'etc')}, sort_keys=True, ensure_ascii=False) for i in d['items'])
+        return [L, d.get('series'), d.get('mevs'), d.get('mrng')]
+    for name, st in sets.items():
+        a = App(b, url, st)
+        a.ev('genSeries(),save(),render()')
+        was = norm(a)
+        drag(a)
+        got = norm(a)
+        m = a.ev("items.find(i=>i.id==='mt')")
+        same = [m[k] for k in ('date', 'start', 'end', 'cat', 'star', 'mo', 'title')] == [TO, 600, 690, 'c2', True, True, '회의']
+        und = a.ev("!$('mUndo').hidden&&!!$('mUndo').querySelector('button')")
+        a.ev("$('mUndo').querySelector('button')?.click()")
+        back = norm(a)
+        errs = a.errs
+        a.close()
+        a = App(b, url, st)  # 고치는 창에서 날짜만 바꿔 저장
+        a.ev(f"genSeries(),save(),render(),openSheet(items.find(i=>i.id==='mt')),$('fD').value='{TO}',$('form').requestSubmit()")
+        a.pg.wait_for_timeout(150)
+        ref = norm(a)
+        check(f'{name}: 날짜만 바뀌고, 고치는 창에서 날짜를 바꾼 것과 기록이 똑같음', same and got == ref and not errs + a.errs, f'{m} {got == ref} {errs + a.errs}')
+        check(f'{name}: 되돌리면 전부 전처럼', und and back == was, f'{und} {back == was}')
+        a.close()
+    # 놓은 날에서 하루·주간·한달 모두 맞게 보임
+    a = App(b, url, plain)
+    drag(a)
+    see = [a.ev(f"""(()=>{{const w=document.querySelector('.mpp:not(.pg2) .mc[data-go="{TO}"]').closest('.mwk'),n=[...w.querySelectorAll('.mbar')].filter(e=>e.dataset.mv==='i:mt');return n.length===1&&n[0].textContent.startsWith('회의')&&document.querySelectorAll('.mpp:not(.pg2) .mbar[data-mv="i:mt"]').length===1}})()""")]
+    a.ev(f"sel='{TO}';setView('day')")
+    a.pg.wait_for_timeout(200)
+    see.append(a.ev("['회의','자료','메일'].every(t=>$('vDay').textContent.includes(t))"))
+    a.ev(f"sel='{TODAY}';render()")
+    see.append(a.ev("!$('vDay').textContent.includes('회의')"))
+    a.ev("setView('week')")
+    a.ev(f"wevOpen=true;sel='{TO}';render()")
+    see.append(a.ev("$('vWeek').textContent.includes('회의')"))
+    a.pg.reload()
+    a.pg.wait_for_timeout(300)
+    see.append(a.ev("items.find(i=>i.id==='mt').date") == TO)
+    check('놓은 날에서 하루·주간·한달에 다 맞게 보이고, 다시 열어도 그대로', all(see) and not a.errs, f'{see} {a.errs}')
+    a.close()
+    # 반복 끝나는 날 뒤로는 고치는 창처럼 못 옮김
+    a = App(b, url, {**plain, 'items': [{**ev, 'sid': 'S'}], 'series': ser(TODAY)})
+    a.ev("sel='2026-11-20'")
+    was = norm(a)
+    a.pg.click('[data-v=month]')
+    drag(a, '2026-11-30')
+    t = a.ev("$('mUndo')?.textContent")
+    check('반복 끝나는 날 뒤로는 고치는 창처럼 안 옮겨지고 그 까닭이 보임', norm(a) == was and t == '반복 끝나는 날이 시작 날짜보다 빠름' and not a.errs, f'{t} {a.errs}')
+    a.close()
+
+
 def main():
     file_checks()
     srv, url = serve()
@@ -1856,7 +1936,7 @@ def main():
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
                   t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_month_star,
-                  t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more]:
+                  t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_month_move]:
             try:
                 t(b, url)
             except Exception as e:

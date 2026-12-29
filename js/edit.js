@@ -241,76 +241,37 @@ const fail = t => {
   $('err').textContent = t;
   $('err').hidden = false;
 };
-$('form').addEventListener('submit', e => {
-  e.preventDefault();
-  const title = $('fT').value.trim(),
-    date = $('fD').value;
-  let s = getT('fS');
-  let en = getT('fE');
-  if (!title) return fail(_t('제목을 입력해 주세요'));
-  if (!date || s == null) return openTm(true), fail(_t('날짜와 시각을 정해 주세요'));
-  const until = repSel && repEnd ? $('fRepTo').value : '';
-  if (repSel && repEnd && (!until || until < date)) return openPan('repW', true), fail(_t('반복 끝나는 날이 시작 날짜보다 빠름'));
-  if (kind === 'td') en = s;
-  else {
-    if (en === 0) en = 1440;
-    if (en == null || en <= s) return openTm(true), fail(_t('종료가 시작보다 늦어야 해요'));
+/* 있는 일정·할 일을 새 값으로 바꿈. 고치는 창의 저장과 한달에서 끌어 옮기기(views.js mMoveApply)가 같이 씀 */
+function itChange(it0, { kind, title, date, s, en, cat, parent, star, mo }) {
+  const tm0 = it0.start !== s || it0.date !== date,
+    d0 = it0.date,
+    s0 = it0.start,
+    e0 = it0.end;
+  Object.assign(it0, { type: kind, title, date, start: s, end: en, cat, parent, star });
+  if (mo) it0.mo = true;
+  else delete it0.mo;
+  if (tm0) delete it0.row;
+  if (d0 !== date) delete it0.ord; /* 다른 날로 옮기면 그날 맨 밑(시각 순) */
+  /* 반복 중 하루만 날짜를 옮기면 원래 날짜에는 다시 만들지 않음 */
+  if (it0.sid && d0 !== date) {
+    const sk = series.find(x => x.sid === it0.sid);
+    if (sk) (sk.skip = sk.skip || []).push(d0);
   }
-  /* 할 일은 시각으로 소속이 정해짐: 그 시각을 품은 일정(가장 짧은 것) 아래로 */
-  const op =
-    par && items.find(i => i.id === par && i.type === 'ev' && i.date === date && i.start <= s && i.end > s);
-  const parent = kind === 'td' ? (op ? op.id : hostAt(date, s, editId)) : null;
-  const star = $('fStar').getAttribute('aria-pressed') === 'true',
-    mo = kind === 'ev' && $('fMo').getAttribute('aria-checked') === 'true';
-  let it0 = null;
-  if (editId) {
-    it0 = items.find(i => i.id === editId);
-    const tm0 = it0.start !== s || it0.date !== date,
-      d0 = it0.date,
-      s0 = it0.start,
-      e0 = it0.end;
-    Object.assign(it0, { type: kind, title, date, start: s, end: en, cat, parent, star });
-    if (mo) it0.mo = true;
-    else delete it0.mo;
-    if (tm0) delete it0.row;
-    if (d0 !== date) delete it0.ord; /* 다른 날로 옮기면 그날 맨 밑(시각 순) */
-    /* 반복 중 하루만 날짜를 옮기면 원래 날짜에는 다시 만들지 않음 */
-    if (it0.sid && d0 !== date) {
-      const sk = series.find(x => x.sid === it0.sid);
-      if (sk) (sk.skip = sk.skip || []).push(d0);
-    }
-    /* 세부 할 일은 일정이 움직인 만큼만 같이 움직임. 새 시간 밖으로 나가면 일정 시작 시각으로 */
-    if (kind === 'ev')
-      items.forEach(i => {
-        if (i.parent === editId) {
-          i.date = date;
-          if (s !== s0 || en !== e0) {
-            let m = i.start + s - s0;
-            if (m < s || m >= en) m = s;
-            i.start = i.end = m;
-          }
+  /* 세부 할 일은 일정이 움직인 만큼만 같이 움직임. 새 시간 밖으로 나가면 일정 시작 시각으로 */
+  if (kind === 'ev')
+    items.forEach(i => {
+      if (i.parent === it0.id) {
+        i.date = date;
+        if (s !== s0 || en !== e0) {
+          let m = i.start + s - s0;
+          if (m < s || m >= en) m = s;
+          i.start = i.end = m;
         }
-      });
-  } else {
-    it0 = { id: uid(), type: kind, title, date, start: s, end: en, cat, done: false, parent, star, ...(mo ? { mo } : {}) };
-    items.push(it0);
-    if (kind === 'ev')
-      draftSubs.forEach(d =>
-        items.push({
-          id: uid(),
-          type: 'td',
-          title: d.title,
-          date,
-          start: s,
-          end: s,
-          cat,
-          done: d.done,
-          parent: it0.id
-        })
-      );
-  }
-  draftSubs = [];
-  /* 반복 */
+      }
+    });
+}
+/* 바꾼(또는 새로 적은) 것의 반복 규칙을 맞추고 모자란 날을 만듦 */
+function itSeries(it0, { kind, title, date, s, en, cat, star, repSel, until }) {
   const sr = it0.sid && series.find(x => x.sid === it0.sid);
   if (sr) {
     if (!repSel) {
@@ -352,6 +313,53 @@ $('form').addEventListener('submit', e => {
     });
   }
   genSeries();
+}
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const title = $('fT').value.trim(),
+    date = $('fD').value;
+  let s = getT('fS');
+  let en = getT('fE');
+  if (!title) return fail(_t('제목을 입력해 주세요'));
+  if (!date || s == null) return openTm(true), fail(_t('날짜와 시각을 정해 주세요'));
+  const until = repSel && repEnd ? $('fRepTo').value : '';
+  if (repSel && repEnd && (!until || until < date)) return openPan('repW', true), fail(_t('반복 끝나는 날이 시작 날짜보다 빠름'));
+  if (kind === 'td') en = s;
+  else {
+    if (en === 0) en = 1440;
+    if (en == null || en <= s) return openTm(true), fail(_t('종료가 시작보다 늦어야 해요'));
+  }
+  /* 할 일은 시각으로 소속이 정해짐: 그 시각을 품은 일정(가장 짧은 것) 아래로 */
+  const op =
+    par && items.find(i => i.id === par && i.type === 'ev' && i.date === date && i.start <= s && i.end > s);
+  const parent = kind === 'td' ? (op ? op.id : hostAt(date, s, editId)) : null;
+  const star = $('fStar').getAttribute('aria-pressed') === 'true',
+    mo = kind === 'ev' && $('fMo').getAttribute('aria-checked') === 'true';
+  const v = { kind, title, date, s, en, cat, parent, star, mo, repSel, until };
+  let it0 = null;
+  if (editId) {
+    it0 = items.find(i => i.id === editId);
+    itChange(it0, v);
+  } else {
+    it0 = { id: uid(), type: kind, title, date, start: s, end: en, cat, done: false, parent, star, ...(mo ? { mo } : {}) };
+    items.push(it0);
+    if (kind === 'ev')
+      draftSubs.forEach(d =>
+        items.push({
+          id: uid(),
+          type: 'td',
+          title: d.title,
+          date,
+          start: s,
+          end: s,
+          cat,
+          done: d.done,
+          parent: it0.id
+        })
+      );
+  }
+  draftSubs = [];
+  itSeries(it0, v);
   sel = date;
   save();
   render();

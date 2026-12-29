@@ -1176,7 +1176,7 @@ function mFlip(old, moved) {
 }
 function mMovePaint() {
   const [kind, i, key] = mMove.mv.split(':'),
-    r = kind === 'r' ? mrng[+i] : { s: key, e: key },
+    r = kind === 'r' ? mrng[+i] : kind === 'i' ? { s: mMove.g, e: mMove.g } : { s: key, e: key },
     n = mMove.to ? mDayDiff(mMove.g, mMove.to) : null,
     a = n === null ? '' : mShift(r.s, n),
     b = n === null ? '' : mShift(r.e, n);
@@ -1184,10 +1184,19 @@ function mMovePaint() {
   cs.forEach(c => c.classList.toggle('dr', !!a && c.dataset.go >= a && c.dataset.go <= b));
   mFill(cs, k => (a && k >= a && k <= b ? 1 : 0));
 }
+/* "한달에 표시"한 하루 일정: 날짜만 바꿈(시각·중요 표시·분류 그대로). 세부 할 일·반복은 고치는 창에서 날짜를 바꿔 저장할 때와 같음 */
+const mvIt = mv => (mv.startsWith('i:') ? items.find(i => i.id === mv.slice(2)) : null);
+const mvUntil = it => (it?.sid && series.find(x => x.sid === it.sid)?.until) || '';
+function mMoveIt(it, date) {
+  const sr = it.sid && series.find(x => x.sid === it.sid),
+    v = { kind: it.type, title: it.title, date, s: it.start, en: it.end, cat: it.cat, parent: null, star: !!it.star, mo: !!it.mo, repSel: sr ? sr.r : '', until: mvUntil(it) };
+  itChange(it, v);
+  itSeries(it, v);
+}
 function mMoveApply(mv, n, from) {
   mevHalfClose(); /* 창이 뜬 채로 일정을 옮겼으면 창을 닫음(옮긴 결과·되돌리기가 보이게) */
   const [kind, i, key] = mv.split(':'),
-    before = JSON.stringify({ mevs, mrng, n: syncN }),
+    before = JSON.stringify({ mevs, mrng, n: syncN, ...(kind === 'i' ? { items, series } : {}) }),
     old = mSnap();
   let nv = mv;
   if (kind === 'r') {
@@ -1195,6 +1204,10 @@ function mMoveApply(mv, n, from) {
     if (!r) return;
     r.s = mShift(r.s, n);
     r.e = mShift(r.e, n);
+  } else if (kind === 'i') {
+    const it = mvIt(mv);
+    if (!it) return renderMonth();
+    mMoveIt(it, mShift(it.date, n));
   } else {
     const t = (mevs[key] || [])[+i];
     if (t == null) return;
@@ -1233,6 +1246,7 @@ function mUndoShow(before) {
       const o = JSON.parse(u.dataset.b);
       mevs = o.mevs;
       mrng = o.mrng;
+      if (o.items) ({ items, series } = o);
       save();
       renderMonth();
       u.hidden = true;
@@ -1318,15 +1332,9 @@ $('vMonth').addEventListener('pointerdown', e => {
       mSw = null;
       mNoClick = true;
       navigator.vibrate?.(10);
-      if (mDown.mv && mDown.mv.startsWith('i:')) {
-        /* 하루 화면 일정은 한달에서 끌지 않음: 날짜·시간은 하루 화면이나 고치는 창에서 */
-        mNote(_t('하루 화면에서 옮기기'));
-        mDown = null;
-        return;
-      }
       if (mDown.mv) {
         /* 이미 적은 일정 옮기기: 잡은 날 기준으로 놓은 날만큼 옮김 */
-        mMove = { mv: mDown.mv, g: mDown.k, to: mDown.k, x: mDown.x, y: mDown.y, els: [...document.querySelectorAll(`.mpp:not(.pg2) .mbar[data-mv="${mDown.mv}"]`)] };
+        mMove = { mv: mDown.mv, g: mDown.k, to: mDown.k, x: mDown.x, y: mDown.y, els: [...document.querySelectorAll(`.mpp:not(.pg2) .mbar[data-mv="${CSS.escape(mDown.mv)}"]`)] };
         mMove.els.forEach(b => b.classList.add('lift'));
         mGwOn(true);
         mMovePaint();
@@ -1426,6 +1434,8 @@ const mDragEnd = () => {
     mMove = null;
     setTimeout(() => (mNoClick = false), 400);
     if (!m.to || m.to === m.g) return mMoveBack(m);
+    const un = mvUntil(mvIt(m.mv));
+    if (un && m.to > un) return mNote(_t('반복 끝나는 날이 시작 날짜보다 빠름')), mMoveBack(m); /* 고치는 창에서도 못 하는 것 */
     /* 먼저 놓을 칸으로 미끄러져 들어가고(움직이는 동안은 다시 그리지 않음), 그다음 달력을 새로 그림 */
     const c0 = document.querySelector(`.mpp:not(.pg2) .gw .mc[data-go="${m.g}"]`),
       c1 = document.querySelector(`.mpp:not(.pg2) .gw .mc[data-go="${m.to}"]`),
