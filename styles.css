@@ -5365,6 +5365,10 @@ html[lang='ja'] .calG li {
   box-shadow: 0 -1px 0 color-mix(in srgb, var(--ink) 10%, transparent), 0 -10px 28px rgba(0, 0, 0, 0.1);
   transition: height 0.22s var(--ease);
 }
+/* 적는 동안에는 자리를 바로 바꿈(움직이는 중에 재면 옛 자리가 나옴) */
+#mevSheet.fix.half.tall[open] {
+  transition: none;
+}
 body.mevhalf {
   padding-bottom: var(--mh, clamp(280px, 46dvh, 520px));
 }
