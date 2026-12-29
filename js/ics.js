@@ -114,21 +114,8 @@ $('calMake').onclick = async () => {
   if (!p.list.length) return calUI();
   const name = `semsem-${p.a.replace(/-/g, '')}-${p.b.replace(/-/g, '')}.ics`,
     f = new File([icsText(p.list)], name, { type: 'text/calendar' });
-  try {
-    if (navigator.canShare && navigator.canShare({ files: [f] })) {
-      await navigator.share({ files: [f], title: name });
-      return;
-    }
-  } catch (e) {
-    if (e && e.name === 'AbortError') return;
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(f);
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  if (await shareFile(() => f, name)) return;
+  downFile(f, name);
   $('calInfo').textContent = _t('{0} 저장됨', name);
 };
 /* 애플·구글 안내. 고른 쪽 순서만 보임. 단축어 파일은 semsem-calendar.shortcut */

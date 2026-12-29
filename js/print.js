@@ -1,9 +1,9 @@
 /* semsem — 인쇄 출력
    들어 있는 것: 영수증 전부(내용 rcLines · 그리기 drawReceipt), 눕힌 한 해 그림(yearH), A4 배치(packA4·a4Pages·a4Fit), 영수증 창(showReceipt)
-   (js/ 파일들은 index.html에서 i18n → core → views → edit → print → manage → ics → calin → main 순서로 불러옴. 같은 전역 공간을 같이 씀) */
+   파일 지도·저장 모양·시험하는 법은 DEVELOP.md */
 /* 영수증: 지금 보는 화면(하루/주간/한달)을 영수증 이미지로 */
-/* 공통 틀 (2026-12-29): 어느 영수증이든 머리(제목 · 기간 + 발행 시각 · 실선) → 본문 → 메모(점선 아래) → 합계(완료율) → 끝 여백.
-   막대와 개수 줄은 하루·시계·주간에만, 한달 기록·타임라인·한 일 정리는 완료율 숫자 한 줄만. 바코드는 어디에도 없음.
+/* 공통 틀: 어느 영수증이든 머리(제목 · 기간 + 발행 시각 · 실선) → 본문 → 메모(점선 아래) → 합계(완료율) → 끝 여백.
+   막대와 개수 줄은 하루·시계·주간에만, 한달 기록·타임라인·한 일 정리는 완료율 숫자 한 줄만.
    실선은 머리·본문·합계 사이와 구역 이름(오전·오후·저녁) 옆, 본문 안을 나누는 선은 점선. 한 것은 어디서나 네모 체크. 이름은 자르지 않고 줄을 바꿈 */
 function rcLines(vv, fm = 'rc') {
   /* 줄 종류: t 글자 / meta 기간·발행 / sec 구역 머리 / ev 일정(시각 칸) / td 체크 / fl 타임라인 점 / pb 막대 / nl 이름 이어 쓰기 / dl 요일과 이름
@@ -13,7 +13,6 @@ function rcLines(vv, fm = 'rc') {
     now = new Date(),
     fdt = x => `${x.getFullYear()}.${x.getMonth() + 1}.${x.getDate()}`;
   const md = k => `${+k.slice(5, 7)}.${+k.slice(8)}`;
-  const WE = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0),
     push = o => L.push(o),
     G = h => push({ k: 'g', h });
@@ -443,19 +442,6 @@ function drawClockC(x, X0, Y0, S) {
       const pad = (1.5 / (r * 2 * Math.PI)) * 1440;
       return m >= g.start + pad && m <= g.end - pad;
     };
-    const wrap = (ttl, n) => {
-      const ln = [];
-      ttl.split(/ +/).forEach(w => {
-        while (w.length > n) {
-          ln.push(w.slice(0, n));
-          w = w.slice(n);
-        }
-        const l = ln.length ? ln[ln.length - 1] : null;
-        if (l !== null && (l + ' ' + w).length <= n) ln[ln.length - 1] = l + ' ' + w;
-        else ln.push(w);
-      });
-      return ln;
-    };
     const put = ttl => {
       let done = false; /* 화면 시계와 같게: 단어를 쪼개기 전에 눕혀 봄. 안 들어가면 글씨를 조금씩 줄임 */
       for (const fs of [14, 12, 10.5, 9.5]) {
@@ -464,7 +450,7 @@ function drawClockC(x, X0, Y0, S) {
         const lie = x.measureText(ttl).width / S <= band - 8 && fs * 1.15 <= len - 3,
           lo = LANG !== 'ja' && lie ? Math.max(2, ...ttl.split(/ +/).map(w => w.length)) : 2;
         for (let n = ttl.length; n >= lo && !done; n--) {
-          const ln = wrap(ttl, n),
+          const ln = clkWrap(ttl.split(/ +/), n),
             w = Math.max(...ln.map(l => x.measureText(l).width)),
             hh = ln.length * fs * 1.2 * S,
             x0 = lx - w / 2,
@@ -505,7 +491,7 @@ function drawClockC(x, X0, Y0, S) {
         x.font = `700 ${fs * S}px ${F}`;
         const max = band - 9;
         for (let n = cut ? 2 : Math.max(...ttl.split(/ +/).map(w => w.length)), pv = 0; n <= ttl.length; n++) {
-          const ln = wrap(ttl, n);
+          const ln = clkWrap(ttl.split(/ +/), n);
           if (ln.length === pv) continue;
           pv = ln.length;
           if (Math.max(...ln.map(l => x.measureText(l).width / S)) > max) break;
@@ -1305,41 +1291,24 @@ function dayData() {
 }
 /* 출력 규격: 53mm · 58mm(384점) · 80mm(576점) 감열 / A4는 300dpi에 58mm 폭으로 잘라 여러 단 배치 */
 /* 감열 용지별 실제 찍히는 폭(mm). 58·80은 일반 감열 프린터 기준(48mm·72mm).
-   53은 샌디마로 등 53mm 라벨 프린터. 실물 측정 전 임시로 53mm 전체 폭(300dpi 기기 기준) */
+   53은 53mm 라벨 프린터(300dpi 기기 기준 전체 폭. 실물로 재면 고칠 값) */
 const ROLL = { 53: 53, 58: 48, 80: 72 };
 const rollMM = () => ROLL[paper] || 48;
 /* 그림 안쪽 양옆 여백(논리 px). 53mm 라벨 프린터는 앱이 여백을 따로 두므로 거의 없앰(약 0.8mm). 나머지는 12 */
 const rollPad = () => (paper === '53' ? 4 : 12);
 const DEF_PAPER = LANG === 'en' ? 'letter' : 'a4';
-let paper = DEF_PAPER;
-try {
-  paper = localStorage.getItem('daytl.rcz2') || DEF_PAPER;
-} catch (_) {}
+let paper = getPref('daytl.rcz2') || DEF_PAPER;
 const isSheet = () => paper === 'a4' || paper === 'letter'; /* 낱장 용지(A4·US Letter): 오려 붙이는 방식 */
-let wkMode = 'list';
-try {
-  wkMode = localStorage.getItem('daytl.rwk') === 'bar' ? 'bar' : 'list'; /* 막대를 고른 적이 있으면 그대로 */
-} catch (_) {}
+let wkMode = getPref('daytl.rwk') === 'bar' ? 'bar' : 'list'; /* 처음은 목록, 막대를 고른 적이 있으면 그대로 */
 /* 한달 첫 쪽 영수증: rcPlan = 첫 쪽 단추로 열었을 때, 모양은 목록(처음)·달력, 고른 것은 기억 */
 let rcPlan = false,
-  mPlanForm = 'list';
-try {
-  mPlanForm = localStorage.getItem('daytl.rmp') === 'cal' ? 'cal' : 'list';
-} catch (_) {}
+  mPlanForm = getPref('daytl.rmp') === 'cal' ? 'cal' : 'list';
 /* 한 해 영수증: rcYear = 쿼터 캘린더 창의 단추로 열었을 때, 모양은 그림(처음)·목록, 고른 것은 기억.
    rcPrn = 화면에 보이는 그림 대신 저장·인쇄할 그림(감열지에 맞게 돌린 것) */
 let rcYear = false,
-  yrForm = 'pic',
+  yrForm = getPref('daytl.ryf') === 'list' ? 'list' : 'pic',
   rcPrn = [];
-try {
-  yrForm = localStorage.getItem('daytl.ryf') === 'list' ? 'list' : 'pic';
-} catch (_) {}
-let printForm = 'rc';
-try {
-  printForm = ['flow', 'review'].includes(localStorage.getItem('daytl.rcf'))
-    ? localStorage.getItem('daytl.rcf')
-    : 'rc';
-} catch (_) {}
+let printForm = ['flow', 'review'].includes(getPref('daytl.rcf')) ? getPref('daytl.rcf') : 'rc';
 /* 다이어리 크기: 띠 한 줄의 최대 길이(mm). 페이지 세로(A5 210·B6 182·A6 148)에서 위아래 여백·제본·모서리를 빼고 약 3cm 짧게 */
 /* w: 띠 폭(mm). 페이지 가로(A5 148·B6 128·A6 105)에 비례. 글씨 크기는 그대로, 폭만 좁아져 줄바꿈이 늘어남 */
 const DIARY = {
@@ -1347,12 +1316,9 @@ const DIARY = {
   b6: { h: 155, w: 52, n: 'B6' },
   a6: { h: 120, w: 46, n: 'A6' }
 };
-let diary = 'a5';
-try {
-  diary = DIARY[localStorage.getItem('daytl.rdi')] ? localStorage.getItem('daytl.rdi') : 'a5';
-} catch (_) {}
+let diary = DIARY[getPref('daytl.rdi')] ? getPref('daytl.rdi') : 'a5';
 /* 인쇄 글씨 크기: 실제 종이 폭은 그대로 두고 논리 폭을 넓혀 그려서 글씨·간격을 PRINT_SCALE 배로 */
-const PRINT_SCALE = 0.96; /* 인쇄 글씨 배율(1 = 원래 크기). 나중에 크기 조절 기능 붙일 자리 */
+const PRINT_SCALE = 0.96; /* 인쇄 글씨 배율(1 = 원래 크기). 글씨 크기를 바꾸려면 여기 */
 const RW58 = Math.round(240 / PRINT_SCALE),
   RW80 = Math.round(360 / PRINT_SCALE);
 /* A4에 조각들을 놓기: 칸(세로줄)마다 위에서 아래로 쌓고, 칸이 차면 오른쪽 칸, 장이 차면 다음 장.
@@ -1596,27 +1562,21 @@ $('rdn').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   printDays = +b.dataset.n;
-  try {
-    localStorage.setItem('daytl.rdn', printDays);
-  } catch (_) {}
+  setPref('daytl.rdn', printDays);
   showReceipt();
 });
 $('rwk').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   wkMode = b.dataset.w;
-  try {
-    localStorage.setItem('daytl.rwk', wkMode);
-  } catch (_) {}
+  setPref('daytl.rwk', wkMode);
   showReceipt();
 });
 $('rfm').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   printForm = b.dataset.f;
-  try {
-    localStorage.setItem('daytl.rcf', printForm);
-  } catch (_) {}
+  setPref('daytl.rcf', printForm);
   showReceipt();
 });
 $('rmp').addEventListener('click', e => {
@@ -1624,27 +1584,21 @@ $('rmp').addEventListener('click', e => {
   if (!b) return;
   if (rcYear) yrForm = b.dataset.p === 'pic' ? 'pic' : 'list';
   else mPlanForm = b.dataset.p === 'cal' ? 'cal' : 'list';
-  try {
-    localStorage.setItem(rcYear ? 'daytl.ryf' : 'daytl.rmp', rcYear ? yrForm : mPlanForm);
-  } catch (_) {}
+  setPref(rcYear ? 'daytl.ryf' : 'daytl.rmp', rcYear ? yrForm : mPlanForm);
   showReceipt();
 });
 $('rdi').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   diary = b.dataset.d;
-  try {
-    localStorage.setItem('daytl.rdi', diary);
-  } catch (_) {}
+  setPref('daytl.rdi', diary);
   showReceipt();
 });
 $('rsz').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   paper = b.dataset.z;
-  try {
-    localStorage.setItem('daytl.rcz2', paper);
-  } catch (_) {}
+  setPref('daytl.rcz2', paper);
   showReceipt();
 });
 /* 영수증은 캔버스라 글꼴이 다 받아진 뒤에 그림 */

@@ -406,18 +406,8 @@ $('cinOpen').onclick = () => {
   $('cinSheet').showModal();
 };
 /* 준비(단축어 받기)를 한 사람에게는 접어 둠. 단축어가 없는 기기(안드로이드·윈도우)는 파일로만 */
-const scOK = () => {
-    try {
-      return !!localStorage.getItem('semsem.sc');
-    } catch (_) {
-      return false;
-    }
-  },
-  scSet = () => {
-    try {
-      localStorage.setItem('semsem.sc', '1');
-    } catch (_) {}
-  },
+const scOK = () => !!getPref('semsem.sc'),
+  scSet = () => setPref('semsem.sc', '1'),
   hasSC = isIOS() || /Mac/.test(navigator.platform || '');
 /* 다음에 누를 버튼만 검게 */
 const cinStep = n =>

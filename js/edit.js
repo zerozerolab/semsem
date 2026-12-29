@@ -1,6 +1,6 @@
 /* semsem — 입력 창 · 끌어서 옮기기 · 카테고리
    들어 있는 것: openSheet, 저장/삭제/반복, dragStart/Move/End, 카테고리 편집
-   (js/ 파일들은 index.html에서 i18n → core → views → edit → print → manage → ics → calin → main 순서로 불러옴. 같은 전역 공간을 같이 씀) */
+   파일 지도·저장 모양·시험하는 법은 DEVELOP.md */
 /* 시트 */
 let kind = 'ev',
   cat = 'c1',
@@ -67,7 +67,7 @@ function updMore() {
   if (!ev) openPan('subP', false);
   $('sTx').textContent = n ? _t('{0}개', n) : _t('없음');
 }
-/* 날짜·시간은 한 줄씩(그림 2번). 날짜 줄은 누르면 기기 날짜 고르기, 시간 줄은 누르면 지금 쓰는 시작·종료 칸이 밑에 열림 */
+/* 날짜·시간은 한 줄씩. 날짜 줄은 누르면 기기 날짜 고르기, 시간 줄은 누르면 지금 쓰는 시작·종료 칸이 밑에 열림 */
 function updRows() {
   const v = $('fD').value;
   $('dTx').textContent = v ? `${D_.md(+v.slice(5, 7) - 1, +v.slice(8))} ${WDS[pd(v).getDay()]}` : '—';
@@ -114,7 +114,6 @@ function hostAt(date, m, skip) {
   return h ? h.id : null;
 }
 function syncPar() {
-  const td = kind === 'td';
   $('parW').hidden = true;
   const evs = dayEvents();
   if (par && !evs.some(e => e.id === par)) par = null;
@@ -604,6 +603,19 @@ function dragStart() {
   }
   requestAnimationFrame(autoScroll);
 }
+/* 손가락은 ms만큼 누르고 있으면 들림(짧게 떨림). 마우스는 움직이면 바로 */
+const holdDrag = (e, ms) => {
+  if (!drag.touch) return;
+  drag.timer = setTimeout(() => {
+    if (!drag) return;
+    if (navigator.vibrate)
+      try {
+        navigator.vibrate(10);
+      } catch (_) {}
+    dragStart();
+    dragMove(e.clientY);
+  }, ms);
+};
 $('tl').addEventListener('pointerdown', e => {
   if (e.button > 0 || e.target.closest('[data-ck]') || e.target.closest('[data-slp]')) return;
   const r = $('tl').getBoundingClientRect(),
@@ -626,21 +638,16 @@ $('tl').addEventListener('pointerdown', e => {
     drag = null;
     return;
   }
-  if (drag.touch)
-    drag.timer = setTimeout(
-      () => {
-        if (drag) {
-          if (navigator.vibrate)
-            try {
-              navigator.vibrate(10);
-            } catch (_) {}
-          dragStart();
-          dragMove(e.clientY);
-        }
-      },
-      drag.el ? 250 : 320
-    );
+  holdDrag(e, drag.el ? 250 : 320);
 });
+/* 할 일이 놓일 자리 미리보기: 일정 칸 안이면 그 줄, 빈 곳이면 그 시각 */
+function tdGhost(d, m) {
+  const a = Math.min(1425, snap(m)),
+    hh = hostHit(d.y),
+    gy = hh ? hh.top + rowY(d.y) * (H / 2) : yAt(a);
+  d.a = a;
+  ghost(gy, H / 2, hh ? d.it.title : `${d.it.title} ${hm(a)}`, 'calc(48% + 6px)', '0');
+}
 function dragMove(cy) {
   const m = mAt(tlY(cy)),
     d = drag;
@@ -694,13 +701,7 @@ function dragMove(cy) {
       d.b = a + 60;
       ghost(yAt(a), yAt(a + 60) - yAt(a), `${d.it.title} ${hm(a)}–`, '24px', 'calc(52% + 4px)');
     } else {
-      const a = Math.min(1425, snap(m));
-      d.a = a;
-      {
-        const hh = hostHit(d.y),
-          gy = hh ? hh.top + rowY(d.y) * (H / 2) : yAt(a);
-        ghost(gy, H / 2, hh ? d.it.title : `${d.it.title} ${hm(a)}`, 'calc(48% + 6px)', '0');
-      }
+      tdGhost(d, m);
     }
   } else if (
     d.mode === 'td' &&
@@ -717,13 +718,7 @@ function dragMove(cy) {
       'calc(52% + 4px)'
     );
   } else {
-    const a = Math.min(1425, snap(m));
-    d.a = a;
-    {
-      const hh = hostHit(d.y),
-        gy = hh ? hh.top + rowY(d.y) * (H / 2) : yAt(a);
-      ghost(gy, H / 2, hh ? d.it.title : `${d.it.title} ${hm(a)}`, 'calc(48% + 6px)', '0');
-    }
+    tdGhost(d, m);
   }
 }
 /* 끌 때 화면 끝에 가까우면 자동 스크롤 */
@@ -759,17 +754,7 @@ $('dump').addEventListener('pointerdown', e => {
     it,
     chip: c
   };
-  if (drag.touch)
-    drag.timer = setTimeout(() => {
-      if (drag) {
-        if (navigator.vibrate)
-          try {
-            navigator.vibrate(10);
-          } catch (_) {}
-        dragStart();
-        dragMove(e.clientY);
-      }
-    }, 250);
+  holdDrag(e, 250);
 });
 $('dump').addEventListener(
   'touchmove',
@@ -940,22 +925,7 @@ $('tl').addEventListener('click', e => {
       return;
     }
   } /* 수면 띠를 누르면 수면 시간 수정 창: 위 띠=어젯밤 취침·오늘 기상, 아래 줄=오늘 밤 취침 */
-  const ck = e.target.closest('[data-ck]');
-  if (ck) {
-    const it = items.find(i => i.id === ck.dataset.ck);
-    if (it) {
-      it.done = !it.done;
-      save();
-      render();
-    }
-    return;
-  }
-  const o = e.target.closest('[data-id]');
-  if (o) {
-    const it = items.find(i => i.id === o.dataset.id);
-    if (it) openSheet(it);
-    return;
-  }
+  if (tapItem(e)) return;
   const r = $('tl').getBoundingClientRect(),
     x = e.clientX - r.left;
   if (x < 24) return;

@@ -2,12 +2,23 @@
    원칙: 한국어 문장이 그대로 열쇠. _t('한국어') → 고른 언어 문장(없으면 한국어 그대로).
    {0} {1} 자리에 값이 들어감. 언어를 바꾸면 저장하고 새로 고침(모든 글을 처음부터 다시 그림).
    저장: semsem.lang = ko | en | ja (없으면 폰 언어로 정함: 한국어→ko, 일본어→ja, 나머지→en) */
+/* 기기마다 기억하는 작은 설정(언어·용지·모양 등). 저장소가 막힌 브라우저에서는 읽으면 null, 쓰면 조용히 넘어감 */
+const getPref = k => {
+  try {
+    return localStorage.getItem(k);
+  } catch (_) {
+    return null;
+  }
+};
+const setPref = (k, v) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch (_) {}
+};
 const LANGS = ['ko', 'en', 'ja'];
 const LANG = (() => {
-  try {
-    const v = localStorage.getItem('semsem.lang');
-    if (LANGS.includes(v)) return v;
-  } catch (_) {}
+  const v = getPref('semsem.lang');
+  if (LANGS.includes(v)) return v;
   const n = String(
     (navigator.languages && navigator.languages[0]) || navigator.language || 'ko'
   ).toLowerCase();
@@ -15,9 +26,7 @@ const LANG = (() => {
 })();
 const setLang = l => {
   if (!LANGS.includes(l)) return;
-  try {
-    localStorage.setItem('semsem.lang', l);
-  } catch (_) {}
+  setPref('semsem.lang', l);
   if (l !== LANG) location.reload();
 };
 /* [영어, 일본어] */
@@ -40,9 +49,7 @@ const TR = {
   '되돌리기': ['Undo', '元に戻す'],
   '옮김': ['Moved', '移動しました'],
   '한달에 표시': ['Show in month', '月に表示'],
-  '없음': ['None', 'なし'],
   '{0}개': ['{0}', '{0}件'],
-  '접기': ['Less', '閉じる'],
   '{0}까지': ['until {0}', '{0}まで'],
   달력: ['Calendar', 'カレンダー'],
   '적어 둔 일정 없음': ['No events written', '予定なし'],
@@ -110,7 +117,6 @@ const TR = {
   '이 일정의 세부 할 일': ['To-dos in this plan', 'この予定のやること'],
   '세부 할 일 추가': ['Add a to-do', 'やることを追加'],
   그림: ['Picture', '図'],
-  '아직 없어요': ['None yet', 'まだありません'],
   '이날부터 반복 끝내기': ['End repeat from this day', 'この日から繰り返しを終了'],
   '한 번 더 누르면 이날부터 모두 지워요': [
     'Tap again to delete from this day on',
@@ -139,10 +145,8 @@ const TR = {
   '수면 · {0}–{1} · {2}': ['Sleep · {0}–{1} · {2}', '睡眠 · {0}–{1} · {2}'],
   '취침 · {0}': ['Bedtime · {0}', '就寝 · {0}'],
   접기: ['Collapse', 'たたむ'],
-  펴기: ['Expand', '開く'],
   '24시간 원형 일정': ['24-hour clock of plans', '24時間の円形スケジュール'],
   '{0} 외 {1}': ['{0} +{1}', '{0} 他{1}'],
-  '{0} 외 {1}': ['{0} +{1}', '{0} 他{1}'],
   ' · 오늘': [' · Today', ' · 今日'],
   '비어 있는 하루': ['Nothing planned', '予定のない1日'],
   '{0}일 할 일 추가': ['Add to-do on {0}', '{0}日にやることを追加'],
@@ -158,7 +162,6 @@ const TR = {
   적기: ['Add', '追加'],
   '모두 보기': ['Show all', 'すべて表示'],
   '다 함': ['All done', '全部済'],
-  남음: ['Left', '残り'],
   예정: ['Upcoming', '予定'],
   함: ['Done', 'した'],
   없음: ['None', 'なし'],
@@ -175,15 +178,10 @@ const TR = {
   오전: ['Morning', '午前'],
   오후: ['Afternoon', '午後'],
   '저녁|구간': ['Evening', '夜'],
-  저녁: ['Dinner', '夕ごはん'],
   '안 함|트래커': ['Missed', 'してない'],
   '기록 없음': ['Nothing recorded', '記録なし'],
   요일별: ['By day', '曜日別'],
-  주별: ['By week', '週別'],
-  '{0}주': ['Wk {0}', '{0}週'],
-  지우기: ['Delete', '消す'],
   '중요한 일 적기': ['Add an important event', '大事なことを書く'],
-  '반복 할 일': ['Repeated to-dos', '繰り返しのやること'],
 
   '일정 {0}': ['Plans {0}', '予定 {0}'],
   '한 일 {0}': ['Done {0}', 'したこと {0}'],
@@ -226,7 +224,6 @@ const TR = {
   ],
   '{0} 이미지 {1}': ['{0} image {1}', '{0} 画像 {1}'],
   /* 관리 */
-  캘린더: ['Calendar', 'カレンダー'],
   '캘린더로 보내기': ['Send to calendar', 'カレンダーへ送る'],
   '로그인 없음. 누를 때만 옮김, 자동 동기화 아님': [
     'No login. Copies only when tapped, no auto sync.',
@@ -234,7 +231,6 @@ const TR = {
   ],
   '이번 주': ['This week', '今週'],
   '이번 달': ['This month', '今月'],
-  그날: ['That day', 'その日'],
   '하루 보기': ['Open day', '一日を見る'],
   '일정·할 일 없음': ['No plans or to-dos', '予定・やることなし'],
   '적은 일 없음': ['Nothing added', '追加なし'],
@@ -300,9 +296,6 @@ const TR = {
   '바뀐 일정 {0}개': ['{0} changed', '変更 {0}件'],
   '이미 있음 {0}개': ['{0} already added', '追加済み {0}件'],
   '종일 {0}개 제외': ['{0} all-day skipped', '終日 {0}件を除く'],
-  '종일': ['All day', '終日'],
-  /* 구글 캘린더 로그인 가져오기 */
-  로그인: ['Sign in', 'ログイン'],
   '{0}개 넣음': ['{0} added', '{0}件を追加'],
   '제목 없음': ['Untitled', '無題'],
   '읽을 수 있는 일정 없음. 단축어로 복사했는지 확인': [
@@ -324,8 +317,6 @@ const TR = {
   '저장해 두면 불러올 수 있어요.': ['Save a backup to restore it later.', '保存しておけば後で復元できます。'],
   '백업 저장': ['Save backup', 'バックアップ保存'],
   '백업 불러오기': ['Restore', '復元'],
-  보내기: ['Send', '送る'],
-  가져오기: ['Import', '取り込む'],
   합치기: ['Merge', '統合'],
   바꾸기: ['Replace', '置き換え'],
   '합치기는 지금 기록에 없는 것만 더하고, 바꾸기는 지금 기록을 지우고 파일로 바꿔요.': [
@@ -337,7 +328,6 @@ const TR = {
     'There’s no server, so devices don’t sync automatically.',
     'サーバーを使わないため、自動では同期されません。'
   ],
-  데이터: ['Data', 'データ'],
   '처음 안내 다시 보기': ['Show the intro again', 'はじめの案内をもう一度見る'],
 
   '모두 지우기': ['Erase everything', 'すべて消去'],
@@ -440,66 +430,6 @@ const TR = {
     '· Tap “Receipt”, print it, and stick it in your journal',
     '· 「レシート」を押して印刷し、手帳に貼りましょう'
   ],
-  /* 예시 데이터 */
-  '우표 사기': ['Buy stamps', '切手を買う'],
-  '겨울 이불 꺼내기': ['Get out the winter duvet', '冬布団を出す'],
-  '달력 주문': ['Order a calendar', 'カレンダー注文'],
-  '출근 준비': ['Get ready for work', '出勤準備'],
-  '도시락 싸기': ['Pack lunch', 'お弁当を作る'],
-  회의: ['Meeting', '会議'],
-  '자료 출력': ['Print handouts', '資料を印刷'],
-  요가: ['Yoga', 'ヨガ'],
-  '병원 예약': ['Clinic appointment', '病院の予約'],
-  도서관: ['Library', '図書館'],
-  '책 반납': ['Return books', '本を返す'],
-  '새 책 빌리기': ['Borrow new books', '新しい本を借りる'],
-  미용실: ['Hair salon', '美容院'],
-  '친구 생일': ['Friend’s birthday', '友だちの誕生日'],
-  '케이크 픽업': ['Pick up cake', 'ケーキを受け取る'],
-  '카드 쓰기': ['Write a card', 'カードを書く'],
-  '메모 정리': ['Tidy notes', 'メモの整理'],
-  외근: ['Field work', '外回り'],
-  '서류 제출': ['Submit papers', '書類の提出'],
-  '커피 사기': ['Buy coffee', 'コーヒーを買う'],
-  '동네 산책': ['Neighborhood walk', '近所の散歩'],
-  브런치: ['Brunch', 'ブランチ'],
-  '전시 보기': ['See an exhibition', '展示を見る'],
-  '장 보기': ['Groceries', '買い物'],
-  '두부 사기': ['Buy tofu', '豆腐を買う'],
-  '주간 정리': ['Weekly wrap-up', '週のまとめ'],
-  '다음 주 보기': ['Look at next week', '来週を見る'],
-  '장갑 찾기': ['Find gloves', '手袋を探す'],
-  답장하기: ['Reply to messages', '返信する'],
-  세탁: ['Laundry', '洗濯'],
-  '화분 물': ['Water plants', '植物に水'],
-  '선물 포장': ['Wrap a gift', 'プレゼント包装'],
-  '사진 인화': ['Print photos', '写真プリント'],
-  분리배출: ['Recycling', 'ゴミの分別'],
-  '펜 리필': ['Pen refill', 'ペンの替芯'],
-  '이불 빨래': ['Wash bedding', '布団の洗濯'],
-  '책상 정리': ['Tidy desk', '机の整理'],
-  '방 청소': ['Clean room', '部屋の掃除'],
-  '우산 챙기기': ['Take an umbrella', '傘を持つ'],
-  '아침 산책': ['Morning walk', '朝の散歩'],
-  '햇볕 쬐기': ['Get some sun', '日光を浴びる'],
-  '카페 작업': ['Work at a café', 'カフェで作業'],
-  '메일 답장': ['Answer email', 'メールの返信'],
-  '사진 고르기': ['Pick photos', '写真を選ぶ'],
-  '일정 정리': ['Sort schedule', '予定の整理'],
-  꽃시장: ['Flower market', '花市場'],
-  '유칼립투스 사기': ['Buy eucalyptus', 'ユーカリを買う'],
-  '점심 약속': ['Lunch date', 'ランチの約束'],
-  '예약 확인': ['Check reservation', '予約の確認'],
-  '다이어리 꾸미기': ['Decorate journal', '手帳デコ'],
-  '스티커 정리': ['Sort stickers', 'シールの整理'],
-  '마테 고르기': ['Pick washi tape', 'マステを選ぶ'],
-  '영수증 붙이기': ['Stick receipts', 'レシートを貼る'],
-  우체국: ['Post office', '郵便局'],
-  '엽서 부치기': ['Mail postcards', 'はがきを出す'],
-  '영화 보기': ['Watch a movie', '映画を見る'],
-  '내일 준비': ['Prep for tomorrow', '明日の準備'],
-  '가방 챙기기': ['Pack bag', 'かばんの準備'],
-  '알람 맞추기': ['Set the alarm', 'アラームをセット'],
   /* 쿼터 캘린더 */
   '{0} 쿼터 캘린더': ['{0} quarter calendar', '{0}年 四半期カレンダー'],
   '{0} 쿼터 캘린더 열기': ['Open {0} quarter calendar', '{0}年の四半期カレンダーを開く'],
@@ -520,11 +450,7 @@ const TR = {
   '이름 없음|알림': ['No name', '名前なし'],
   '시작 없음': ['No start date', '開始日なし'],
   '{0}년 날짜만': ['Dates in {0} only', '{0}年の日付のみ'],
-  '마감이 시작보다 앞': ['Due is before start', '締切が開始より前'],
-  비타민: ['Vitamins', 'ビタミン'],
-  /* 다음 둘은 홍보 이미지용 예시에만 씀 */ '물 마시기': ['Drink water', '水を飲む'],
-  '일기 쓰기': ['Write diary', '日記を書く'],
-  '영어 단어': ['English words', '英単語']
+  '마감이 시작보다 앞': ['Due is before start', '締切が開始より前']
 };
 const _t = (s, ...a) => {
   const r = LANG === 'ko' ? s.split('|')[0] : ((TR[s] || [])[LANG === 'en' ? 0 : 1] ?? s);

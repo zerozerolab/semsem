@@ -1,6 +1,6 @@
 /* semsem — 관리 창 · 백업 · 처음 안내 · 인쇄/저장 버튼 · 도장 · 수면 설정
    들어 있는 것: bkShow, bkApply, showIntro, rcPrint, rcSave, DAY OFF 길게 누르기, 수면 창
-   (js/ 파일들은 index.html에서 i18n → core → views → edit → print → manage → ics → calin → main 순서로 불러옴. 같은 전역 공간을 같이 씀) */
+   파일 지도·저장 모양·시험하는 법은 DEVELOP.md */
 /* 백업: 서버 없이 파일로 저장하고 불러오기 */
 let bkData = null,
   bkN = 0; /* 몇 번째로 고른 파일인지 */
@@ -73,19 +73,37 @@ const showIntro = () => {
   $('introSheet').showModal();
 };
 $('inGo').onclick = () => {
-  try {
-    localStorage.setItem('semsem.intro', '1');
-  } catch (_) {}
+  setPref('semsem.intro', '1');
   $('introSheet').close();
 };
 $('introSheet').addEventListener('close', () => {
-  try {
-    localStorage.setItem('semsem.intro', '1');
-  } catch (_) {}
+  setPref('semsem.intro', '1');
 });
 $('inAgain').onclick = () => {
   $('bkSheet').close();
   showIntro();
+};
+/* 파일 내보내기(백업, 캘린더로 보내기): 공유 창이 되면 그쪽으로. 공유했거나 사람이 취소했으면 true, 안 되면 false → downFile로 내려받기 */
+const shareFile = async (make, name) => {
+  try {
+    const f = make();
+    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+      await navigator.share({ files: [f], title: name });
+      return true;
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return true;
+  }
+  return false;
+};
+const downFile = (blob, name) => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 };
 $('bkOut').onclick = async () => {
   const d = new Date(),
@@ -97,23 +115,9 @@ $('bkOut').onclick = async () => {
   );
   const name = `semsem-${_t('백업')}-${stamp}.json`,
     blob = new Blob([body], { type: 'application/json' });
+  if (await shareFile(() => new File([blob], name, { type: 'application/json' }), name)) return;
   try {
-    const f = new File([blob], name, { type: 'application/json' });
-    if (navigator.canShare && navigator.canShare({ files: [f] })) {
-      await navigator.share({ files: [f], title: name });
-      return;
-    }
-  } catch (e) {
-    if (e && e.name === 'AbortError') return;
-  }
-  try {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    downFile(blob, name);
     $('bkInfo').textContent = _t('{0} 저장됨', name);
   } catch (_) {
     $('bkInfo').textContent = _t('이 화면에서는 파일 저장이 막혀 있어요. 배포된 앱에서 다시 해 주세요.');
@@ -476,12 +480,8 @@ $('slpScope').addEventListener('click', e => {
   }
 });
 $('slpSave').onclick = () => {
-  const tv2 = v => {
-    const [a, b] = (v || '').split(':').map(Number);
-    return isNaN(a) ? null : a * 60 + (b || 0);
-  };
-  const b = tv2($('slpBed2').value),
-    w = tv2($('slpWake2').value);
+  const b = tv($('slpBed2').value),
+    w = tv($('slpWake2').value);
   const prev = addD(sel, -1),
     top = slpPart === 'top',
     bd = top ? prev : sel;
@@ -515,12 +515,11 @@ addEventListener('resize', () => {
   clearTimeout(rz);
   rz = setTimeout(() => {
     if (view === 'day') {
-      fitH();
       renderTL();
     }
   }, 150);
 });
-/* 중요 표시 모양: 관리에서 고름 (2026-12-25) */
+/* 중요 표시 모양: 관리에서 고름 */
 const impUI = () => {
   document.querySelectorAll('#impMode [data-im]').forEach(b => b.setAttribute('aria-pressed', b.dataset.im === impMk));
   $('fStar').textContent = impC() + ' ' + _t('중요'); /* 입력 창 버튼 글자도 고른 모양 */
@@ -530,9 +529,7 @@ $('impMode').addEventListener('click', e => {
   const b = e.target.closest('[data-im]');
   if (!b) return;
   impMk = b.dataset.im;
-  try {
-    localStorage.setItem('semsem.imp', impMk);
-  } catch (_) {}
+  setPref('semsem.imp', impMk);
   impUI();
   render();
 });

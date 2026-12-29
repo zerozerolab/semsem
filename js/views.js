@@ -1,27 +1,25 @@
 /* semsem — 네 화면 그리기
    들어 있는 것: 요약 줄, 하루 시간표(renderTL·수면 시간), 시계(renderClock), 주간(renderWeekView), 한달·트래커(renderMonth), render
-   (js/ 파일들은 index.html에서 i18n → core → views → quarter → edit → print → manage → ics → calin → main 순서로 불러옴. 같은 전역 공간을 같이 씀) */
+   파일 지도·저장 모양·시험하는 법은 DEVELOP.md */
 /* 주간: 일정 이름 펴기/접기(기억함, 기본 접힘) */
-let wevOpen = false;
-try {
-  wevOpen = localStorage.getItem('daytl.wev') === '1';
-} catch (_) {}
-/* 영수증 버튼: 글자 대신 흑백 선 영수증 그림 (2026-12-25, 네 화면 모두) */
+let wevOpen = getPref('daytl.wev') === '1';
+/* 영수증 버튼: 글자 대신 흑백 선 영수증 그림 (네 화면 모두) */
 const RCB = () =>
   `<button class="rcb" aria-label="${_t('영수증')}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5h8v11l-1.33-1-1.34 1-1.33-1-1.33 1-1.34-1L3 12.5z" fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><path d="M5 4.5h4M5 7h4M5 9.5h2" stroke="currentColor" stroke-width="1"/></svg></button>`;
 /* 시계·주간·한달 윗줄: 왼쪽 '항목 값 · 항목 값', 오른쪽 끝 영수증 (하루는 memoBar) */
 function sumBar(parts, act = '') {
   return `<div class="sbar"><span class="sv">${parts.map(([k, v]) => `<span>${k} <strong>${v}</strong></span>`).join('')}</span><span class="sact">${act}${RCB()}</span></div>`;
 }
-/* 하루 윗줄: 이날 짧은 메모 + 영수증 (2026-12-25). 상자·선 없이 시간표 세로선 위 클립만, 글자는 일정 이름 줄에 맞춤 */
+/* 하루 윗줄: 이날 짧은 메모 + 영수증. 상자·선 없이 시간표 세로선 위 클립만, 글자는 일정 이름 줄에 맞춤 */
 const memoBar = () =>
   `<div class="sbar"><label class="dmw"><svg class="clip" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.2 3.6v4.8a2.2 2.2 0 0 1-4.4 0V3.2a1.4 1.4 0 0 1 2.8 0v5a.6.6 0 0 1-1.2 0V4" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg><input class="dmemo" id="dmemo" maxlength="40" aria-label="${_t('이날 메모')}" autocomplete="off" enterkeyhint="done" value="${esc(dmemos[sel] || '')}"></label><span class="sact">${RCB()}</span></div>`;
 const STAMP = (cls = '') =>
   `<span class="stamp ${cls}" aria-label="${_t('쉬는 날')}"><i>DAY<br>OFF</i></span>`;
 function renderSum() {
-  /* 하루 윗줄: 요약 글자("일정 n · 할 일 n/n") 대신 이날 메모 칸 (2026-12-24~25) */
   $('dsum').innerHTML = memoBar() + (rest[sel] ? STAMP('sday') : '');
 }
+/* 일정을 시작이 빠른 순(같으면 긴 것 먼저)으로. 겹칠 때의 칸 번호 _c·칸 수 _n은 지금 화면에서 안 쓰지만,
+   저장·백업 글에 함께 적혀 온 값이라(읽을 때는 버림) 저장 모양을 지키려고 그대로 둠 */
 function layoutEv(evs) {
   evs.sort((a, b) => a.start - b.start || b.end - a.end);
   let grp = [],
@@ -50,14 +48,22 @@ function layoutEv(evs) {
   if (grp.length) flush();
   return out;
 }
+/* 하루·시계·한달에서 같이 씀: 체크칸(data-ck)을 누르면 했음/안 했음, 이름(data-id)을 누르면 고치는 창. 눌린 것이 있으면 true */
+const tapItem = e => {
+  const ck = e.target.closest('[data-ck]'),
+    o = ck || e.target.closest('[data-id]');
+  if (!o) return false;
+  const it = items.find(i => i.id === (ck ? ck.dataset.ck : o.dataset.id));
+  if (!it) return true;
+  if (ck) {
+    it.done = !it.done;
+    save();
+    render();
+  } else openSheet(it);
+  return true;
+};
 const CHK =
   '<svg viewBox="0 0 14 14"><path d="M2.5 7.2 5.6 10 11.5 3.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-function fitH() {
-  const tl = $('tl'),
-    top = tl.getBoundingClientRect().top + scrollY,
-    dock = document.querySelector('.dock').offsetHeight;
-  H = 44;
-}
 let slotY = [];
 const yAt = m => {
   m = Math.max(0, Math.min(1440, m));
@@ -94,8 +100,7 @@ function renderTL() {
   const R = H / 2;
   $('tl').style.setProperty('--R', R + 'px');
   /* 한 줄 = 30분 칸. 일정 하나 = [일정 이름 | 세부 할 일들] 묶음. 넘치면 그 칸만 늘어남 */
-  const evs = layoutEv(day.filter(i => i.type === 'ev')),
-    em = Object.fromEntries(evs.map(e => [e.id, e]));
+  const evs = layoutEv(day.filter(i => i.type === 'ev'));
   const groups = [];
   evs.forEach(e => groups.push({ a: Math.min(47, Math.floor(e.start / 30)), e, list: [] }));
   const gm = Object.fromEntries(groups.map(g => [g.e.id, g])),
@@ -198,7 +203,6 @@ function renderTL() {
   }
   /* 실제로 잔 구간 = 설정한 수면 시간 중 그날 기록이 없는 부분 */
   const TOT = slotY[48],
-    lanes = evs.reduce((m, e) => Math.max(m, e._c + 1), 1),
     LW = 3,
     TX = 30 + LW + 8;
   $('tl').style.setProperty('--tx', TX + 'px');
@@ -266,6 +270,20 @@ const inkAt = (lines, fs, LH, x, y) => {
   };
 };
 /* 넓은 칸(4시간 이상)은 시간의 중간이 아니라 눈에 보이는 모양의 가운데: 칸의 위아래 중간 높이에서, 그 높이의 좌우 중간 */
+/* 시계 칸 안 이름(화면·영수증): 낱말들을 한 줄 n글자까지 이어 쓴 줄들. 긴 낱말은 쪼갬 */
+const clkWrap = (words, n) => {
+  const ln = [];
+  words.forEach(w => {
+    while (w.length > n) {
+      ln.push(w.slice(0, n));
+      w = w.slice(n);
+    }
+    const l = ln.length ? ln[ln.length - 1] : null;
+    if (l !== null && (l + ' ' + w).length <= n) ln[ln.length - 1] = l + ' ' + w;
+    else ln.push(w);
+  });
+  return ln;
+};
 const midOf = (a, b) => {
   if (b - a < 240) return pt((RO + RI) / 2, (a + b) / 2);
   let y0 = 1e9,
@@ -345,12 +363,10 @@ function renderClock() {
     evs = layoutEv(day.filter(i => i.type === 'ev')),
     tds = day.filter(i => i.type === 'td').sort((a, b) => a.start - b.start),
     d = pd(sel);
-  /* 시계 윗줄: 할 일 숫자·메모 칸 없이 영수증만 (2026-12-25) */
+  /* 시계 윗줄: 할 일 숫자·메모 칸 없이 영수증만 */
   let s = sumBar([]) + `<svg class="clk" viewBox="-6 -6 372 372" role="img" aria-label="${_t('24시간 원형 일정')}">`;
-  const boxes = [],
-    late = [];
+  const boxes = [];
   let lab = ''; /* 이름은 모아 뒀다가 현재 시각 점선 위에 그림 */
-  /* 겹치면 칸을 쪼개지 않고 긴 일정 위에 짧은 일정을 겹쳐 그림 */
   /* 겹치는 일정은 시계에서 한 칸으로 묶음: 가장 긴 일정 이름 + '외 n' */
   /* 수면: 하루 화면과 같은 규칙. '수면·잠'으로 적은 일정은 합치고, 다른 일정과 겹치는 시간은 뺀 나머지만 한 칸으로 */
   const { slE, slP } = slpSlots(evs);
@@ -397,54 +413,16 @@ function renderClock() {
       lab += `<text class="el" data-slp="top" x="${+zx - 1.8}" y="${+zy + 7.2}" text-anchor="middle" style="font-weight:800"><tspan font-size="9">z</tspan><tspan font-size="12" dx="1" dy="-2">z</tspan><tspan font-size="15" dx="1" dy="-2">Z</tspan></text>`;
     }
   });
-  order.forEach((e, oi) => {
+  order.forEach(e => {
     const ro = RO,
       ri = RI;
-    e._n = 1;
     s += `<path class="arc a-line" data-id="${esc(e.id)}" d="${seg(e.start, Math.max(e.end, e.start + 5), ro, ri)}"><title>${esc(e.title)}</title></path>`;
     {
-      /* 겹치면 다른 일정과 안 겹치는 구간 가운데에 이름 */
-      let sa = e.start,
-        sb = e.end;
-      {
-        const oth = [].sort((p, q) => p.start - q.start);
-        let cur = e.start,
-          best = [0, 0];
-        oth.forEach(o => {
-          if (o.start > cur && o.start - cur > best[1] - best[0]) best = [cur, Math.min(o.start, e.end)];
-          cur = Math.max(cur, o.end);
-        });
-        if (e.end - cur > best[1] - best[0]) best = [cur, e.end];
-        if (oth.length) {
-          sa = best[0];
-          sb = best[1];
-        }
-      }
-      const mm = (sa + sb) / 2,
-        rm0 = (ro + ri) / 2,
-        rm = rm0,
-        [x, y] = midOf(sa, sb),
-        th = ang(mm),
+      const mm = (e.start + e.end) / 2,
+        rm = (ro + ri) / 2,
+        [x, y] = midOf(e.start, e.end),
         band = ro - ri,
-        len = ((rm0 * (sb - sa)) / 1440) * 2 * Math.PI;
-      const ca = Math.max(0.05, Math.abs(Math.cos(th))),
-        sa2 = Math.max(0.05, Math.abs(Math.sin(th)));
-      const wrap = (ttl, n) => {
-        const ln = [];
-        ttl
-          .split(/ +/)
-          .filter(Boolean)
-          .forEach(w => {
-            while (w.length > n) {
-              ln.push(w.slice(0, n));
-              w = w.slice(n);
-            }
-            const l = ln.length ? ln[ln.length - 1] : null;
-            if (l !== null && (l + ' ' + w).length <= n) ln[ln.length - 1] = l + ' ' + w;
-            else ln.push(w);
-          });
-        return ln;
-      };
+        len = ((rm * (e.end - e.start)) / 1440) * 2 * Math.PI;
       /* 글자 상자의 테두리 점들이 모두 칸(부채꼴) 안에 들어오는 가장 큰 글자 크기·줄바꿈을 고름 */
       const inside = (px, py) => {
         const dx = px - C,
@@ -475,7 +453,7 @@ function renderClock() {
               LH = fs * 1.2,
               cw = fs * 1.05;
             for (let n = ttl.length; n >= lo; n--) {
-              const ln = wrap(ttl, n),
+              const ln = clkWrap(ttl.split(/ +/).filter(Boolean), n),
                 w = Math.max(...ln.map(l => l.length)) * cw,
                 hh = ln.length * LH;
               if (ok(w, hh)) return { fs, LH, ln, w, h: hh };
@@ -651,7 +629,6 @@ function render() {
   renderWeek();
   if (view === 'day') {
     renderSum();
-    fitH();
     renderTL();
   } else if (view === 'clock') renderClock();
   else if (view === 'month') renderMonth();
@@ -977,7 +954,7 @@ function mGo(i) {
   if (!pgEl) return;
   i = Math.max(0, Math.min(pgEl.children.length - 1, i));
   /* 쪽이 넘어가는 동안 높이도 같이 바뀌어 같이 끝남(넘긴 뒤에 밑 글씨가 한 번 더 움직이지 않게).
-     예전엔 넘기는 중 표시로 'mgo'를 붙였는데, 그날 줄 '›' 글자 모양(.mgo: 18px·흐리게·왼쪽 2px)이 달력 전체에 걸려 글씨가 흐려지고 옆·위아래로 한 번 더 움직였음 */
+     넘기는 중 표시로 'mgo'를 쓰면 안 됨: 그날 줄 '›'의 글자 모양(.mgo)이 달력 전체에 걸림 */
   mPg = i;
   pgEl.style.setProperty('--dx', '0px');
   pgEl.style.setProperty('--pg', i);
@@ -985,22 +962,7 @@ function mGo(i) {
   document.querySelectorAll('.mdots [data-pg]').forEach(b => b.setAttribute('aria-selected', +b.dataset.pg === i));
 }
 $('vMonth').addEventListener('click', e => {
-  const ck = e.target.closest('[data-ck]');
-  if (ck) {
-    const it = items.find(i => i.id === ck.dataset.ck);
-    if (it) {
-      it.done = !it.done;
-      save();
-      render();
-    }
-    return;
-  }
-  const o = e.target.closest('[data-id]');
-  if (o) {
-    const it = items.find(i => i.id === o.dataset.id);
-    if (it) openSheet(it);
-    return;
-  }
+  if (tapItem(e)) return;
   const dot = e.target.closest('.mdots [data-pg]');
   if (dot) {
     mGo(+dot.dataset.pg);
@@ -1206,7 +1168,7 @@ function mKeyOf(e) {
     cs = w ? w.querySelectorAll('.mc[data-go]') : [];
   return 'b|' + e.dataset.t + '|' + (cs[+e.dataset.c]?.dataset.go || '') + '|' + (cs[+e.dataset.e]?.dataset.go || '');
 }
-const M_FLIPSEL = '#vMonth .mpp:not(.pg2) .mbar[data-t], #vMonth .mim li';
+const M_FLIPSEL = '#vMonth .mpp:not(.pg2) .mbar[data-t]';
 function mSnap() {
   const m = new Map(),
     n = {};
@@ -1618,6 +1580,17 @@ function mOrdDown(li, x, y) {
     li.classList.add('lift');
   }, M_HOLD);
 }
+/* 순서 끌기에 같이 씀: 잡은 줄(i)을 y까지 끌었을 때 옮길 거리(dy, 끝에서 반 줄까지만)와 들어갈 차례(to). R = 줄마다 자리, o.y = 잡은 곳 */
+const ordAt = (o, y) => {
+  const { R, i } = o,
+    h = R[i].height,
+    dy = Math.max(R[0].top - R[i].top - h / 2, Math.min(R[R.length - 1].bottom - R[i].bottom + h / 2, y - o.y)),
+    mid = R[i].top + h / 2 + dy;
+  let to = i;
+  for (let j = i + 1; j < R.length; j++) if (mid > R[j].top + R[j].height / 2) to = j;
+  if (to === i) for (let j = i - 1; j >= 0; j--) if (mid < R[j].top + R[j].height / 2) to = j;
+  return { h, dy, to };
+};
 function mOrdMove(x, y) {
   if (mOrdP && !mOrd && Math.hypot(x - mOrdP.x, y - mOrdP.y) > 10) {
     clearTimeout(mOrdP.tm);
@@ -1625,12 +1598,7 @@ function mOrdMove(x, y) {
   }
   if (!mOrd) return;
   const { rows, R, i } = mOrd,
-    h = R[i].height,
-    dy = Math.max(R[0].top - R[i].top - h / 2, Math.min(R[R.length - 1].bottom - R[i].bottom + h / 2, y - mOrd.y)), /* 끝에서 반 줄까지만 */
-    mid = R[i].top + h / 2 + dy;
-  let to = i;
-  for (let j = i + 1; j < R.length; j++) if (mid > R[j].top + R[j].height / 2) to = j;
-  if (to === i) for (let j = i - 1; j >= 0; j--) if (mid < R[j].top + R[j].height / 2) to = j;
+    { h, dy, to } = ordAt(mOrd, y);
   mOrd.to = to;
   rows.forEach((r, j) => {
     if (j === i) r.style.transform = `translateY(${dy}px)`;
@@ -1746,12 +1714,7 @@ function tOrdMove(x, y) {
   if (tOrd.wk && tWkMove(x, y)) return;
   if (tOrd.wk) y += scrollY - tOrd.wk.sy; /* 끄는 동안 화면이 움직인 만큼 */
   const { rows, R, i } = tOrd,
-    h = R[i].height,
-    dy = Math.max(R[0].top - R[i].top - h / 2, Math.min(R[R.length - 1].bottom - R[i].bottom + h / 2, y - tOrd.y)),
-    mid = R[i].top + h / 2 + dy;
-  let to = i;
-  for (let j = i + 1; j < R.length; j++) if (mid > R[j].top + R[j].height / 2) to = j;
-  if (to === i) for (let j = i - 1; j >= 0; j--) if (mid < R[j].top + R[j].height / 2) to = j;
+    { dy, to } = ordAt(tOrd, y);
   tOrd.to = to;
   rows.forEach((r, j) => {
     if (j === i) r.style.transform = tOrd.wk ? tWkAt(x, y) : `translateY(${dy}px)`;
@@ -1933,7 +1896,15 @@ $('vMonth').addEventListener(
 /* 중요 이벤트 적는 창: 수정 창(줄 목록)과 같은 모양. 위 큰 제목, 시작 날·끝나는 날 줄, 맨 아래 글자 "삭제"와 검은 "저장"(새로 적으면 "추가").
    달력에서 적어 둔 이름을 누르면 바로 그 일정 고치기. 그날 적어 둔 것이 있으면 새로 적는 창 위에 목록, 눌러 고치기. 저장 안 하고 닫으면 그대로 */
 const mevMd = x => D_.md(pd(x).getMonth(), pd(x).getDate());
-const mvEd = mv => (mv.startsWith('r:') ? mv : (() => { const [, i, key] = mv.split(':'); return `m:${i}:${key}`; })());
+/* 한달 일정 지우기. id = 'm:차례:날짜'(하루 일정) 또는 'r:차례'(여러 날 일정, 전체가 지워짐) */
+const mevCut = id => {
+  const [kind, i, key] = id.split(':');
+  if (kind === 'r') mrng.splice(+i, 1);
+  else if (mevs[key]) {
+    mevs[key].splice(+i, 1);
+    if (!mevs[key].length) delete mevs[key];
+  }
+};
 function mevErr(t) {
   const e = $('mevErr');
   e.textContent = t;
@@ -2233,12 +2204,7 @@ function openMev(k, ke = k, ed) {
           x.textContent = _t('한 번 더');
           return;
         }
-        const [kind, i, key] = x.dataset.del.split(':');
-        if (kind === 'r') mrng.splice(+i, 1); /* 여러 날 일정은 전체가 지워짐 */
-        else if (mevs[key]) {
-          mevs[key].splice(+i, 1);
-          if (!mevs[key].length) delete mevs[key];
-        }
+        mevCut(x.dataset.del);
         save();
         renderMonth();
         drawMev();
@@ -2251,7 +2217,7 @@ function openMev(k, ke = k, ed) {
         if (x) openSheet(x);
         return;
       }
-      const ed = e.target.closest('.mevr[data-ed]'); /* 창 자체에도 data-ed가 있어서 목록 줄만 (전에는 저장 누름이 여기 걸려 저장이 안 됐음) */
+      const ed = e.target.closest('.mevr[data-ed]'); /* 창 자체에도 data-ed가 있어서 목록 줄만(아니면 저장 누름이 여기 걸림) */
       if (ed) {
         dg.dataset.ed = ed.dataset.ed;
         dg.dataset.fromList = '1';
@@ -2265,12 +2231,7 @@ function openMev(k, ke = k, ed) {
           del.textContent = _t('한 번 더');
           return;
         }
-        const [kind, i, key] = dg.dataset.ed.split(':');
-        if (kind === 'r') mrng.splice(+i, 1);
-        else if (mevs[key]) {
-          mevs[key].splice(+i, 1);
-          if (!mevs[key].length) delete mevs[key];
-        }
+        mevCut(dg.dataset.ed);
         save();
         renderMonth();
         mevDone(dg);
@@ -2343,21 +2304,18 @@ function openMev(k, ke = k, ed) {
   if (ed) dg.dataset.ed = ed;
   else delete dg.dataset.ed;
   drawMev();
-  const half = true; /* 그날 창은 아래쪽 절반만(2026-12-28 정함) */
-  dg.classList.add('half');
+  dg.classList.add('half'); /* 그날 창은 아래쪽 절반만 */
   if (!dg.open) {
     dg._y0 = scrollY;
-    if (half) {
-      /* 절반 창 높이: 화면의 49%(창 윗선이 화면 위에서 51%쯤). 작은 화면은 최소 280. 고른 칸은 mevSee가 창 위로 올림 */
-      document.documentElement.style.setProperty('--mh', `${Math.round(Math.max(280, layH() * 0.49))}px`);
-    }
+    /* 절반 창 높이: 화면의 49%(창 윗선이 화면 위에서 51%쯤). 작은 화면은 최소 280. 고른 칸은 mevSee가 창 위로 올림 */
+    document.documentElement.style.setProperty('--mh', `${Math.round(Math.max(280, layH() * 0.49))}px`);
   }
   if (!dg.open) dg.show(); /* 절반 창은 뒤 달력을 덮지 않음(다른 칸을 누를 수 있게) */
-  document.body.classList.toggle('mevhalf', half);
+  document.body.classList.add('mevhalf');
   mevMore(dg);
   /* 목록이 있으면 자판을 바로 띄우지 않음(목록이 가려짐). 절반 창은 손가락 기기에서 자판을 바로 띄우지 않음(적는 줄을 누르면 올라옴) */
-  if (!ed && !dg.querySelector('.mevl') && !(half && matchMedia('(pointer: coarse)').matches)) $('mevIn').focus({ preventScroll: half });
-  if (half) mevSee(k);
+  if (!ed && !dg.querySelector('.mevl') && !matchMedia('(pointer: coarse)').matches) $('mevIn').focus({ preventScroll: true });
+  mevSee(k);
   mevKb();
 }
 let mTapSel = null; /* 한 번 눌러 고른 칸 */
@@ -2575,21 +2533,7 @@ $('vClock').addEventListener('click', e => {
     openSlpSheet('top');
     return;
   }
-  const ck = e.target.closest('[data-ck]');
-  if (ck) {
-    const it = items.find(i => i.id === ck.dataset.ck);
-    if (it) {
-      it.done = !it.done;
-      save();
-      render();
-    }
-    return;
-  }
-  const o = e.target.closest('[data-id]');
-  if (o) {
-    const it = items.find(i => i.id === o.dataset.id);
-    if (it) openSheet(it);
-  }
+  tapItem(e);
 });
 $('vWeek').addEventListener('click', e => {
   const t = e.target.closest('button');
@@ -2597,9 +2541,7 @@ $('vWeek').addEventListener('click', e => {
   const ds = t.dataset;
   if (t.id === 'wvb') {
     wevOpen = !wevOpen;
-    try {
-      localStorage.setItem('daytl.wev', wevOpen ? '1' : '0');
-    } catch (_) {}
+    setPref('daytl.wev', wevOpen ? '1' : '0');
     render();
     return;
   }
