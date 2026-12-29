@@ -2257,12 +2257,15 @@ def t_kb_steady(b, url):
         bad = []
         for day, how in [(3, '칸'), (30, '칸'), (3, '추가'), (23, '추가'), (30, '추가'), (23, '날짜'), (30, '날짜'), (23, '저장')]:
             kb_sheet(a, day)
-            if how == '저장':  # 긴 일정을 고쳐 저장하면 그날 창으로 돌아옴
+            if how == '저장':  # 긴 일정을 고쳐 저장하면 창이 닫힘. 다시 열어 적기
                 a.pg.tap('.mevr')
                 a.pg.wait_for_timeout(150)
                 a.pg.fill('#mevE', '2026-11-27')
                 a.ev("document.querySelector('#mevSheet .trow .pri').click()")
-                a.pg.wait_for_timeout(200)
+                a.pg.wait_for_timeout(650)
+                if a.ev("$('mevSheet').open"):
+                    bad.append('저장 뒤 안 닫힘')
+                kb_sheet(a, day)
             if how in ('날짜', '저장'):  # 날짜 고르기를 닫자마자
                 a.pg.fill('#mevE', '2026-12-02')
             y0 = a.ev('scrollY')
@@ -2294,6 +2297,58 @@ def t_kb_steady(b, url):
         off = [v for v in L[L.index(min(L)):] if abs(v - end) > 2]
         r = [a.ev('__kb.n'), len(off), a.ev("__kb.see('#mevIn','#mevSheet .trow .pri')")]
         check(f'{name}: 화면이 밀려도 창이 안 튐', r[0] <= 2 and r[1] <= (30 if '사파리' in name else 3) and not r[2] and min(L) >= 0 and not a.errs, f'{r} {off[:10]} {a.errs}')
+        a.close()
+
+
+def t_month_saved(b, url):
+    print('[한달 그날 창: 고친 일정을 저장하면 닫힘]')
+    MR = [{'s': '2026-11-23', 'e': '2026-11-26', 't': '여행'}]
+    SAVE, OPEN = "document.querySelector('#mevSheet .trow .pri').click()", "$('mevSheet').open"
+    for name, w, h, kb in KB_PHONES:
+        ctx = b.new_context(viewport={'width': w, 'height': h}, screen={'width': w, 'height': 667 if h == 647 else 956 if h == 897 else 852}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+        a = App(b, url, {'mevs': {'2026-11-03': ['가', '나'], '2026-11-30': ['다']}, 'mrng': MR}, ctx=ctx, before=KB_SIM + f"__kb.mode='c';__kb.live({kb});")
+        a.pg.tap('[data-v=month]')
+        a.pg.wait_for_timeout(200)
+        pos = "[Math.round(scrollY),Math.round(document.querySelector('.mpp .mg').getBoundingClientRect().top),$('vMonth').style.transform]"
+        bad = []
+        # 자판 없이·자판이 뜬 채, 목록에서 들어온 고치기·달력 이름에서 바로 들어온 고치기, 하루·긴 일정
+        for day, typ, ed, nm in [(3, 0, '', '가1'), (3, 1, '', '가2'), (23, 1, '', '여행1'), (30, 1, '', '다1'), (30, 0, 'm:0:2026-11-30', '다2'), (30, 1, 'm:0:2026-11-30', '다3')]:
+            p0 = a.ev(pos)
+            if ed:
+                a.ev(f"openMev('2026-11-{day}','2026-11-{day}','{ed}')")
+                a.pg.wait_for_timeout(380)
+            else:
+                kb_sheet(a, day)
+                a.pg.tap('.mevr')
+                a.pg.wait_for_timeout(150)
+            if typ:
+                a.pg.tap('#mevIn')
+                a.pg.wait_for_timeout(900)
+            a.ev(f"$('mevIn').value='{nm}';__kb.n=0;__kb.rec();{SAVE}")
+            a.pg.wait_for_timeout(1300)
+            L = [v[0] for v in a.ev('(()=>{const L=__kb.log;__kb.log=null;return L})()')]
+            L = L[:next((i for i, v in enumerate(L) if i and v == 0), len(L))]  # 닫힌 뒤는 0
+            up = [(x, y) for x, y in zip(L, L[1:]) if y < x - 1]
+            p1 = a.ev(pos)
+            if a.ev(OPEN) or up or len(L) < 5 or p1[2] or abs(p1[0] - p0[0]) > 1 or abs(p1[1] - p0[1]) > 1 or a.ev('__kb.kb') or a.ev("document.body.classList.contains('mevhalf')") or nm not in json.dumps(a.saved(), ensure_ascii=False):
+                bad.append(f'{day}일 {typ} {ed} {a.ev(OPEN)} {up[:3]} {len(L)} {p0} {p1}')
+        check(f'{name}: 저장하면 창이 내려가며 닫히고 달력은 제자리, 자판이 떠 있어도 안 튐', not bad and not a.errs, f'{bad[:3]} {a.errs}')
+        # 추가·삭제·"목록"은 창이 그대로
+        kb_sheet(a, 3)
+        a.ev(f"$('mevIn').value='새것';{SAVE}")
+        a.pg.wait_for_timeout(400)
+        r = [a.ev(OPEN), a.ev("document.querySelectorAll('.mevr').length")]
+        a.pg.tap('.mevr')
+        a.pg.wait_for_timeout(100)
+        a.pg.tap('#mevBack')
+        a.pg.wait_for_timeout(400)
+        r += [a.ev(OPEN), a.ev("!!document.querySelector('.mevr')")]
+        a.pg.tap('.mevr')
+        a.pg.wait_for_timeout(100)
+        a.ev("$('mevDel').click();$('mevDel').click()")
+        a.pg.wait_for_timeout(400)
+        r += [a.ev(OPEN), a.ev("document.querySelectorAll('.mevr').length")]
+        check(f'{name}: 추가·목록으로·삭제 뒤에는 창이 그대로', r == [True, 3, True, True, True, 2] and not a.errs, f'{r} {a.errs}')
         a.close()
 
 
@@ -2737,7 +2792,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_dump_drag]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_dump_drag]:
             try:
                 t(b, url)
             except Exception as e:

@@ -2293,7 +2293,7 @@ function openMev(k, ke = k, ed) {
         }
         save();
         renderMonth();
-        mevDone(dg);
+        mevDone(dg, true);
         return;
       }
       if (a < b) {
@@ -2470,9 +2470,9 @@ document.addEventListener(
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') mevHalfClose();
 });
-/* 저장·삭제 뒤: 목록에서 들어왔으면 목록으로, 아니면 닫기 */
-function mevDone(dg) {
-  const back = dg.dataset.fromList;
+/* 고친 것을 저장하면(end) 바로 닫기. 지운 뒤에는 목록에서 들어왔으면 목록으로, 아니면 닫기 */
+function mevDone(dg, end) {
+  const back = !end && dg.dataset.fromList;
   delete dg.dataset.ed;
   delete dg.dataset.fromList;
   if (back) drawMev();
