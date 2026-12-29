@@ -294,7 +294,8 @@ const cleanItem = i => {
   if (i.type === 'td' && i.ord != null && Number.isFinite(+i.ord)) o.ord = Math.max(0, Math.min(999, Math.round(+i.ord))); /* 주간·한달에서 끌어 바꾼 할 일 순서(그날 안) */
   return o;
 };
-/* 쿼터 캘린더 점 색 번호(0~9, 색은 js/quarter.js QC_COL). 한 번 정해지면 항목에 저장돼 안 바뀜.
+/* 쿼터 캘린더 항목의 색 번호(0~9). 화면은 모두 검정이라 안 그리지만, 저장·백업 모양을 그대로 두려고 남김.
+   한 번 정해지면 항목에 저장돼 안 바뀜.
    번호가 없는 항목만 채움: 그 해에 가장 적게 쓴 번호 중 앞 번호(안 쓴 번호가 있으면 그것) */
 const tintOk = c => Number.isInteger(c) && c >= 0 && c < 10;
 const qcTint = L => {
@@ -348,7 +349,7 @@ const cleanAll = o => {
     mrng: arr(o.mrng)
       .filter(r => r && DRE.test(r.s) && DRE.test(r.e) && r.s < r.e && S(r.t, 40))
       .map(r => ({ s: r.s, e: r.e, t: S(r.t, 40) })),
-    /* 쿼터 캘린더(js/quarter.js): 이름(14자)·시작·마감(없으면 빈 글)·메모(80자, 여러 줄)·반복(r: 몇 달마다, 반복할 때만 있음)·점 색(c: 0~9). 적을 때는 한 해 12개까지 */
+    /* 쿼터 캘린더(js/quarter.js): 이름(14자)·시작·마감(없으면 빈 글)·메모(80자, 여러 줄)·반복(r: 몇 달마다, 반복할 때만 있음)·색 번호(c: 0~9). 적을 때는 한 해 12개까지 */
     qcal: arr(o.qcal)
       .filter(x => x && S(x.id) && DRE.test(x.s) && S(x.n, 14).trim())
       .map(x => ({

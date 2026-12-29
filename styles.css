@@ -5981,12 +5981,12 @@ body.mevhalf {
   box-sizing: border-box;
   width: 6.5px;
   height: 6.5px;
-  border: 1.5px solid currentColor; /* 점 색은 항목마다(js/quarter.js QC_COL) */
+  border: 1.5px solid var(--ink);
   border-radius: 50%;
   background: var(--paper);
 }
 .qw .qd.on {
-  background: currentColor;
+  background: var(--ink);
 }
 .qw .qd.rp {
   width: 5.5px;
@@ -6171,6 +6171,7 @@ body.mevhalf {
   width: 6px;
   height: 6px;
   border-radius: 50%;
+  background: var(--ink);
 }
 .ql time {
   flex: 0 0 46px;
@@ -6233,7 +6234,7 @@ body.mevhalf {
   box-sizing: border-box;
   width: 12px;
   height: 12px;
-  border: 1.2px solid currentColor;
+  border: 1.2px solid var(--ink);
   border-radius: 50%;
   pointer-events: none;
 }

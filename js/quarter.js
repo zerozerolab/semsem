@@ -1,21 +1,19 @@
 /* semsem — 쿼터 캘린더: 한 해를 분기로 보는 창
    여는 곳: 한달 화면의 큰 제목 "○년 ○월"(#qcMid). 한달 위로 뜨고, 닫으면 보던 달 그대로
    첫 쪽 = 1~12월 세로 축에 항목마다 세로선(빈 점 = 시작, 꽉 찬 점 = 마감), 옆으로 넘기면 분기 네 쪽
-   반복하는 항목은 선 대신 점선에 꽉 찬 점 여러 개. 점 색은 적을 때 항목마다 하나씩 정해져 저장되고(c), 선과 글씨는 검정
-   데이터: qcal(js/core.js) = [{ id, n 이름, s 시작, e 마감(없으면 ''), m 메모, r 몇 달마다(반복할 때만), c 점 색 번호 }]. 시작한 날의 해에 속함.
+   반복하는 항목은 선 대신 점선에 꽉 찬 점 여러 개. 점·선·글씨 모두 검정
+   데이터: qcal(js/core.js) = [{ id, n 이름, s 시작, e 마감(없으면 ''), m 메모, r 몇 달마다(반복할 때만), c 색 번호(지금은 안 그림) }]. 시작한 날의 해에 속함.
      일정·할 일과 따로 저장되고, 하루·주간·한달 달력이나 그 영수증에는 안 나옴. 이 창의 영수증은 js/print.js(rcYear) */
 const QC_MAX = 12 /* 한 해에 적을 수 있는 개수. 백업을 합쳐 넘친 것은 그대로 보여 주고 더 적기만 막음 */,
   QC_N = 14 /* 이름 글자 수 */,
   QC_TOP = 7.6 /* 세로 축: 1월 1일 자리(%) */,
-  QC_LEN = 91.4 /* 1월 1일~12월 31일 길이(%) */,
-  QC_COL = '#D85A30 #1D9E75 #378ADD #7F77DD #EF9F27 #97C459 #D4537E #B07CC6 #5BA88F #E06A8B'.split(' '); /* 점 색 */
+  QC_LEN = 91.4; /* 1월 1일~12월 31일 길이(%) */
 let qcY = 0 /* 보는 해 */,
   qcPg = 0 /* 보는 쪽: 0 한 해, 1~4 분기 */,
   qcSel = '' /* 말풍선이 떠 있는 점: 항목|날짜 */,
   qcEd = null; /* 고치는 항목(null이면 새 항목) */
 const qcList = () => qcal.filter(x => x.s.slice(0, 4) === String(qcY)),
   qcMd = d => `${+d.slice(5, 7)}/${+d.slice(8)}`,
-  qcCol = x => QC_COL[x.c],
   /* 반복하는 날들: 시작한 날부터 r달마다 마감(없으면 12월 31일)까지. 없는 날짜(2월 31일)는 그달 마지막 날 */
   qcDots = x => {
     const [y, m, d] = x.s.split('-').map(Number),
@@ -84,7 +82,7 @@ function qcYear(L) {
       const ds = x.r ? qcDots(x) : x.e ? [x.s, x.e] : [x.s],
         a = qcPos(ds[0]),
         b = qcPos(ds[ds.length - 1]);
-      return `<div class="qln" style="color:${qcCol(x)}">${
+      return `<div class="qln">${
         b > a ? `<i class="qb${x.r ? ' rp' : ''}" style="top:${a}%;height:${(b - a).toFixed(2)}%"></i>` : ''
       }${ds.map((d, i) => dot(d, x.r ? ' on rp' : i || !x.e ? ' on' : '')).join('')}<span class="qnv" data-q="${esc(x.id)}" data-d="${x.s}" aria-hidden="true" style="top:calc(${a}% + 3px)">${qcTall(x.n)}</span>${ds.map(d => hit(x, d)).join('')}</div>`;
     };
@@ -115,7 +113,7 @@ function qcQuarter(q, L) {
           a + [...x.n].reduce((n, c) => n + (c > '\u2e80' ? 11 : 7.5), 0) / 2.84 > 100
             ? 'right:0;text-align:right'
             : `left:${a}%`;
-      return `<div class="qr" style="color:${qcCol(x)}">${
+      return `<div class="qr">${
         x.r || !x.e ? '' : `<i class="qb" style="left:${a}%;width:${(b - a).toFixed(2)}%"></i>`
       }${!x.r && x.e && x.s >= qs ? `<i class="qd" style="left:${a}%"></i>` : ''}${ds
         .map(
@@ -131,7 +129,7 @@ function qcQuarter(q, L) {
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(
       ([d, x]) =>
-        `<button type="button" data-qe="${esc(x.id)}"><i style="background:${qcCol(x)}"></i><time>${qcMd(d)}</time><span>${esc(x.n)}${x.m ? `<small>${esc(x.m)}</small>` : ''}</span></button>`
+        `<button type="button" data-qe="${esc(x.id)}"><i></i><time>${qcMd(d)}</time><span>${esc(x.n)}${x.m ? `<small>${esc(x.m)}</small>` : ''}</span></button>`
     )
     .join('');
   const at = m => X(`${qcY}-${p2(m)}-01`);
@@ -325,8 +323,7 @@ function qcTap(x, el) {
   qcPop.style.left = `${cl(left, 10, innerWidth - w - 10)}px`;
   qcPop.style.top = `${top}px`;
   qcRing.hidden = row;
-  /* 누른 표시: 점 옆, 말풍선 쪽에 같은 색 동그라미. 왼쪽이면 이름을 비켜서 */
-  qcRing.style.color = qcCol(x);
+  /* 누른 표시: 점 옆, 말풍선 쪽에 동그라미. 왼쪽이면 이름을 비켜서 */
   qcRing.style.left = `${cx + (side > 0 ? 11 : -29)}px`;
   qcRing.style.top = `${cy - 6}px`;
 }

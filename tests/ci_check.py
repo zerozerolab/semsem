@@ -756,7 +756,7 @@ def t_quarter_tap(b, url):
 
 
 def t_quarter_repeat(b, url):
-    print('[쿼터 캘린더: 반복 · 점 색 · 며칠째]')
+    print('[쿼터 캘린더: 반복 · 검은 점 · 며칠째]')
     a = App(b, url, {'items': [], 'qcal': []})
     qopen(a, '2026-06-05')
 
@@ -786,8 +786,14 @@ def t_quarter_repeat(b, url):
     n = a.ev("[...qcW.querySelectorAll('.qpp')].slice(1).map(p=>[...p.querySelectorAll('.ql time')].map(t=>t.textContent))")
     check('분기 화면과 마감 목록에 반복하는 날이 다 나옴', n == [['1/31', '2/28', '3/15', '3/31'], ['4/1', '4/30', '5/31'], ['7/7'], []], str(n))
     a.ev("qcal=[...Array(12)].map((_,i)=>({id:'c'+i,n:'색'+i,s:'2026-03-0'+(1+i%9),e:'2026-08-20',m:'',c:i%10}));save();qcRender()")
-    c = a.ev("[...qcW.querySelectorAll('.qln')].map(l=>[...l.querySelectorAll('.qd,.qb,.qnv')].map(e=>getComputedStyle(e)[e.matches('.qd')?'borderColor':e.matches('.qb')?'backgroundColor':'color']))")
-    check('점 색은 열 가지, 선과 이름은 모두 검정', len({x[1] for x in c}) == 10 and c[0][1] == c[10][1] and {x[0] for x in c} | {x[3] for x in c} == {'rgb(0, 0, 0)'}, str(c[0]))
+    a.ev("qcal[3].r=3;qcal[4].e='';save();qcRender()")
+    a.pg.locator('.qln').first.locator('.qh').first.click()
+    c = a.ev('''()=>{const g=e=>getComputedStyle(e),bad=[],n={};const put=(k,v)=>{n[k]=(n[k]||0)+1;if(v!=='rgb(0, 0, 0)')bad.push([k,v])};
+      qcW.querySelectorAll('.qd').forEach(e=>{put('점',g(e).borderTopColor);if(e.classList.contains('on'))put('꽉 찬 점',g(e).backgroundColor);else if(g(e).backgroundColor!=='rgb(255, 255, 255)')bad.push(['빈 점',g(e).backgroundColor])});
+      qcW.querySelectorAll('.qb:not(.rp)').forEach(e=>put('선',g(e).backgroundColor));qcW.querySelectorAll('.qnv,.qr button,.ql span').forEach(e=>put('이름',g(e).color));
+      qcW.querySelectorAll('.ql i').forEach(e=>put('목록 점',g(e).backgroundColor));put('누른 표시',qcRing.hidden?'':g(qcRing).borderTopColor);return [bad,Object.keys(n).length]}''')
+    check('색 번호가 달라도 점·선·이름·마감 목록·누른 표시가 모두 검정, 빈 점은 속이 흰색', c == [[], 6], str(c))
+    a.ev('qcHide()')
     when = a.ev("[['11-26','12-02'],['11-29','12-01'],['11-20','11-27'],['11-30','12-04']].map(([s,e])=>qcWhen({s:'2026-'+s,e:'2026-'+e}))")
     check('하고 있는 것은 며칠째, 시작 전이거나 끝난 것은 시작 – 마감', when == ['11/26 시작 · 4일째', '11/29 시작 · 1일째', '11/20 – 11/27', '11/30 – 12/4'], str(when))
     a.close()
@@ -817,7 +823,7 @@ def t_quarter_repeat(b, url):
 
 
 def t_quarter_color(b, url):
-    print('[쿼터 캘린더: 점 색은 항목마다 그대로]')
+    print('[쿼터 캘린더: 색 번호는 항목마다 그대로(화면은 검정)]')
     cs = lambda L: {x['n']: x.get('c') for x in L}
     a = App(b, url, {'items': []})
     qopen(a)
@@ -826,8 +832,8 @@ def t_quarter_color(b, url):
         qform(a, f'항목 {i}', f'2026-{i + 1:02d}-03')
     got = cs(a.saved()['qcal'])
     check('적을 때 안 쓴 색부터, 열 가지를 다 쓰면 다시 앞에서', [got[f'항목 {i}'] for i in range(12)] == [*range(10), 0, 1], str(got))
-    shown = lambda: a.ev("Object.fromEntries([...document.querySelectorAll('.qln')].map(l=>[l.querySelector('.qh').getAttribute('aria-label').split(' ').slice(0,2).join(' '),getComputedStyle(l.querySelector('.qd')).borderTopColor]))")
-    was = shown()
+    shown = lambda: a.ev("[...new Set([...qcW.querySelectorAll('.qd')].map(d=>getComputedStyle(d).borderTopColor))].join()")
+    check('색 번호가 열 가지여도 점은 모두 검정', shown() == 'rgb(0, 0, 0)', shown())
 
     def edit(name):
         a.pg.click(f'.qh[aria-label^="{name} "]')
@@ -838,12 +844,12 @@ def t_quarter_color(b, url):
     a.pg.click('#qcDel')
     a.pg.click('#qcDel')
     a.pg.wait_for_timeout(120)
-    del was['항목 4'], got['항목 4']
-    check('가운데 것을 지워도 나머지 색은 화면·저장 모두 그대로', shown() == was and cs(a.saved()['qcal']) == got, str(cs(a.saved()['qcal'])))
+    del got['항목 4']
+    check('가운데 것을 지워도 나머지 번호는 그대로', cs(a.saved()['qcal']) == got, str(cs(a.saved()['qcal'])))
     edit('항목 6')
     a.pg.click('#qcForm [data-r="3"]')
     qform(a, '항목 6', '2026-01-20', '2026-11-30', '고침')
-    check('날짜·반복·메모를 고쳐도 색 그대로', cs(a.saved()['qcal']) == got and shown() == was)
+    check('날짜·반복·메모를 고쳐도 번호 그대로', cs(a.saved()['qcal']) == got and shown() == 'rgb(0, 0, 0)')
     a.pg.click('#qcAdd')
     qform(a, '새 것', '2026-05-05')
     got['새 것'] = 4
@@ -856,7 +862,7 @@ def t_quarter_color(b, url):
     a.pg.click('#qcAdd')
     qform(a, '다음 해', '2027-02-02')
     check('해마다 첫 색부터', cs(a.saved()['qcal'])['다음 해'] == 0)
-    check('점 색 시험 중 오류 없음', not a.errs, '; '.join(a.errs))
+    check('색 번호 시험 중 오류 없음', not a.errs, '; '.join(a.errs))
     a.close()
 
     # 번호가 없거나 이상한 항목
@@ -900,7 +906,7 @@ def t_quarter_color(b, url):
     x.pg.wait_for_timeout(900)
     x.ev('save()')
     check('다른 탭이 색 번호 없이 저장해도 알던 색 그대로', cs(x.ev('qcal')) == {'항목 2': 2, '고침': 3} == cs(x.saved()['qcal']) and x.saved()['dmemos'] == {D1: '옛 탭'}, str(x.saved()['qcal']))
-    check('점 색 여러 탭 시험 중 오류 없음', not x.errs + y.errs, '; '.join(x.errs + y.errs))
+    check('색 번호 여러 탭 시험 중 오류 없음', not x.errs + y.errs, '; '.join(x.errs + y.errs))
     x.close()
 
 
