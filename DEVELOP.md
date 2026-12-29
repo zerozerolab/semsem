@@ -70,7 +70,7 @@ python3 tests/golden.py . --check /tmp/before.json
 
 ## 올리기
 
-1. `sw.js`의 `CACHE` 숫자를 하나 올림(`semsem-v39` → `semsem-v40`). 안 올리면 쓰던 기기에 옛 파일이 섞일 수 있음.
+1. `sw.js`의 `CACHE` 숫자를 하나 올림(`semsem-v40` → `semsem-v41`). 안 올리면 쓰던 기기에 옛 파일이 섞일 수 있음.
 2. 앱 파일을 더하거나 뺐으면 `sw.js`의 `FILES`와 `index.html`도 고침.
 3. 동작을 바꿨으면 FEATURES.md도 고침.
 4. 시험을 모두 통과하면 `main`에 올림. 다음에 앱을 열 때 새 버전이 됨.

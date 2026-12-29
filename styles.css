@@ -3985,6 +3985,24 @@ html[lang='ja'] .calG li {
   user-select: none;
   -webkit-touch-callout: none;
 }
+/* 앞뒤 달 자리에 걸친 긴 일정 위에 얹는 안 보이는 버튼 */
+.mc.xo {
+  cursor: pointer; /* 버튼 위아래도 누를 수 있는 곳으로 */
+}
+.mout {
+  z-index: 2;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 /* 고른 칸: 숫자 줄 오른쪽 끝에 작고 연한 + (한 번 더 누르면 적기) */
 .fr-r2.gr-pp .mwk .mc {
   position: relative;

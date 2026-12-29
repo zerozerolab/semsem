@@ -2352,6 +2352,112 @@ def t_month_saved(b, url):
         a.close()
 
 
+def t_month_out(b, url):
+    print('[한달: 지난달·다음 달 자리에 걸친 긴 일정 누르기]')
+    # 11월 첫 주는 10/26~31이, 마지막 주는 12/1~6이 앞뒤 달 자리
+    MR = [{'s': '2026-10-20', 'e': '2026-10-30', 't': '여행'}, {'s': '2026-10-28', 'e': '2026-11-03', 't': '방 정리'},
+          {'s': '2026-11-30', 'e': '2026-12-08', 't': '수영'}, {'s': '2026-12-02', 'e': '2026-12-04', 't': '전시'}, {'s': '2026-12-02', 'e': '2026-12-05', 't': '캠핑'}, {'s': '2026-12-03', 'e': '2026-12-04', 't': '김장'}]
+    st = {'mevs': {'2026-11-01': ['약속'], '2026-11-30': ['장보기']}, 'mrng': MR}
+    # 앞뒤 달 날짜 k의 가로 가운데에서, 그날 보이는 테두리(이름)와 칸 자리
+    AT = """(k=>{const V=document.querySelector('.mpp:not(.pg2)'),c=V.querySelector(`.mc[data-x="${k}"]`),w=c.closest('.mwk'),r=c.getBoundingClientRect(),x=r.left+r.width/2,W=w.getBoundingClientRect(),
+      m=[...w.querySelectorAll('.mmo')].map(e=>e.getBoundingClientRect()).find(q=>x>=q.left&&x<=q.right);
+      return {x,top:W.top,bot:W.bottom,more:m?(m.top+m.bottom)/2:0,L:[...w.querySelectorAll('.mbar.sp')].map(e=>{const q=e.getBoundingClientRect();return {t:e.dataset.t,l:q.left-2,r:q.right+2,a:q.top,b:q.bottom}}).filter(q=>x>=q.l&&x<=q.r)}})('%s')"""
+    NOWK = "[sel,document.querySelector('#hTitle,.hd h1')?.textContent,[...document.querySelectorAll('.mpp:not(.pg2) .mc.on')].map(e=>e.dataset.go).join()]"
+    WIN = "(()=>{const d=$('mevSheet');return d?.open?[d.dataset.ed||'',$('mevIn')?.value]:null})()"
+    for name, w, h, kb in KB_PHONES:
+        for lang in ('ko', 'en', 'ja') if name == KB_PHONES[0][0] else ('ko',):
+            ctx = b.new_context(viewport={'width': w, 'height': h}, screen={'width': w, 'height': 667 if h == 647 else 956 if h == 897 else 852}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+            a = App(b, url, st, ctx=ctx, before=KB_SIM + f"__kb.mode='c';__kb.live({kb});" + f"localStorage.setItem('semsem.lang','{lang}');")
+            a.pg.tap('[data-v=month]')
+            a.pg.wait_for_timeout(250)
+            bad, n, was = [], 0, a.ev(NOWK)
+            for k in ('2026-10-26', '2026-10-28', '2026-10-31', '2026-12-01', '2026-12-02', '2026-12-04', '2026-12-05', '2026-12-06'):
+                q = a.ev(AT % k)
+                ys = [(q['top'] + 2, None), (q['bot'] - 12, None)] + [((v['a'] + v['b']) / 2, v['t']) for v in q['L']] + ([(q['more'], '')] if q['more'] else [])
+                for y, want in ys:
+                    if want is None:  # 넓힌 자리: 위아래 15px까지 가장 가까운 것, 멀면 아무 일도 없음
+                        d = sorted((max(v['a'] - y, y - v['b'], 0), v['t']) for v in q['L'])
+                        if d and 13 < d[0][0] < 18 or q['more'] and abs(q['more'] - y) < 7:
+                            continue
+                        want = d[0][1] if d and d[0][0] <= 15 else ''
+                    a.pg.touchscreen.tap(q['x'], y)
+                    a.pg.wait_for_timeout(60)
+                    got, n = a.ev(WIN), n + 1
+                    ok = got is None if not want else got and got[1] == want and MR[int(got[0][2:])]['t'] == want
+                    if not ok or a.ev(NOWK) != was:
+                        bad.append(f'{k} {y:.0f} {want!r} {got} {a.ev(NOWK)}')
+                    if got:
+                        a.pg.wait_for_timeout(320)
+                        a.ev("$('mevSheet').close()")
+                        a.pg.wait_for_timeout(700)
+            lab = a.ev("[...document.querySelectorAll('.mout')].map(e=>[e.getAttribute('aria-label'),e.dataset.ed,getComputedStyle(e).backgroundColor,e.closest('.pg2')?1:0])")
+            check(f'{name} {lang}: 누른 줄의 일정 고치기 창이 뜨고, 빈 곳은 그대로, 고른 날과 달도 그대로', not bad and n > 20 and not a.errs, f'{n} {bad[:4]} {a.errs}')
+            check(f'{name} {lang}: 화면 읽기 이름', len(lab) == 5 and all(MR[int(e[2:])]['t'] in t and len(t) > len(MR[int(e[2:])]['t']) + 8 and c == 'rgba(0, 0, 0, 0)' and not p for t, e, c, p in lab), f'{lab}')
+            if lang != 'ko':
+                a.close()
+                continue
+            # 자판·저장: 창은 한 번에 자리 잡고(작은 화면에서 줄이 많은 주는 자판 높이가 잡힐 때 12px 안에서 한 번 더 맞춤), 누른 주는 창 위에 보이고, 저장하면 닫힘
+            bad = []
+            for k, nm in (('2026-10-26', '여행'), ('2026-12-06', '수영'), ('2026-12-01', '수영')):
+                y0 = a.ev('scrollY')
+                q = a.ev(AT % k)
+                v = next(v for v in q['L'] if v['t'] == nm)
+                a.pg.touchscreen.tap(q['x'], (v['a'] + v['b']) / 2)
+                a.pg.wait_for_timeout(700)
+                row = f"""(()=>{{const r=__kb.at(document.querySelector('.mpp:not(.pg2) .mc[data-x="{k}"]').closest('.mwk')),t=__kb.at('#mevSheet').t;return r.t>=0&&r.b<=t+1}})()"""
+                r0 = a.ev(row)
+                a.ev('__kb.n=0;__kb.rec()')
+                a.pg.tap('#mevIn')
+                a.pg.wait_for_timeout(1500)
+                L = a.ev('(()=>{const L=__kb.log;__kb.log=null;return L})()')
+                seq = [x for i, x in enumerate(L) if not i or x != L[i - 1]]
+                r1, see = a.ev(row), a.ev("__kb.see('#mevIn','#mevSheet .trow .pri')")
+                a.ev("document.querySelector('#mevSheet .trow .pri').click()")
+                a.pg.wait_for_timeout(1300)
+                if not r0 or not r1 or see or len(seq) > (3 if '사파리' in name or abs(seq[-1][0] - seq[1][0]) <= 12 else 2) or a.ev("$('mevSheet').open") or abs(a.ev('scrollY') - y0) > 1 or a.ev("$('vMonth').style.transform") or a.ev(NOWK) != was:
+                    bad.append(f'{k} {r0} {r1} {see} {seq[:5]} {y0}->{a.ev("scrollY")}')
+            check(f'{name}: 자판이 떠도 창은 한 번에 자리 잡고 저장하면 닫힘', not bad and a.saved()['mrng'] == MR and not a.errs, f'{bad} {a.errs}')
+            a.close()
+    # 마우스·자판: 이번 달 칸은 전처럼, 꾹 눌러 끌기·Enter
+    a = App(b, url, st)
+    a.pg.click('[data-v=month]')
+    a.pg.wait_for_timeout(200)
+    q = a.ev(AT % '2026-10-28')
+    y = (q['L'][0]['a'] + q['L'][0]['b']) / 2
+    r, was = [], a.saved()
+    for dx, dy, hold in ((90, 0, 0), (30, 0, 0), (0, 60, 0), (90, 60, 400)):
+        a.pg.mouse.move(q['x'], y)
+        a.pg.mouse.down()
+        a.pg.wait_for_timeout(hold + 20)
+        a.pg.mouse.move(q['x'] + dx, y + dy, steps=4)
+        a.pg.mouse.up()
+        a.pg.wait_for_timeout(120)
+        r.append(a.ev(WIN))
+    check('앞뒤 달 자리에서 누른 채 움직이면 창이 안 뜨고 일정도 그대로', r == [None] * 4 and a.saved() == was, f'{r}')
+    c = a.ev("""(()=>{const r=document.querySelector('.mpp:not(.pg2) .mc[data-go="2026-11-01"]').getBoundingClientRect(),m=[...document.querySelectorAll('.mpp:not(.pg2) .mbar.sp')].find(e=>e.dataset.t==='방 정리').getBoundingClientRect();return [r.left+r.width/2,(m.top+m.bottom)/2]})()""")
+    a.pg.mouse.click(*c)
+    a.pg.wait_for_timeout(100)
+    r = [a.ev(WIN), a.ev('sel')]
+    a.pg.mouse.click(*c)
+    a.pg.wait_for_timeout(400)
+    r += [a.ev("$('mevSheet').open"), a.ev("$('mevSheet').dataset.ed||''")]
+    check('이번 달 칸 위의 같은 일정은 전처럼(한 번은 고르기, 한 번 더는 그날 창)', r == [None, '2026-11-01', True, ''], f'{r}')
+    a.pg.mouse.click(q['x'], y)  # 그날 창이 떠 있을 때 누르면 그 자리에서 고치기로 바뀜
+    a.pg.wait_for_timeout(100)
+    r = [a.ev(WIN)]
+    a.ev("$('mevSheet').close()")
+    a.pg.wait_for_timeout(600)
+    a.ev("document.querySelector('.mout').focus()")
+    a.pg.keyboard.press('Enter')
+    a.pg.wait_for_timeout(400)
+    r.append(a.ev(WIN))
+    check('창이 떠 있을 때도, 자판 Enter로도 그 일정 고치기', bool(r[0]) and r[0][1] == q['L'][0]['t'] and bool(r[1]) and r[1][1] == '여행' and not a.errs, f'{r} {a.errs}')
+    a.ev("$('mevDel').click();$('mevDel').click()")
+    a.pg.wait_for_timeout(500)
+    check('거기서 지우면 그 일정만 지워지고 창이 닫힘', a.saved()['mrng'] == MR[1:] and not a.ev("$('mevSheet').open"), f"{a.saved()['mrng']}")
+    a.close()
+
+
 def t_month_move(b, url):
     print('[한달에서 "한달에 표시" 일정 옮기기]')
     TO = '2026-11-25'
@@ -2439,8 +2545,16 @@ MID_JS = """async ([png,pg,Z])=>{const im=new Image();im.src='data:image/png;bas
 const x=cv.getContext('2d');x.drawImage(im,0,0);const P=document.querySelectorAll('.mpp')[pg];
 const ink=(r,a,b)=>{const X=Math.max(0,Math.round((r.left-a)*Z)),w=Math.round((r.right+b)*Z)-X,h=Math.round(r.height*Z),d=x.getImageData(X,Math.round(r.top*Z),w,h).data;let lo=1e9,hi=-1;
 for(let i=0;i<w*h;i++)if(d[i*4]<110){const c=i%w;lo=Math.min(lo,c);hi=Math.max(hi,c)}return[(lo+X)/Z,(hi+1+X)/Z]},B=e=>e.getBoundingClientRect(),mid=(e,a,b)=>{const k=ink(B(e),a,b);return(k[0]+k[1])/2};
-if(!pg){const C=[...P.querySelectorAll('.mwk')[0].children].slice(0,7).map(e=>B(e).left),R=[];const add=(k,e,i)=>{const g=document.createRange();g.selectNodeContents(e);R.push([k+' '+e.textContent,+(ink(g.getClientRects()[0],1.5,1)[0]-C[i]-4.4).toFixed(2)])};
-[...P.querySelectorAll('.mh span')].forEach((e,i)=>add('요일',e,i));P.querySelectorAll('.mc:not(.x):not(.today) .md').forEach(e=>add('숫자',e,parseInt(e.closest('.mc').style.gridColumnStart)-1));P.querySelectorAll('.mbar.m1').forEach(e=>add('이름',e,+e.dataset.c));P.querySelectorAll('.mbar.sp i').forEach(e=>e.textContent&&add('긴',e,+e.parentNode.dataset.c));return R}
+if(!pg){/* 첫 쪽: 그려진 점으로 잼. 한 자리 = 가운데가 요일 가운데, 두 자리 = 앞이 2~9 앞의 평균, 이름 = 앞이 그날 숫자 앞에서 눈맞춤만큼 왼쪽 */
+const at=e=>{const g=document.createRange();g.selectNodeContents(e);return ink(g.getClientRects()[0],1.5,1)},R=[],N={},H=[...P.querySelectorAll('.mh span')].map(at),C=[...P.querySelectorAll('.mwk')[0].children].slice(0,7).map(e=>B(e).left);
+H.forEach((h,i)=>R.push(['요일'+i,+(h[0]-C[i]-4.4).toFixed(2)]));
+const D=[...P.querySelectorAll('.mc:not(.x)')].map(c=>{const i=parseInt(c.style.gridColumnStart)-1,n=c.querySelector('.md'),k=at(n);N[c.closest('.mwk').offsetTop+'/'+i]=k[0];return{t:n.textContent,k,m:(H[i][0]+H[i][1])/2}});
+const W=D.filter(d=>+d.t>1&&+d.t<10),w=W.reduce((a,d)=>a+d.k[1]-d.k[0],0)/W.length;
+D.forEach(d=>R.push(['숫자 '+d.t,+(d.t<10?(d.k[0]+d.k[1])/2-d.m:d.k[0]-(d.m-w/2)).toFixed(2)]));
+/* 눈맞춤: 첫 글자를 크게 그려 15%·20% 넘게 칠해진 첫 줄까지의 평균 × 0.6 */
+const eye=(ch,f)=>{const v=document.createElement('canvas');v.width=v.height=600;const q=v.getContext('2d');q.font=`${f.fontWeight} 300px ${f.fontFamily}`;q.fillText(ch,100,400);const d=q.getImageData(0,0,600,600).data,n=Array(600).fill(0);let a=600,t=600,b=0;for(let i=0;i<360000;i++)if(d[i*4+3]>127){const X=i%600,Y=i/600|0;n[X]++;a=Math.min(a,X);t=Math.min(t,Y);b=Math.max(b,Y)}
+const g=u=>Math.min((n.findIndex(c=>c>(b-t+1)*u)-a)/300,.143);return .3*(g(.15)+g(.2))*parseFloat(f.fontSize)};
+P.querySelectorAll('.mbar.m1,.mbar.sp i').forEach(e=>{if(!e.textContent)return;const m=e.closest('.mbar'),k=at(e)[0],to=N[m.closest('.mwk').offsetTop+'/'+m.dataset.c];R.push(['이름 '+e.textContent,to==null?+(k-C[+m.dataset.c]-4.4+eye(e.textContent[0],getComputedStyle(e))).toFixed(2):+(k-to+eye([...e.textContent][0],getComputedStyle(e))).toFixed(2)])});return R}
 const H=[...P.querySelectorAll('.mh span')].map(e=>mid(e,2,-1));
 return[...P.querySelectorAll('.mc:not(.x)')].map(c=>{const n=c.querySelector('.md');return[n.textContent,+(mid(n,5,5)-H[parseInt(c.style.gridColumnStart)-1]).toFixed(2)]})}"""
 
@@ -2601,7 +2715,7 @@ def t_month_mid(b, url):
     for lang in ('ko', 'en', 'ja'):
         bad = []
         for w in (320, 375, 393, 430):
-            ctx = b.new_context(viewport={'width': w, 'height': 850}, device_scale_factor=3, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+            ctx = b.new_context(viewport={'width': w, 'height': 850}, device_scale_factor=6, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
             a = App(b, url, st0, ctx=ctx, before=f"try{{localStorage.setItem('semsem.lang','{lang}')}}catch(e){{}}")
             a.pg.tap('[data-v=month]')
             for pg in (0, 1):
@@ -2609,10 +2723,10 @@ def t_month_mid(b, url):
                 a.pg.wait_for_timeout(420)
                 st = a.pg.add_style_tag(content=MID_CSS)
                 a.pg.wait_for_timeout(120)
-                r = a.pg.evaluate(MID_JS, [base64.b64encode(a.pg.screenshot()).decode(), pg, 3])
+                r = a.pg.evaluate(MID_JS, [base64.b64encode(a.pg.screenshot()).decode(), pg, 6])
                 st.evaluate('e=>e.remove()')
-                off = [x for x in r if not abs(x[1]) <= 0.6]  # 0.5 안이 기준, 3배 화면의 한 점(0.33)만큼 잰 값이 흔들림
-                if off or len(r) != (30 if pg else 7 + 29 + len(nm) + 2):
+                off = [x for x in r if not abs(x[1]) <= (0.6 if pg else 0.3)]  # 6배 화면의 한 점은 0.17
+                if off or len(r) != (30 if pg else 7 + 30 + len(nm) + 2):
                     bad.append(f'{w} {pg + 1}쪽 {len(r)} {off[:4]}')
                 if not pg:
                     # 긴 일정: 테두리는 달력 왼쪽 선 안, 이름은 테두리에 안 닿고, 오른쪽 끝은 옆 칸 이름·테두리와 떨어짐. 오늘 원도 달력 선 안
@@ -2621,10 +2735,14 @@ def t_month_mid(b, url):
                     cut = a.ev("[...document.querySelectorAll('.mpp:not(.pg2) .mbar.m1')].map(e=>e.textContent)")
                     if not set(nm.values()) - {'전시 보기', '학교 모임', '1월 계획'} <= set(cut):
                         bad.append(f'{w} 이름 잘림 {cut}')
-                    if g['n'] != 2 or g['l'] < 0 or g['t'] < 3 or g['r'] < 1.9 or g['o'] < -0.05:
+                    # 꽉 찬 이름도 그 칸 오른쪽 끝을 안 넘음(요일이 넓은 영어는 숫자와 이름이 안쪽에서 시작)
+                    ov = a.ev("""['가나다라마바사','Appointment','Movie night','책 반납하고 오기'].map(t=>{mevs={};for(let d=1;d<31;d++)mevs['2026-11-'+String(d).padStart(2,'0')]=[t];renderMonth();return Math.max(...[...document.querySelectorAll('.mpp:not(.pg2) .mbar.m1')].map(e=>{const g=document.createRange();g.selectNodeContents(e);return Math.max(e.getBoundingClientRect().right,g.getBoundingClientRect().right)-e.closest('.mwk').querySelectorAll('.mc')[+e.dataset.c].getBoundingClientRect().right}))})""")
+                    if max(ov) > 0.6:
+                        bad.append(f'{w} 넘친 이름 {ov}')
+                    if g['n'] != 2 or g['l'] < 0 or g['t'] < 2.5 or g['r'] < 1.9 or g['o'] < -0.05:
                         bad.append(f'{w} 긴 일정 {g}')
             a.close()
-        check(f'{lang}: 폭 네 가지, 첫 쪽은 요일·한 자리·두 자리 숫자·그 밑 이름(하루·긴 일정)의 왼쪽 끝이 한 줄, 둘째 쪽은 숫자가 요일 글자 가운데', not bad, '; '.join(bad))
+        check(f'{lang}: 폭 네 가지, 첫 쪽은 한 자리 숫자가 요일 글자 가운데, 두 자리는 첫 숫자가 한 자리 자리에, 이름은 그날 숫자 앞에, 둘째 쪽은 숫자가 요일 글자 가운데', not bad, '; '.join(bad))
     a = kb_open(b, url, 320, 700, {'items': [{**item(1, date='2026-12-31', typ='ev', end=660), 'mo': True}], 'mevs': {'2026-12-31': list('가나다라'), '2026-05-05': ['소풍']}, 'mrng': [{'s': '2026-12-30', 'e': '2027-01-02', 't': '여행'}]})
     bad, dist = [], set()
     for d, wk in (('2027-02-10', 4), ('2026-12-10', 5), ('2026-08-10', 6)):
@@ -2643,8 +2761,20 @@ def t_month_mid(b, url):
     check('두 쪽 모두 점이 달력에서 같은 거리', len(dist) == 1, str(dist))
     a.ev("mPg=0;sel='2026-05-05';setView('month')")
     a.pg.wait_for_timeout(200)
-    r = a.ev("(()=>{const c=document.querySelector('.mpp .mc[data-go=\"2026-05-05\"]'),n=c.querySelector('.md').getBoundingClientRect(),h=c.querySelector('.mhol').getBoundingClientRect(),m=c.closest('.mwk').querySelector('.mbar.m1').getBoundingClientRect(),C=c.getBoundingClientRect();return[Math.round(h.left-n.right),Math.abs(m.left-C.left-4)<.7,c.querySelector('.mhol').scrollWidth<=c.querySelector('.mhol').clientWidth+1]})()")
-    check('공휴일 이름은 숫자 옆 같은 틈, 일정 이름 자리는 그대로', r == [3, True, True] and not a.errs, f'{r} {a.errs}')
+    r = a.ev("(()=>{const c=document.querySelector('.mpp .mc[data-go=\"2026-05-05\"]'),n=c.querySelector('.md').getBoundingClientRect(),h=c.querySelector('.mhol').getBoundingClientRect(),m=c.closest('.mwk').querySelector('.mbar.m1').getBoundingClientRect(),C=c.getBoundingClientRect();return[Math.round(h.left-n.right),Math.abs(m.left-C.left-4)<2,c.querySelector('.mhol').scrollWidth<=c.querySelector('.mhol').clientWidth+1]})()")
+    check('공휴일 이름은 숫자 옆 같은 틈, 일정 이름은 숫자 밑', r == [3, True, True] and not a.errs, f'{r} {a.errs}')
+    # 공휴일 이름이 다 보이고 옆 날짜에 안 닿음(목록의 모든 달). 옆 칸 이름끼리도 안 닿음
+    bad = []
+    for w in (320, 375, 393):
+        a.pg.set_viewport_size({'width': w, 'height': 700})
+        bad += a.ev("""(w=>[...new Set(Object.keys(HOL).map(k=>k.slice(0,7)))].flatMap(m=>{sel=m+'-15';mPg=0;setView('month');const P=document.querySelector('.mpp'),G=P.querySelector('.mg').getBoundingClientRect().right;
+          return [...P.querySelectorAll('.mhol')].map(h=>{const g=document.createRange();g.selectNodeContents(h);const r=g.getBoundingClientRect().right,n=h.closest('.mc').nextElementSibling,x=n?.matches('.mc:not(.x)')&&n.querySelector('.md').getBoundingClientRect().left;return [w,h.closest('.mc').dataset.go,+((x||G+1)-r).toFixed(1),h.scrollWidth-h.clientWidth]}).filter(v=>v[2]<1||v[3]>0)}))(%d)""" % w)
+        for t in ('가나다라마바사', '책 반납하고 오기', 'Appointment'):
+            g = a.ev("""(t=>{mevs={};for(let d=1;d<31;d++)mevs['2026-11-'+String(d).padStart(2,'0')]=[t];mrng=[];sel='2026-11-15';renderMonth();const B=[...document.querySelectorAll('.mpp:not(.pg2) .mbar.m1')].map(e=>{const g=document.createRange();g.selectNodeContents(e);const r=g.getBoundingClientRect(),b=e.getBoundingClientRect();return[e.closest('.mwk').offsetTop,+e.dataset.c,r.left,Math.min(r.right,b.right),r.right-b.right]}),R=document.querySelector('.mpp .mg').getBoundingClientRect().right;
+              return[Math.min(...B.map((x,i)=>B[i+1]&&B[i+1][0]===x[0]?B[i+1][2]-x[3]:9)),R-Math.max(...B.map(x=>x[3])),Math.max(...B.map(x=>x[4]))].map(v=>+v.toFixed(1))})(%s)""" % json.dumps(t))
+            if g[0] < 1 or g[1] < -1 or g[2] > 0.6:
+                bad.append(f'{w} {t} {g}')
+    check('공휴일 이름과 꽉 찬 일정 이름이 안 잘리고 옆 칸에 안 닿음', not bad and not a.errs, f'{len(bad)} {bad[:8]} {a.errs}')
     a.close()
 
 
@@ -2792,7 +2922,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_dump_drag]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_dump_drag]:
             try:
                 t(b, url)
             except Exception as e:
