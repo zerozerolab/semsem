@@ -11,6 +11,7 @@ NOW = '2026-11-29T12:00:00+09:00'
 TODAY = '2026-11-29'
 # 글자를 정수 자리로 반올림하지 않게(휴대폰처럼). 숫자 가운데 맞춤을 재는 데 필요
 ARGS = ['--font-render-hinting=none', '--enable-font-subpixel-positioning']
+SAMPLE = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sample.js'), encoding='utf-8').read()  # 예시 데이터
 results = []
 
 
@@ -312,6 +313,7 @@ def t_keep(b, url):
 def t_roundtrip(b, url):
     print('[데이터: 백업 저장 → 불러오기 왕복]')
     a = App(b, url)
+    a.ev(SAMPLE + ';0')
     a.ev("fillSample();dmemos['" + TODAY + "']='클립 메모';memos['2026-11-23']='주간 메모';"
          "series.push({sid:'sr9',type:'ev',title:'요가',start:1170,end:1230,cat:'c1',star:true,r:'w',from:'2026-11-03',skip:[]});"
          "genSeries();save();render();if($('bkSheet').open)$('bkSheet').close()")
@@ -2512,6 +2514,73 @@ def t_field_ring(b, url):
     a.close()
 
 
+def t_sleep_sheet(b, url):
+    print('[수면 창]')
+    a = App(b, url)
+
+    def put(where, scope, bed, wake=None):
+        a.ev(f"openSlpSheet('{where}')")
+        a.pg.click(f'#slpScope [data-sc={scope}]')
+        a.pg.fill('#slpBed2', bed)
+        if wake:
+            a.pg.fill('#slpWake2', wake)
+        a.pg.click('#slpSave')
+        a.pg.wait_for_timeout(150)
+
+    top = "document.querySelector('.slpb .slt').textContent"
+    put('top', 'day', '23:00', '08:00')
+    r = a.ev(f"[slp.days[addD(sel,-1)],slp.days[sel],{top}]")
+    check('위 띠는 어젯밤 취침과 오늘 기상을 고침', r[:2] == [{'bed': 1380}, {'wake': 480}] and r[2].startswith('수면 · 23:00–08:00'), str(r))
+    put('bot', 'day', '22:30')
+    r = a.ev("[slp.days[sel],document.querySelector('.slpb.end .slt').textContent]")
+    a.ev('sel=addD(sel,1);render()')
+    nx = a.ev(top)
+    check('아래 줄은 오늘 밤 취침을 고치고 다음 날 위 띠에 이어짐', r == [{'wake': 480, 'bed': 1350}, '취침 · 22:30'] and nx.startswith('수면 · 22:30–'), f'{r} {nx}')
+    a.ev('sel=addD(sel,-1);render()')
+    put('bot', 'all', '23:15')
+    r = a.ev('[slp.bed,slp.days[sel]]')
+    check('매일로 바꾸면 기본값이 바뀌고 그날 따로 정한 취침은 지워짐', r == [1395, {'wake': 480}] and not a.errs, f'{r} {a.errs}')
+    a.close()
+
+
+def t_new_subs(b, url):
+    print('[새 일정에 세부 할 일]')
+    a = App(b, url)
+    a.ev("openSheet(null,{type:'ev',date:sel,start:600,end:660,cat:cats[0].id})")
+    a.pg.fill('#fT', '세부 시험')
+    a.pg.click('#sRow')
+    a.pg.fill('#subI', '하나')
+    a.pg.press('#subI', 'Enter')
+    a.pg.fill('#subI', '둘')
+    a.pg.click('#subB')
+    a.pg.click('#subs [data-sx]')
+    a.pg.fill('#subI', '셋')
+    a.pg.press('#subI', 'Enter')
+    a.pg.click('#sheet button[type=submit]')
+    a.pg.wait_for_timeout(200)
+    r = a.ev("(()=>{const e=items.find(i=>i.title==='세부 시험');return[e.type,items.filter(i=>i.parent===e.id).map(i=>i.title+':'+i.start)]})()")
+    check('저장하기 전에 적고 지운 세부 할 일이 그대로 일정에 딸려 들어감', r == ['ev', ['둘:600', '셋:600']] and not a.errs, f'{r} {a.errs}')
+    a.close()
+
+
+def t_dump_drag(b, url):
+    print('[덤프에서 끌어 넣기]')
+    a = App(b, url, {'items': [item(1, typ='ev', start=600, end=660)], 'inbox': [{'id': 'd1', 'title': '덤프 시험', 'done': False}, {'id': 'd2', 'title': '남는 것', 'done': False}]})
+    a.ev('dumpOpen=true;render();document.querySelector(".dchip").scrollIntoView({block:"end"})')
+    a.pg.wait_for_timeout(200)
+    c = a.pg.locator('.dchip').first.bounding_box()
+    a.pg.mouse.move(c['x'] + 20, c['y'] + 15)
+    a.pg.mouse.down()
+    for y in range(int(c['y']), 300, -15):
+        a.pg.mouse.move(c['x'] + 220, y)
+        a.pg.wait_for_timeout(16)
+    a.pg.mouse.up()
+    a.pg.wait_for_timeout(200)
+    r = a.ev("[inbox.map(x=>x.title),items.filter(i=>i.title==='덤프 시험').map(i=>[i.type,i.date===sel])]")
+    check('덤프 글을 시간표로 끌면 그날 할 일이 되고 덤프에서는 빠짐', r == [['남는 것'], [['td', True]]] and not a.errs, f'{r} {a.errs}')
+    a.close()
+
+
 def main():
     file_checks()
     srv, url = serve()
@@ -2520,7 +2589,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_dump_drag]:
             try:
                 t(b, url)
             except Exception as e:
