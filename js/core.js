@@ -257,7 +257,15 @@ function seed() {
   return L;
 }
 /* 불러온 데이터 정리: 백업 파일이나 저장소에서 읽은 값을 정해진 모양으로만 받음(이상한 값이 화면 코드에 들어가지 않게) */
-const DRE = /^\d{4}-\d\d-\d\d$/,
+/* 날짜 글(YYYY-MM-DD)인지: 모양이 맞고 달력에 실제로 있는 날만 (2026-13-01, 2027-02-29는 아님) */
+const DRE = {
+    test: v => {
+      if (typeof v !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(v)) return false;
+      const [y, m, d] = v.split('-').map(Number),
+        leap = y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
+      return y > 0 && d > 0 && d <= ([31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1] || 0);
+    }
+  },
   S = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : ''),
   M = v => {
     v = +v;
@@ -306,6 +314,9 @@ const qcTint = L => {
 };
 const MEV_MAX = 10,
   MRNG_MAX = 200; /* 한달에 적을 수 있는 개수: 하루 일정은 날짜마다, 여러 날 일정은 모두 합쳐 */
+/* 백업 합치기로 늘릴 수 있는 개수(하루 일정은 날짜마다). 넘으면 합치지 않음.
+   저장된 기록을 읽을 때는 개수로 자르지 않음: 이미 있는 기록이 다시 열 때 사라지지 않게 */
+const tooMany = o => Object.values(o.mevs).some(v => v.length > 50) || o.mrng.length > 1000 || o.qcal.length > 600;
 const cleanAll = o => {
   o = o && typeof o === 'object' ? o : {};
   const arr = a => (Array.isArray(a) ? a : []);
@@ -326,19 +337,18 @@ const cleanAll = o => {
         .filter(([k, v]) => DRE.test(k) && S(v, 40))
         .map(([k, v]) => [k, S(v, 40)])
     ),
-    /* 한달 중요 이벤트: 날짜마다 짧은 글 여러 개(각 40자). 일정과 따로. 적을 때는 날짜당 10개까지, 읽을 때는 이미 저장된 것이 잘려 사라지지 않게 50개까지 */
+    /* 한달 중요 이벤트: 날짜마다 짧은 글 여러 개(각 40자). 일정과 따로. 적을 때는 날짜당 10개까지 */
     mevs: Object.fromEntries(
       Object.entries(o.mevs && typeof o.mevs === 'object' ? o.mevs : {})
         .filter(([k, v]) => DRE.test(k) && Array.isArray(v))
-        .map(([k, v]) => [k, v.map(t => S(t, 40)).filter(Boolean).slice(0, 50)])
+        .map(([k, v]) => [k, v.map(t => S(t, 40)).filter(Boolean)])
         .filter(([, v]) => v.length)
     ),
-    /* 한달 여러 날 이어지는 이벤트: 시작·끝 날짜 + 글(40자). 적을 때는 200개까지, 읽을 때는 1000개까지 */
+    /* 한달 여러 날 이어지는 이벤트: 시작·끝 날짜 + 글(40자). 적을 때는 200개까지 */
     mrng: arr(o.mrng)
       .filter(r => r && DRE.test(r.s) && DRE.test(r.e) && r.s < r.e && S(r.t, 40))
-      .map(r => ({ s: r.s, e: r.e, t: S(r.t, 40) }))
-      .slice(0, 1000),
-    /* 쿼터 캘린더(js/quarter.js): 이름(14자)·시작·마감(없으면 빈 글)·메모(80자, 여러 줄)·반복(r: 몇 달마다, 반복할 때만 있음)·점 색(c: 0~9). 적을 때는 한 해 12개까지, 백업을 합치면 넘을 수 있어 읽을 때는 모두 600개까지 */
+      .map(r => ({ s: r.s, e: r.e, t: S(r.t, 40) })),
+    /* 쿼터 캘린더(js/quarter.js): 이름(14자)·시작·마감(없으면 빈 글)·메모(80자, 여러 줄)·반복(r: 몇 달마다, 반복할 때만 있음)·점 색(c: 0~9). 적을 때는 한 해 12개까지 */
     qcal: arr(o.qcal)
       .filter(x => x && S(x.id) && DRE.test(x.s) && S(x.n, 14).trim())
       .map(x => ({
@@ -349,8 +359,7 @@ const cleanAll = o => {
         m: S(x.m, 80),
         ...(Number.isInteger(x.r) && x.r > 0 && x.r < 12 ? { r: x.r } : {}),
         ...(tintOk(x.c) ? { c: x.c } : {}) /* 없거나 이상하면 뺐다가 qcTint가 정함 */
-      }))
-      .slice(0, 600),
+      })),
     cats: arr(o.cats)
       .filter(c => c && S(c.id))
       .map(c => ({
@@ -360,7 +369,13 @@ const cleanAll = o => {
       })),
     series: arr(o.series)
       .filter(
-        x => x && S(x.sid) && DRE.test(x.from) && R.includes(x.r) && (x.type === 'ev' || x.type === 'td')
+        x =>
+          x &&
+          S(x.sid) &&
+          DRE.test(x.from) &&
+          (!x.until || DRE.test(x.until)) /* 끝이 이상하면 규칙을 뺌(끝없이 이어지지 않게). 만들어 둔 날은 남음 */ &&
+          R.includes(x.r) &&
+          (x.type === 'ev' || x.type === 'td')
       )
       .map(x => ({
         sid: S(x.sid, 40),
@@ -372,7 +387,7 @@ const cleanAll = o => {
         star: !!x.star,
         r: x.r,
         from: x.from,
-        until: DRE.test(x.until) ? x.until : undefined,
+        until: x.until || undefined,
         skip: arr(x.skip).filter(d => DRE.test(d))
       })),
     rest: Object.fromEntries(

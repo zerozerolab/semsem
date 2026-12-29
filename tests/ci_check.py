@@ -1495,6 +1495,182 @@ def t_month_star(b, url):
         check(f'중요 표시 {mk}: 달력 칸과 그날 창에 하루와 같은 표시, 긴 이름을 줄여도 남음', not bad, str(bad))
 
 
+# ---------- 16. 백업: 합친 뒤 잘림 · 없는 날짜 · 망가진 파일 · 지운 날의 세부 할 일 ----------
+def bk(a, data, btn='#bkMerge'):
+    """백업 화면을 열어 파일을 고르고 합치기(또는 바꾸기)를 누름 → 다시 열었을 때 저장된 기록. 파일이 거절되면 None"""
+    a.open_backup()
+    a.load_file(tmpjson({'app': 'daytl', 'v': 1, **data}))
+    ok = a.ev("!$('bkAsk').hidden")
+    if ok:
+        for _ in range(2 if btn == '#bkReplace' else 1):
+            a.pg.click(btn)
+        a.pg.wait_for_timeout(150)
+    a.info = a.ev("$('bkInfo').textContent")
+    a.pg.reload()
+    a.pg.wait_for_timeout(300)
+    return a.saved() if ok else None
+
+
+def month_big(p, mev=0, rng=0, q=0):
+    return {'items': [], 'mevs': {TODAY: [f'{p}{i}' for i in range(mev)]} if mev else {},
+            'mrng': [{'s': '2026-01-01', 'e': '2026-01-02', 't': f'{p}{i}'} for i in range(rng)],
+            'qcal': [{**qitem(i, f'{p}{i}', '2026-01-01'), 'id': f'{p}{i}', 'c': i % 10} for i in range(q)]}
+
+
+def month_n(s):
+    return [len(s['mevs'].get(TODAY, [])), len(s['mrng']), len(s['qcal'])]
+
+
+def t_bk_limit(b, url):
+    print('[백업 합치기: 너무 많으면 합치지 않고, 저장된 것은 안 잘림]')
+    for name, m, o, want in (('하루 일정 50개', (30,), (20,), [50, 0, 0]), ('여러 날 일정 1000개', (0, 600), (0, 400), [0, 1000, 0]), ('쿼터 캘린더 600개', (0, 0, 300), (0, 0, 300), [0, 0, 600])):
+        a = App(b, url, month_big('가', *m))
+        n = month_n(bk(a, month_big('나', *o)))
+        check(f'{name}까지는 합쳐지고 다시 열어도 그대로', n == want == a.ev(f"[(mevs['{TODAY}']||[]).length,mrng.length,qcal.length]"), str(n))
+        a.close()
+    for name, m, o in (('하루 일정 51개', (30,), (21,)), ('여러 날 일정 1001개', (0, 600), (0, 401)), ('쿼터 캘린더 601개', (0, 0, 300), (0, 0, 301)), ('백업만으로 1001개', (1,), (0, 1001))):
+        a = App(b, url, month_big('가', *m))
+        extra = {'dmemos': {D1: '백업 메모'}, 'memos': {D1: '백업'}, 'rest': {D1: True}, 'items': [item(9)], 'inbox': [{'id': 'nb', 'title': '새 것', 'done': False}], 'slp': {'mode': 'fold', 'bed': 60, 'wake': 600, 'days': {D1: {'bed': 5}}}}
+        a.ev('save();saveSlp()')
+        was = a.ev(f"localStorage['{KEY}']+localStorage['daytl.slp']")
+        s = bk(a, {**month_big('나', *o), **extra})
+        now = a.ev(f"localStorage['{KEY}']+localStorage['daytl.slp']")
+        check(f'{name}가 되면 합치지 않고 지금 기록 그대로, 까닭을 알림', s and now == was and '합쳤어요' not in a.info and a.info, f'{month_n(s)} {a.info}')
+        a.close()
+    a = App(b, url, month_big('가', 1))
+    n = month_n(bk(a, month_big('나', 60, 1100, 700), '#bkReplace'))
+    check('바꾸기는 많아도 자르지 않고 백업 그대로', n == [60, 1100, 700], str(n))
+    a.pg.click('[data-v=month]')
+    a.pg.wait_for_timeout(300)
+    a.ev("items.push({id:'z',type:'td',date:'" + TODAY + "',start:1,end:1,title:'z',cat:'c1',done:false,parent:null});save()")
+    a.pg.reload()
+    a.pg.wait_for_timeout(300)
+    check('많이 저장된 기록은 다시 저장하고 열어도 안 잘림', month_n(a.saved()) == [60, 1100, 700] == a.ev(f"[mevs['{TODAY}'].length,mrng.length,qcal.length]") and not a.errs, f'{month_n(a.saved())} {a.errs}')
+    a.close()
+    # 두 탭이 같은 때에 각자 백업을 합침
+    x, y = tabs(b, url, month_big('가', 5, 5, 5))
+    for t, p, n in ((x, '나', (40, 700, 400)), (y, '다', (40, 700, 400))):
+        t.open_backup()
+        t.load_file(tmpjson({'app': 'daytl', 'v': 1, **month_big(p, *n)}))
+    y.ev(f"window.old=localStorage.getItem('{KEY}')")
+    x.ev("$('bkMerge').click()")
+    y.ev(f"(()=>{{const g=Storage.prototype.getItem;Storage.prototype.getItem=function(k){{return k==='{KEY}'?window.old:g.call(this,k)}};$('bkMerge').click();Storage.prototype.getItem=g;$('bvSheet').close();$('bkSheet').close()}})()")
+    x.ev("$('bvSheet').close();$('bkSheet').close()")
+    x.pg.wait_for_timeout(1800)
+    x.pg.reload()
+    x.pg.wait_for_timeout(300)
+    n = month_n(x.saved())
+    check('두 탭이 같은 때에 각자 합쳐도 양쪽 것이 다시 열 때 안 잘림', n == [85, 1405, 805] == x.ev(f"[mevs['{TODAY}'].length,mrng.length,qcal.length]"), f"{n} {x.ev(f'[mevs[`{TODAY}`].length,mrng.length,qcal.length]')}")
+    check('많은 기록 시험 중 오류 없음', not x.errs + y.errs, '; '.join(x.errs + y.errs))
+    x.close()
+
+
+def t_bk_dates(b, url):
+    print('[백업: 달력에 없는 날짜]')
+    bad = ['2026-13-01', '2027-02-29', '2026-00-10', '2026-04-31', '2026-01-00', '0000-01-01', '2100-02-29']
+    good = ['2028-02-29', '2000-02-29', '2026-12-31']
+    ds_ = bad + good
+    ser = lambda sid, **k: {'sid': sid, 'type': 'td', 'title': sid, 'start': 1, 'end': 1, 'cat': 'c1', 'star': False, 'r': 'd', 'from': '2026-11-20', 'skip': [], **k}
+    data = {'items': [{**item(i, date=d), 'id': d} for i, d in enumerate(ds_)], 'memos': {d: 'm' for d in ds_}, 'dmemos': {d: 'm' for d in ds_}, 'mevs': {d: ['x'] for d in ds_}, 'rest': {d: True for d in ds_},
+            'mrng': [{'s': '1999-01-01', 'e': d, 't': 'e' + d} for d in ds_] + [{'s': d, 'e': '2999-01-01', 't': 's' + d} for d in ds_],
+            'qcal': [{**qitem(i, 's' + d, d), 'id': 's' + d} for i, d in enumerate(ds_)] + [{**qitem(i, 'e' + d, d[:4] + '-01-01', d), 'id': 'e' + d} for i, d in enumerate(ds_)],
+            'series': [ser('ok', until='2026-11-21', skip=['2026-11-31', '2026-11-20']), ser('from', **{'from': '2026-11-31'}), ser('until', until='2026-11-31')],
+            'slp': {'mode': 'fold', 'bed': 1410, 'wake': 420, 'days': {d: {'bed': 5} for d in ds_}}}
+    for btn in ('#bkReplace', '#bkMerge'):
+        a = App(b, url, {'items': []})
+        s = bk(a, data, btn)
+        w = '바꾸기' if btn == '#bkReplace' else '합치기'
+        got = {'할 일': [i['id'] for i in s['items'] if not i.get('sid')], **{k: list(s[k]) for k in ('memos', 'dmemos', 'mevs', 'rest')}, '수면': list(json.loads(a.ev("localStorage['daytl.slp']"))['days'])}
+        check(f'{w}: 날짜가 열쇠인 칸은 없는 날을 빼고 윤년은 받음', all(sorted(v) == sorted(good) for v in got.values()), str({k: v for k, v in got.items() if sorted(v) != sorted(good)}))
+        check(f'{w}: 여러 날 일정은 시작·끝 하나라도 없는 날이면 뺌', sorted(r['t'] for r in s['mrng']) == sorted([p + d for d in good for p in 'es']), str([r['t'] for r in s['mrng']]))
+        q = {x['id']: x['e'] for x in s['qcal']}
+        check(f'{w}: 쿼터 캘린더는 시작이 없는 날이면 빼고, 마감만 없는 날이면 하루짜리로', [k for k in q if k[0] == 's'] == ['s' + d for d in good] and all(q['e' + d] == '' for d in bad if d[:4] != '0000') and all(q['e' + d] == d for d in good) and 'e0000-01-01' not in q, str(q))
+        r = {x['sid']: x for x in s['series']}
+        n = {k: len([i for i in s['items'] if i.get('sid') == k]) for k in ('ok', 'from', 'until')}
+        check(f'{w}: 반복은 시작이나 끝이 없는 날이면 규칙을 빼서 끝없이 생기지 않음', list(r) == ['ok'] and r['ok']['skip'] == ['2026-11-20'] and n == {'ok': 1, 'from': 0, 'until': 0}, f'{list(r)} {n}')
+        a.views()
+        check(f'{w} 날짜 시험 중 오류 없음', not a.errs, '; '.join(a.errs))
+        a.close()
+
+
+def t_bk_broken(b, url):
+    print('[백업: 망가진 파일]')
+    mine = {'items': [item(1, title='지금')], 'dmemos': {D1: '지금 메모'}}
+    broken = {'할 일이 숫자': {'items': [123]}, '할 일이 null': {'items': [None]}, '할 일이 글자·빈 것': {'items': ['x', {}, []]}, '날짜가 다 없는 날': {'items': [item(1, date='2026-13-01')]},
+              '덤프만 있는데 망가짐': {'items': [], 'inbox': [1, 2]}, '다른 칸만 있는데 망가짐': {'items': [], 'dmemos': {'x': '글'}, 'mrng': [5]}, '칸 모양이 틀림': {'items': [], 'memos': '글', 'series': 3},
+              '분류와 수면만 멀쩡': {'items': [123], 'cats': [{'id': 'c1', 'name': '기본', 'p': 'line'}], 'slp': {'mode': 'fold', 'bed': 1, 'wake': 2, 'days': {}}}}
+    bad = []
+    for name, d in broken.items():
+        a = App(b, url, mine)
+        s = bk(a, d, '#bkReplace')
+        if s is not None or [i['title'] for i in a.saved()['items']] != ['지금'] or '백업 파일이 아니에요' not in a.info or a.errs:
+            bad.append(f'{name}: {a.info} {a.errs}')
+        a.close()
+    check(f'쓸 수 있는 것이 하나도 없는 파일 {len(broken)}가지는 고를 때 거절하고 지금 기록 그대로', not bad, '; '.join(bad))
+    fine = {'빈 백업': ({'items': []}, 0), '칸이 다 있는 빈 백업': ({'items': [], 'inbox': [], 'memos': {}, 'dmemos': {}, 'mevs': {}, 'mrng': [], 'qcal': [], 'series': [], 'rest': {}, 'cats': [{'id': 'c1', 'name': '기본', 'p': 'line'}]}, 0),
+            '빈 글·끈 쉬는 날만 남은 백업': ({'items': [], 'memos': {D1: ''}, 'dmemos': {D1: ''}, 'mevs': {D1: []}, 'rest': {D1: False}}, 0),
+            '옛 백업(새 칸 없음)': ({'items': [item(5)]}, 1), '칸이 null': ({'items': [item(5)], 'inbox': None, 'mevs': None, 'mrng': None, 'series': None, 'rest': None, 'memos': None}, 1), '메모만 있는 백업': ({'items': [], 'dmemos': {D1: '메모'}}, 0),
+            '일부만 망가짐': ({'items': [item(5), 123, None]}, 1)}
+    bad = []
+    for name, (d, n) in fine.items():
+        a = App(b, url, mine)
+        s = bk(a, d, '#bkReplace')
+        if s is None or len(s['items']) != n or a.errs:
+            bad.append(f'{name}: {a.info} {s and len(s["items"])} {a.errs}')
+        a.close()
+    check(f'빈 백업·옛 백업 등 {len(fine)}가지는 전처럼 읽음', not bad, '; '.join(bad))
+    a = App(b, url, mine)
+    a.open_backup()
+    a.load_file(tmpjson({'app': 'daytl', 'v': 1, 'items': [item(5), 123, None], 'inbox': [{'id': 'b', 'title': 'x', 'done': False}, 7]}))
+    t = a.ev("$('bkAskT').textContent")
+    check('고른 뒤에는 실제로 쓸 수 있는 개수를 보여 줌', t.endswith('일정·할 일 2개'), t)
+    a.close()
+
+
+def t_bk_subs(b, url):
+    print('[백업 합치기: 지금 기기에서 지운 날의 세부 할 일]')
+    ser = {'sid': 's', 'type': 'ev', 'title': '요가', 'start': 600, 'end': 660, 'cat': 'c1', 'star': False, 'r': 'd', 'from': '2026-11-20', 'until': '2026-12-03', 'skip': []}
+    ev = lambda i, d, **k: {**item(0, date=d, typ='ev', start=600, end=660, title='요가'), 'id': i, 'sid': 's', **k}
+    sub = lambda i, p, d, **k: {**item(0, date=d, title=i, parent=p), 'id': i, **k}
+
+    def go(mine, skip, bkit):
+        a = App(b, url, {'items': mine, 'series': [{**ser, 'skip': skip}]})
+        s = bk(a, {'items': bkit, 'series': [ser]})
+        e = a.errs
+        a.close()
+        return {i['id']: i for i in s['items'] if i['id'] in {x['id'] for x in mine + bkit}}, e
+    day = [ev('B1', D1), sub('안 함', 'B1', D1), sub('함', 'B1', D1, done=True)]
+    g, e = go([], [D1], day)
+    check('지운 날의 일정과 안 한 세부 할 일은 안 들어옴', 'B1' not in g and '안 함' not in g and not e, str(list(g)))
+    check('체크한 세부 할 일은 혼자 있는 할 일로 남음', g.get('함', {}).get('done') is True and g['함']['parent'] is None, str(g.get('함')))
+    g, e = go([ev('M1', D1)], [], day)
+    check('지금 기기에 같은 날 일정이 다른 번호로 있으면 그 밑으로', [g[x]['parent'] for x in ('안 함', '함')] == ['M1', 'M1'] and 'B1' not in g and not e, str(g))
+    g, e = go([ev('B1', D2, start=700, end=760)], [D1], day)
+    check('지금 기기에서 다른 날로 옮긴 일정이면 옮긴 날 그 일정 밑으로', [(g[x]['parent'], g[x]['date'], g[x]['start']) for x in ('안 함', '함')] == [('B1', D2, 700)] * 2 and g['B1']['date'] == D2 and not e, str(g))
+    lone = [sub('짝 없음', 'nowhere', D1), sub('혼자', None, D1)]
+    g, e = go([], [D1], lone + [{**ev('B2', D2), 'sid': None}, sub('다른 날', 'B2', D2)])
+    check('원래 짝이 없는 할 일·혼자 있는 할 일·다른 날 세부 할 일은 그대로 들어옴', set(g) == {'짝 없음', '혼자', 'B2', '다른 날'} and g['다른 날']['parent'] == 'B2' and not e, str(list(g)))
+    g, e = go([], [D1], [ev('B1', D1, done=True), sub('안 함', 'B1', D1)])
+    check('지운 날은 백업에서 체크돼 있어도 되살아나지 않음(전과 같음)', not g and not e, str(list(g)))
+
+
+def t_bk_huge(b, url):
+    print('[백업: 아주 크거나 이상한 숫자]')
+    H = [1e100, -1e100, 1e308, '1e300', '1e999', -5, 0.5, None, True, [], {}, 'abc']
+    d = {'items': [{**item(i, typ='ev' if i % 2 else 'td'), 'start': v, 'end': v, 'row': v, 'ord': v} for i, v in enumerate(H)],
+         'qcal': [{**qitem(i), 'r': v, 'c': v} for i, v in enumerate(H)] + [qitem(50, s='9999-01-01', e='9999-12-31')],
+         'series': [{'sid': f's{i}', 'type': 'td', 'title': 'x', 'start': v, 'end': v, 'cat': 'c1', 'r': 'd', 'from': f, 'skip': []} for i, (v, f) in enumerate([(1e100, TODAY), (0, '0001-01-01'), (0, '9999-12-31')])],
+         'mrng': [{'s': '0001-01-01', 'e': '9999-12-31', 't': '아주 긴 것'}], 'slp': {'mode': 'fold', 'bed': 1e100, 'wake': -1, 'days': {D1: {'bed': 1e100}}}}
+    a = App(b, url, {'items': []})
+    s = bk(a, d, '#bkReplace')
+    n = [v for i in s['items'] for v in (i['start'], i['end'], i.get('row', 0), i.get('ord', 0))]
+    a.views()
+    qopen(a)
+    a.pg.wait_for_timeout(200)
+    check('화면이 안 멈추고 숫자는 정해진 범위로', all(isinstance(v, int) and 0 <= v <= 1440 for v in n) and len(s['items']) >= len(H) and a.ev("$('qcSheet').open") and not a.errs, f"{[v for v in n if not isinstance(v, int) or not 0 <= v <= 1440]} {a.errs}")
+    a.close()
+
+
 def main():
     file_checks()
     srv, url = serve()
@@ -1503,7 +1679,8 @@ def main():
         b = p.chromium.launch(executable_path=chrome) if chrome else p.chromium.launch()
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_month_star]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_month_star,
+                  t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge]:
             try:
                 t(b, url)
             except Exception as e:

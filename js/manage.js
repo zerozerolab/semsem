@@ -119,6 +119,20 @@ $('bkOut').onclick = async () => {
     $('bkInfo').textContent = _t('이 화면에서는 파일 저장이 막혀 있어요. 배포된 앱에서 다시 해 주세요.');
   }
 };
+/* 망가진 백업인지: 무언가 들어 있는데(o) 쓸 수 있는 기록(c)은 하나도 없음. 빈 백업은 망가진 것이 아님.
+   분류·수면은 빈 백업에도 늘 들어 있어서 안 셈 */
+const bkBroken = (o, c) => {
+  const n = (v, map) =>
+    v == null
+      ? 0
+      : typeof v !== 'object'
+        ? 1
+        : Object.values(v).filter(x => !map || (x && x.length !== 0)).length; /* 날짜가 열쇠인 칸의 빈 글·빈 목록은 없는 것과 같음 */
+  const sum = r =>
+    ['items', 'inbox', 'mrng', 'qcal', 'series'].reduce((t, k) => t + n(r[k]), 0) +
+    ['memos', 'dmemos', 'mevs', 'rest'].reduce((t, k) => t + n(r[k], true), 0);
+  return sum(o) > 0 && !sum(c);
+};
 $('bkFile').onchange = async e => {
   const f = e.target.files[0];
   e.target.value = '';
@@ -132,8 +146,10 @@ $('bkFile').onchange = async e => {
     const o = JSON.parse(await f.text());
     if (n !== bkN) return;
     if (o.app !== 'daytl' || !Array.isArray(o.items)) throw 0;
+    const c = cleanAll(o);
+    if (bkBroken(o, c)) throw 0;
     bkData = o;
-    $('bkAskT').textContent = _t('{0} · 일정·할 일 {1}개', f.name, o.items.length + (o.inbox || []).length);
+    $('bkAskT').textContent = _t('{0} · 일정·할 일 {1}개', f.name, c.items.length + c.inbox.length);
     $('bkAsk').hidden = false;
   } catch (_) {
     if (n !== bkN) return;
@@ -164,7 +180,9 @@ const bkApply = merge => {
     /* 양쪽에 다 있는 반복은 지금 기기를 따름: 여기서 끝낸 날 뒤의 것과, 여기서 바꾼 규칙(매일→매주 등)에 안 맞는 것은 안 가져옴.
        이미 체크한 것(세부 할 일 하나라도)은 가져옴. 백업에서 하루만 옮긴 것은 규칙으로 만든 것이 아니라서 가져옴 */
     const kept = new Set(o.items.filter(i => i.done).flatMap(i => [i.id, i.parent])),
-      off = new Set(),
+      here = new Map(items.map(i => [i.id, i])),
+      off = new Set() /* 안 가져온 일정 */,
+      cutd = new Set() /* 그중 지금 기기에서 지우거나 옮긴 날의 것 */,
       gone = i => {
         const m = series.find(x => x.sid === i.sid),
           s = o.series.find(x => x.sid === i.sid);
@@ -186,11 +204,24 @@ const bkApply = merge => {
           off.add(i.id);
           return false;
         }
-        return !cut.has(rk(i));
+        if (cut.has(rk(i))) {
+          off.add(i.id);
+          cutd.add(i.id);
+          return false;
+        }
+        return true;
       })
-      .filter(i => !off.has(i.parent)); /* 안 가져온 일정의 세부 할 일도 같이 뺌 */
+      /* 안 가져온 일정의 세부 할 일도 같이 뺌. 그 일정이 여기 있거나(다른 날로 옮김) 이미 체크한 것은 가져옴.
+         짝이 원래 없는 할 일은 건드리지 않음 */
+      .filter(i => !off.has(i.parent) || here.has(i.parent) || (cutd.has(i.parent) && i.done));
     add.forEach(i => {
-      if (i.parent && re[i.parent]) i.parent = re[i.parent];
+      if (!i.parent) return;
+      if (re[i.parent]) i.parent = re[i.parent];
+      else if (off.has(i.parent)) {
+        const p = here.get(i.parent);
+        if (!p) i.parent = null; /* 일정을 지웠을 때처럼 혼자 있는 할 일로 */
+        else if (p.date !== i.date) Object.assign(i, { date: p.date, start: p.start, end: p.start });
+      }
     });
     items = by(items, add, 'id');
     inbox = by(inbox, o.inbox, 'id');
@@ -232,13 +263,14 @@ const bkApply = merge => {
     if (os) slp = os;
   }
   sample = false;
-  if (!saveBoth(!merge)) {
-    /* 저장이 안 됐으면 지금 기록을 그대로 두고, 고른 파일도 남겨 다시 누를 수 있게 */
+  const full = merge && tooMany({ mevs, mrng, qcal });
+  if (full || !saveBoth(!merge)) {
+    /* 너무 많아서 안 합치거나 저장이 안 됐으면 지금 기록을 그대로 두고, 고른 파일도 남겨 다시 누를 수 있게 */
     const [st, sl] = JSON.parse(before);
     ({ items, sample, inbox, memos, dmemos, mevs, mrng, qcal, cats, series, rest } = st);
     slp = sl;
     render();
-    $('bkInfo').textContent = _t('불러오기 안 됨 · 저장 공간이 찼거나 막힘. 지금 기록은 그대로');
+    $('bkInfo').textContent = _t(full ? '더 적을 수 없음' : '불러오기 안 됨 · 저장 공간이 찼거나 막힘. 지금 기록은 그대로');
     return;
   }
   bkData = null;
