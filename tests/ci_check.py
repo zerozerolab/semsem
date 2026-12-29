@@ -1546,6 +1546,17 @@ def t_quarter_print(b, url):
     check('목록은 시작한 날 순서, 마감과 반복 날짜와 메모가 같이 나옴',
           [x.split('|')[0] for x in ev] == [f'{i}.10' for i in range(1, 13)] and ev[0].endswith('|~3.28') and ev[5].endswith('|')
           and '|7.10 · 10.10|' in rows and '|메모 한 줄|' in rows, str(rows))
+    # 날짜 줄맞춤: 실제로 그린 자리를 적어서 봄. 한 자리·두 자리 월과 일을 섞음
+    al = a.ev("""()=>{const keep=JSON.stringify(qcal),q=(n,s,e='',r)=>({id:n,n,s:'2026-'+s,e:e&&'2026-'+e,m:'',c:0,...(r?{r}:{})}),R=[],C=CanvasRenderingContext2D.prototype,F=C.fillText,B=C.fillRect;
+      qcal=[q('가','01-11','04-30'),q('나나나','02-08','03-07'),q('다다','03-01','',6),q('라','04-05','10-17'),q('마마마마마마마마마마마마마마','09-20','11-05'),q('바','11-01','12-11'),q('사','12-10','12-31')];
+      for(const [W,s] of [[276,4.6],[250,4.6],[375,4.6],[Math.round(RW58*46/58),11]]){const dot=[],til=[],lead={},digit=[];
+        C.fillText=function(t,x,y){if(/^[0-9.~]$/.test(t)&&/600 11px/.test(this.font)){(t==='.'?dot:t==='~'?til:digit).push([x,Math.round(y),t,this.measureText(t).width])}return F.apply(this,arguments)};
+        C.fillRect=function(x,y,w,h){if(w===1.4&&h===1.4)lead[Math.round(y)]=Math.max(lead[Math.round(y)]||0,x);return B.apply(this,arguments)};
+        drawReceipt(W,s,'year');C.fillText=F;C.fillRect=B;const u=a=>[...new Set(a.map(v=>v.toFixed(2)))],L=dot.filter(d=>d[0]<W/2),D=dot.filter(d=>d[0]>W/2);
+        const far=digit.map(g=>{const d=(g[0]<W/2?L:D).find(d=>d[1]===g[1]);return Math.abs(g[0]-d[0])});
+        R.push([L.length,D.length,til.length,u(L.map(d=>d[0])).length,u(D.map(d=>d[0])).length,u(til.map(d=>d[0])).length,u(Object.values(lead)).length,Math.max(...far)<17,digit.every(g=>g[0]>=rollPad()-.01&&g[0]+g[3]<=W-rollPad()+1)])}
+      qcal=JSON.parse(keep);return R}""")
+    check('목록의 날짜: 53·58·80mm·A6에서 가운데 점과 "~", 점선 끝이 모든 줄에서 한 줄에', al == [[7, 6, 6, 1, 1, 1, 1, True, True]] * 4, str(al))
     n = a.ev("""()=>{const z=paper,d=diary;paper='a4';diary='a6';const keep=JSON.stringify(qcal),W=Math.round(RW58*46/58),s=Math.round(46*300/25.4)/W;
       const one=(qcal.forEach(q=>q.n='여름 캠프 준비'),a4Pages([drawReceipt(W,s)])._n);qcal=JSON.parse(keep);paper=z;diary=d;return one}""")
     check('A6 다이어리에도 12개 목록이 한 조각에 들어감', n == 1, str(n))

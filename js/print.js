@@ -52,7 +52,7 @@ function rcLines(vv, fm = 'rc') {
       .sort((a, b) => (a.s < b.s ? -1 : +(a.s > b.s)))
       .forEach(o => {
         const ds = o.r ? qcDots(o).map(md) : [md(o.s)];
-        push({ k: 'ev', tm: ds[0], l: o.n, r: !o.r && o.e ? '~' + md(o.e) : '' });
+        push({ k: 'ev', tm: ds[0], l: o.n, r: !o.r && o.e ? '~' + md(o.e) : '', dt: 1 });
         if (ds[1]) push({ k: 't', l: ds.slice(1).join(' · '), sm: 1, ind: 44, sep: ' · ' });
         if (o.m) push({ k: 't', l: o.m, sm: 1, ind: 44 });
         G(tight ? 1 : 5);
@@ -541,7 +541,7 @@ function drawClockC(x, X0, Y0, S) {
 }
 /* ---------- 한 해(쿼터 캘린더) 그림 ----------
    눕힌 그림: 달은 왼쪽에서 오른쪽, 항목마다 한 줄, 이름은 선 위에 시작점부터. 빈 점 = 시작, 꽉 찬 점 = 마감·하루짜리·반복하는 날(점선).
-   종이는 검정만이라 점 색·오늘 줄·메모는 없음. 감열지에는 옆으로 돌려 찍음(turn90). 길이 단위는 영수증과 같음 */
+   오늘 줄·메모는 없음. 감열지에는 옆으로 돌려 찍음(turn90). 길이 단위는 영수증과 같음 */
 const YH = {
   L: 521 /* 긴 쪽(감열 약 100mm) */,
   P: 4,
@@ -934,7 +934,7 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
       ).forEach(l => out.push({ ...o, l }));
     } else if (o.k === 'ev') {
       const lite = o.lite,
-        max = W - P * 2 - TC - (lite ? BT : o.r ? 38 : 0),
+        max = W - P * 2 - TC - (lite ? BT : o.r ? (o.dt ? 46 : 38) : 0),
         ln = wrapW(o.l, max, lite ? 400 : 700, lite ? 12 : 13.5);
       out.push({ ...o, l: ln[0] });
       ln.slice(1).forEach(l => out.push({ k: 'evc', l, lite }));
@@ -972,6 +972,26 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     x.textAlign = al;
     x.fillText(t, X, Y + off(w, z));
   };
+  /* 날짜를 세로로 맞춘 목록(dt): 월은 점 왼쪽, 일은 점 오른쪽에 붙여 가운데 점과 "~", 점선 끝이 모든 줄에서 한 줄에 옴.
+     숫자는 모두 0의 폭 칸 가운데에 하나씩. 폭은 크게 재서 나눔(작은 글씨 폭을 정수로 재는 브라우저에서도 사이가 안 벌어지게) */
+  const adv = t => {
+      x.font = fnt(600, 220);
+      return x.measureText(t).width / 20;
+    },
+    dts = out.filter(o => o.dt),
+    dw = dts.length ? adv('0') : 0,
+    dot = dts.length ? adv('.') : 0,
+    len = (k, i) => Math.max(0, ...dts.filter(o => o[k]).map(o => o[k].replace('~', '').split('.')[i].length)),
+    DL = P + len('tm', 0) * dw /* 왼쪽 날짜의 점 자리 */,
+    DR = W - P - len('r', 1) * dw - dot /* 오른쪽 날짜의 점 자리 */,
+    DW = DR - len('r', 0) * dw - (dts.length ? adv('~') : 0) /* "~" 자리 */,
+    date = (t, X, Y) => {
+      const [m, d] = t.split('.'),
+        put = (s, a) => [...s].forEach((c, i) => txt(c, a + dw * (i + 0.5) - adv(c) / 2, Y, 'left', 600, 11));
+      put(m, X - m.length * dw);
+      txt('.', X, Y, 'left', 600, 11);
+      put(d, X + dot);
+    };
   const box = (X, Y, on) => {
     const b = BX,
       bx = X,
@@ -1100,6 +1120,15 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
       x.font = fnt(800, 11.5);
       const lw = x.measureText(o.l).width;
       hl(P + lw + 7, W - P, cy);
+    } else if (o.dt) {
+      date(o.tm, DL, cy);
+      txt(o.l, P + TC, cy, 'left', 700, 13.5);
+      if (o.r) {
+        const from = P + TC + x.measureText(o.l).width + 6;
+        txt('~', DW, cy, 'left', 600, 11);
+        date(o.r.slice(1), DR, cy);
+        for (let dx = DW - 6; dx >= from; dx -= 4) x.fillRect(dx - 0.7, cy - 0.7, 1.4, 1.4);
+      }
     } else if (o.k === 'ev') {
       txt(o.tm, P, cy, 'left', o.now ? 800 : 600, 11);
       if (o.lite) {
