@@ -1433,6 +1433,34 @@ def t_undo(b, url):
         a.close()
 
 
+# ---------- 14. 인쇄 창 용지 버튼 ----------
+def t_paper(b, url):
+    print('[인쇄 창 용지 버튼: 53mm · 58mm · 80mm]')
+    for lang, want in (('ko', 'A4 53mm 58mm 80mm'), ('en', 'A4 Letter 53mm 58mm 80mm'), ('ja', 'A4 53mm 58mm 80mm')):
+        a = App(b, url, {'items': [item(1)]}, before=f"try{{localStorage.setItem('semsem.lang','{lang}');localStorage.getItem('daytl.rcz2')||localStorage.setItem('daytl.rcz2','53')}}catch(e){{}}")
+        got, over = [], []
+        for w in (320, 360, 390):
+            a.pg.set_viewport_size({'width': w, 'height': 844})
+            a.pg.click('section:not([hidden]) .rcb')
+            a.pg.wait_for_timeout(250)
+            got = a.ev("[[...$('rsz').children].filter(x=>!x.hidden).map(x=>x.textContent).join(' '),$('rsz').querySelector('[aria-pressed=true]').dataset.z]")
+            over += a.ev("""[...$('rsz').children].filter(x=>!x.hidden).filter(x=>{const r=document.createRange();r.selectNodeContents(x);const t=r.getBoundingClientRect(),q=x.getBoundingClientRect();
+              return t.width>q.width-2||t.height>q.height||r.getClientRects().length>1||q.right>innerWidth}).map(x=>innerWidth+' '+x.textContent)""")
+            a.pg.keyboard.press('Escape')
+            a.pg.wait_for_timeout(100)
+        check(f'{lang}: 버튼 이름이 폭 그대로이고 골라 둔 53이 유지됨', got == [want, '53'], str(got))
+        check(f'{lang}: 좁은 폭(320·360·390)에서 글자가 버튼을 안 넘침', not over, str(over))
+        a.pg.click('section:not([hidden]) .rcb')
+        a.pg.wait_for_timeout(200)
+        seen = []
+        for z in ('58', '80', '53'):
+            a.pg.click(f'#rsz [data-z="{z}"]')
+            a.pg.wait_for_timeout(120)
+            seen.append(a.ev("localStorage.getItem('daytl.rcz2')+' '+$('rcw').querySelectorAll('img').length"))
+        check(f'{lang}: 눌러서 고르면 전과 같은 값(58·80·53)으로 저장되고 그림이 나옴', seen == ['58 1', '80 1', '53 1'] and not a.errs, f'{seen} {a.errs}')
+        a.close()
+
+
 def main():
     file_checks()
     srv, url = serve()
@@ -1441,7 +1469,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome) if chrome else p.chromium.launch()
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper]:
             try:
                 t(b, url)
             except Exception as e:
