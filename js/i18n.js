@@ -42,6 +42,8 @@ const TR = {
   '다음 주': ['Next week', '次の週'],
   '이전 달': ['Previous month', '前の月'],
   '다음 달': ['Next month', '次の月'],
+  '이전 해': ['Previous year', '前の年'],
+  '다음 해': ['Next year', '次の年'],
   '지난 주': ['Last week', '先週'],
   추가하기: ['Add', '追加'],
   '완료 기록': ['Done log', '完了の記録'],

@@ -361,7 +361,7 @@ document.body.appendChild(qcD);
 function qcEdit(x) {
   qcEd = x ? x.id : null;
   const day = (k, l, v, clr) =>
-    `<div class="qfc"><label><span>${l}</span><b></b><input type="date" name="${k}" value="${v}" min="${qcY}-01-01" max="${qcY}-12-31" aria-label="${l}"></label>${
+    `<div class="qfc"><button type="button" class="qfb" data-dp="${k}" aria-haspopup="dialog"><span>${l}</span><b></b></button><input type="hidden" name="${k}" value="${v}">${
       clr ? `<button type="button" id="qcNoE" aria-label="${_t('마감 비우기')}">×</button>` : ''
     }</div>`;
   qcD.setAttribute('aria-label', _t(x ? '항목' : '새 항목'));
@@ -385,7 +385,7 @@ function qcEdit(x) {
 function qcDays() {
   const F = qcD.querySelector('form').elements;
   [F.s, F.e].forEach(i => {
-    const b = i.previousElementSibling;
+    const b = i.previousElementSibling.querySelector('b');
     b.textContent = i.value ? mevMd(i.value) : _t('없음');
     b.classList.toggle('no', !i.value);
   });
@@ -399,12 +399,27 @@ function qcDone() {
   if (!ok) qcSay(_t('저장 안 됨'));
 }
 qcD.addEventListener('close', () => qcD.open || (qcD.innerHTML = ''));
-qcD.addEventListener('change', e => e.target.type === 'date' && qcDays());
 qcD.addEventListener('click', e => {
   if (e.target.closest('#qcX') || (e.target === qcD && Date.now() - (qcD._kbAt || 0) > 500)) return qcD.close();
   if (e.target.closest('#qcNoE')) {
     qcD.querySelector('[name=e]').value = '';
     return qcDays();
+  }
+  const dp = e.target.closest('[data-dp]');
+  if (dp) {
+    const F = qcD.querySelector('form').elements,
+      i = F[dp.dataset.dp];
+    return dpOpen(dp, {
+      v: i.value,
+      from: F.s.value /* 마감이 비어 있으면 시작한 달부터 보임 */,
+      min: `${qcY}-01-01`,
+      max: `${qcY}-12-31`,
+      label: dp.querySelector('span').textContent,
+      on: d => {
+        i.value = d;
+        qcDays();
+      }
+    });
   }
   const rp = e.target.closest('[data-r]');
   if (rp) return qcD.querySelectorAll('[data-r]').forEach(b => b.setAttribute('aria-pressed', b === rp));
@@ -429,7 +444,7 @@ qcD.addEventListener('submit', e => {
       ? _t('이름 없음|알림')
       : !s
         ? _t('시작 없음')
-        : !inY(s) || (end && !inY(end)) /* 아이폰 날짜 고르기는 min·max를 안 막을 수 있음 */
+        : !inY(s) || (end && !inY(end))
           ? _t('{0}년 날짜만', qcY)
           : end && end < s
             ? _t('마감이 시작보다 앞')

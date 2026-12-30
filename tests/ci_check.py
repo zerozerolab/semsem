@@ -623,8 +623,7 @@ def qopen(a, day=None):
 def qform(a, n, s, e='', m=''):
     """적기 창 채우고 저장. 알림 글을 돌려줌(저장됐으면 빈 글)"""
     a.pg.fill('#qcForm [name=n]', n)
-    a.pg.fill('#qcForm [name=s]', s)
-    a.pg.fill('#qcForm [name=e]', e)
+    a.pg.evaluate("([s,e])=>{const F=qcD.querySelector('form').elements;F.s.value=s;F.e.value=e;qcDays()}", [s, e])  # 달력으로 고르는 것은 t_datepick에서
     a.pg.fill('#qcForm [name=m]', m)
     a.pg.click('#qcForm [type=submit]')
     a.pg.wait_for_timeout(80)
@@ -684,6 +683,103 @@ def t_quarter(b, url):
     check('쿼터 항목이 일정·할 일·한달 달력에 섞이지 않음', a.ev("JSON.stringify([items,mevs,mrng]).includes('가가가')") is False)
     check('쿼터 캘린더 적기 중 오류 없음', not a.errs, '; '.join(a.errs))
     a.close()
+
+
+DP = """()=>{const r=e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.right,b.bottom]},q=s=>dpD.querySelector(s);return{open:dpD.open,box:r(dpD),row:r(qcD.querySelector('.qfd')),
+ bg:getComputedStyle(dpD).backgroundColor,t:q('.dpt')?.textContent,wd:[...dpD.querySelectorAll('.dpw span')].map(e=>e.textContent).join(''),n:dpD.querySelectorAll('.dpg [data-dd]').length,
+ first:q('.dpg [data-dd]')&&Math.round((r(q('.dpg [data-dd]'))[0]-r(q('.dpw'))[0])/((r(q('.dpg'))[2]-r(q('.dpg'))[0])/7)),on:q('.dpg [aria-pressed]')?.dataset.dd||'',now:q('.dpg [aria-current]')?.dataset.dd||'',
+ off:[...dpD.querySelectorAll('.dpa')].map(b=>b.disabled),v:[...qcD.querySelectorAll('input[type=hidden]')].map(i=>i.value),tx:[...qcD.querySelectorAll('.qfb b')].map(e=>e.textContent)}}"""
+
+
+def t_datepick(b, url):
+    print('[쿼터 캘린더: 날짜 고르는 달력, 반복 줄 간격]')
+    for W, H in [(393, 793), (375, 647), (320, 568)]:
+        ctx = b.new_context(viewport={'width': W, 'height': H}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+        a = App(b, url, {'items': []}, ctx=ctx, before=KB_SIM)
+        qopen(a)
+        a.pg.tap('#qcAdd')
+        a.pg.wait_for_timeout(300)
+        g = a.ev("""()=>{const x=[...qcD.querySelectorAll('.qfr span,.qfr button')].map(e=>{const g=document.createRange();g.selectNodeContents(e);return g.getBoundingClientRect()}),b=qcD.querySelector('.qfr').getBoundingClientRect();
+          return [x[0].left-b.left,...x.slice(1).map((r,i)=>r.left-x[i].right),b.right-x.at(-1).right]}""")
+        check(f'{W}: 반복 줄의 글자 사이가 모두 같고 양 끝 여백도 같음', max(g[1:-1]) - min(g[1:-1]) < 0.1 and abs(g[0] - g[-1]) < 1, str([round(v, 1) for v in g]))
+        a.pg.tap('[data-dp=s]')
+        a.pg.wait_for_timeout(250)
+        r = a.ev(DP)
+        check(f'{W}: 시작을 누르면 흰 달력이 칸 줄과 같은 폭으로 화면 안에 뜸', r['open'] and r['bg'] == 'rgb(255, 255, 255)' and abs(r['box'][0] - r['row'][0]) < 0.6 and abs(r['box'][2] - r['row'][2]) < 0.6
+              and r['box'][1] >= 7.9 and r['box'][3] <= r['row'][1] and r['on'] == '' and r['now'] == TODAY and r['v'] == ['', ''], str(r))
+        if W != 393:
+            a.close()
+            continue
+        check('월요일부터, 11월 1일은 일요일 자리, 30일까지', [r['t'], r['wd'], r['first'], r['n']] == ['2026년 11월', '월화수목금토일', 6, 30], str(r))
+        a.pg.tap('.dpa[data-n="1"]')
+        r1 = a.ev(DP)
+        check('그 해 12월에서 다음 달은 안 눌림, 달력 높이·자리는 그대로', r1['t'] == '2026년 12월' and r1['off'] == [False, True] and r1['box'] == r['box'], str(r1))
+        a.pg.tap('.dpt')
+        hid = a.ev("[...dpD.querySelectorAll('.dpa')].map(b=>b.disabled)")
+        a.pg.tap('[data-m="2026-08"]')
+        r2 = a.ev(DP)
+        check('제목을 누르면 달 고르기, 고른 달이 뜸(여섯 줄이어도 높이 같음)', hid == [True, True] and r2['t'] == '2026년 8월' and r2['n'] == 31 and r2['box'] == r['box'], f'{hid} {r2}')
+        a.pg.tap('[data-dd="2026-08-07"]')
+        a.pg.wait_for_timeout(60)
+        r = a.ev(DP)
+        check('날짜를 누르면 정해지고 닫힘', not r['open'] and r['v'] == ['2026-08-07', ''] and r['tx'] == ['8월 7일', '없음'] and a.ev('qcD.open'), str(r))
+        a.pg.tap('[data-dp=e]')
+        a.pg.wait_for_timeout(250)
+        r = a.ev(DP)
+        a.pg.tap('[data-dd="2026-08-20"]')
+        a.pg.tap('[data-dp=e]')
+        a.pg.wait_for_timeout(250)
+        r1 = a.ev(DP)
+        a.pg.touchscreen.tap(196, 40)
+        a.pg.wait_for_timeout(60)
+        r2 = a.ev(DP)
+        check('마감은 시작한 달부터 보이고, 다시 열면 고른 날에 표시, 밖을 누르면 그대로 닫힘',
+              [r['t'], r['on'], r1['on'], r2['open'], r2['v']] == ['2026년 8월', '', '2026-08-20', False, ['2026-08-07', '2026-08-20']] and a.ev('qcD.open&&qcW.open'), f'{r} {r1} {r2}')
+        a.pg.tap('#qcNoE')
+        r = a.ev(DP)
+        check('마감의 ×를 누르면 없음으로', r['v'] == ['2026-08-07', ''] and r['tx'][1] == '없음' and not r['open'] and a.ev("$('qcNoE').hidden"), str(r))
+        a.pg.tap('[data-dp=s]')
+        a.pg.wait_for_timeout(200)
+        a.pg.keyboard.press('ArrowRight')
+        k = a.ev('document.activeElement.dataset.dd')
+        a.pg.keyboard.press('ArrowDown')
+        k = [k, a.ev('document.activeElement.dataset.dd')]
+        a.pg.keyboard.press('Escape')
+        a.pg.wait_for_timeout(60)
+        check('화살표로 옮기고 Esc는 달력만 닫음', k == ['2026-08-07', '2026-08-14'] and a.ev('[dpD.open,qcD.open]') == [False, True], str(k))
+        # 이름을 적다가(자판이 뜬 채로) 날짜 칸을 누름
+        a.pg.locator('#qcForm .qfi.big').tap()
+        a.pg.wait_for_timeout(120)
+        a.ev('__kb.up(386,386)')
+        a.pg.wait_for_timeout(500)
+        a.pg.keyboard.type('수영')
+        up = a.ev("qcD.classList.contains('kbup')")
+        a.pg.tap('[data-dp=s]')
+        a.pg.wait_for_timeout(60)
+        a.ev('__kb.down()')
+        a.pg.wait_for_timeout(700)
+        r = a.ev(DP)
+        a.pg.tap('[data-dd="2026-08-10"]')
+        a.pg.wait_for_timeout(300)
+        k = a.ev("[qcD.classList.contains('kbup'),document.activeElement.matches('input'),qcD.querySelector('[name=n]').value,qcD.querySelector('[name=s]').value]")
+        check('자판이 떠 있으면 내려간 뒤 제자리 위에 뜨고, 고른 뒤 자판이 다시 안 뜸', up and r['open'] and 0 <= r['row'][1] - r['box'][3] <= 1 and r['box'][1] >= 8 and k == [False, False, '수영', '2026-08-10'], f'{up} {r} {k}')
+        a.pg.tap('#qcForm .qok')
+        a.pg.wait_for_timeout(100)
+        q = a.saved()['qcal'][0]
+        check('저장됨', [q['n'], q['s'], q['e']] == ['수영', '2026-08-10', ''] and not a.errs, f'{q} {a.errs}')
+        a.close()
+    for lang, t, wd in [('en-US', 'November 2026', 'MonTueWedThuFriSatSun'), ('ja-JP', '2026年11月', '月火水木金土日')]:
+        ctx = b.new_context(viewport={'width': 393, 'height': 793}, locale=lang, timezone_id='Asia/Seoul')
+        a = App(b, url, {'items': []}, ctx=ctx, before=f"try{{localStorage.setItem('semsem.lang','{lang[:2]}')}}catch(e){{}}")
+        qopen(a)
+        a.ev("qcEdit(null);qcD.querySelector('[data-dp=s]').click()")
+        a.pg.wait_for_timeout(500)
+        r = a.ev(DP)
+        ko = a.ev("/[가-힣]/.test(dpD.innerHTML)")
+        a.pg.click('.dpt')
+        ko = ko or a.ev("/[가-힣]/.test(dpD.innerHTML)")
+        check(f'{lang}: 달력 글자가 그 나라 말, 창이 올라오는 중에 눌러도 제자리', [r['t'], r['wd'], ko] == [t, wd, False] and 0 <= r['row'][1] - r['box'][3] <= 1 and not a.errs, str(r))
+        a.close()
 
 
 def t_quarter_year(b, url):
@@ -3244,7 +3340,7 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
-                  t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
+                  t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
                   t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_month_height, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag]:
             try:
                 t(b, url)

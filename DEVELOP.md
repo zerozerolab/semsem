@@ -17,6 +17,7 @@
 | `js/i18n.js` | 한·영·일 번역표(`TR`)와 `_t()`, 날짜 글씨(`D_`), 기기 설정 읽고 쓰기(`getPref`·`setPref`) |
 | `js/core.js` | 날짜 도구, 반복 만들기, 읽은 값 정리(`cleanAll`), 저장(`save`·`saveSlp`), 여러 탭 합치기, 되돌리기 |
 | `js/views.js` | 네 화면 그리기: 하루(`renderTL`), 시계(`renderClock`), 주간(`renderWeekView`), 한달(`renderMonth`). 한달 그날 창과 주간·한달 끌기, 자판이 뜰 때 창 자리(`kb…`) |
+| `js/datepick.js` | 날짜 고르는 흰 달력(`dpOpen`). 지금은 쿼터 캘린더 적기 창의 시작·마감에서만 씀. 다른 창은 기기 기본 달력(`input type=date`)이고 그 바탕색은 웹에서 못 바꿈 |
 | `js/quarter.js` | 쿼터 캘린더 창(한달 큰 제목을 누르면 뜸) |
 | `js/edit.js` | 일정·할 일 적고 고치는 창, 하루 화면 끌어서 옮기기, 분류 편집, 모두 지우기 |
 | `js/print.js` | 영수증: 내용(`rcLines`) → 그리기(`drawReceipt`), 눕힌 한 해 그림(`yearH`), A4 배치(`packA4`·`a4Pages`), 영수증 창(`showReceipt`) |
@@ -70,7 +71,7 @@ python3 tests/golden.py . --check /tmp/before.json
 
 ## 올리기
 
-1. `sw.js`의 `CACHE` 숫자를 하나 올림(`semsem-v43` → `semsem-v44`). 안 올리면 쓰던 기기에 옛 파일이 섞일 수 있음.
+1. `sw.js`의 `CACHE` 숫자를 하나 올림(`semsem-v44` → `semsem-v45`). 안 올리면 쓰던 기기에 옛 파일이 섞일 수 있음.
 2. 앱 파일을 더하거나 뺐으면 `sw.js`의 `FILES`와 `index.html`도 고침.
 3. 동작을 바꿨으면 FEATURES.md도 고침.
 4. 시험을 모두 통과하면 `main`에 올림. 다음에 앱을 열 때 새 버전이 됨.

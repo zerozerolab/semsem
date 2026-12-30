@@ -5989,27 +5989,32 @@ textarea.qfi {
   resize: none;
   line-height: 24px;
 }
+/* 반복 줄: 양 끝은 12px, 글자 사이는 모두 같은 틈. 남는 폭을 8로 나눠 이름 1 · 버튼 2씩 · 마지막 버튼 1이 가짐(누르는 자리는 끊기지 않음) */
 .qfr {
   display: flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 4px 0 12px;
+  padding: 0 0 0 12px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 .qfr span {
-  flex: none;
-  margin-right: 4px;
+  flex: 1 0 auto;
   font-size: 12px;
   color: color-mix(in srgb, var(--ink) 60%, transparent);
 }
 .qfr button {
-  flex: 1 1 auto;
+  flex: 2 1 auto;
   height: 44px;
-  padding: 0 3px;
+  padding: 0;
   font-size: 12.5px;
   color: color-mix(in srgb, var(--ink) 45%, transparent);
   white-space: nowrap;
+}
+.qfr button:last-child {
+  flex-grow: 1;
+  padding-right: 12.6px; /* 보이는 끝이 왼쪽 '반복'과 같게 */
+  text-align: right;
 }
 .qfr button[aria-pressed='true'] {
   font-weight: 700;
@@ -6048,13 +6053,19 @@ textarea.qfi {
   border-radius: 10px;
   background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
-.qfc label {
+.qfb {
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 2px;
+  width: 100%;
   min-height: 52px;
   padding: 6px 12px;
+  border-radius: 10px;
+  text-align: left;
+}
+.qfb[aria-expanded] {
+  background: color-mix(in srgb, var(--ink) 5%, transparent); /* 달력이 떠 있는 칸 */
 }
 .qfc span {
   font-size: 12px;
@@ -6069,19 +6080,7 @@ textarea.qfi {
 .qfc b.no {
   color: color-mix(in srgb, var(--ink) 40%, transparent);
 }
-.qfc input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  opacity: 0;
-  font-size: 16px;
-  cursor: pointer;
-}
-.qfc button {
+#qcNoE {
   position: absolute;
   top: 0;
   right: 0;
@@ -6096,6 +6095,121 @@ textarea.qfi {
   font-size: 12px;
   color: var(--danger);
 }
-.qfc button[hidden] {
+#qcNoE[hidden] {
   display: none;
+}
+/* 날짜 고르는 달력 (js/datepick.js) */
+.dpk {
+  position: fixed;
+  margin: 0;
+  padding: 4px 0 12px;
+  max-width: none;
+  max-height: none;
+  border: 0.5px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 8px 26px rgba(29, 29, 27, 0.13);
+  overflow: hidden;
+  outline: none;
+}
+.dpk::backdrop {
+  background: none;
+}
+/* 양옆 여백: 월요일·일요일의 원(36px)이 달력 끝에서 12px 안에 오는 값 */
+.dpk > div {
+  padding-inline: calc(35px - 100% / 12);
+}
+.dph {
+  display: flex;
+  align-items: center;
+  height: 48px;
+}
+.dpk svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dpt {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  margin: 0 auto 0 var(--ti, 0);
+  font-size: 16px;
+  font-weight: 700;
+}
+.dpt svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.4;
+}
+.dpt[aria-expanded='true'] svg {
+  rotate: 90deg;
+}
+.dpa {
+  display: grid;
+  place-items: center;
+  width: calc(100% / 7);
+  height: 44px;
+}
+.dpk button:disabled {
+  opacity: 0.2;
+  cursor: default;
+}
+.dpw {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  height: 24px;
+  font-size: 12px;
+  line-height: 24px;
+  text-align: center;
+  color: color-mix(in srgb, var(--ink) 60%, transparent);
+}
+.dpg {
+  display: grid;
+  grid-template: repeat(var(--dn), 1fr) / repeat(7, 1fr);
+  height: var(--dh, 240px);
+}
+.dpg button {
+  display: grid;
+  place-items: center;
+}
+.dpg button:first-child {
+  grid-column-start: var(--da);
+}
+.dpg b {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding-top: 2px; /* 보이는 숫자가 원 한가운데 오게 */
+  border-radius: 18px;
+  font-size: 17px;
+  font-weight: 500;
+}
+.dpg .o {
+  padding-left: 1px; /* 1로 끝나는 숫자는 왼쪽으로 쏠려 보임 */
+}
+.dpg [aria-current] b {
+  font-weight: 800; /* 오늘 */
+}
+.dpg [aria-pressed] b {
+  background: var(--ink);
+  color: var(--on);
+}
+.dpg.ms {
+  grid-template: repeat(4, 1fr) / repeat(3, 1fr);
+  height: calc(var(--dh, 240px) + 24px);
+}
+.dpg.ms button:first-child {
+  grid-column-start: auto;
+}
+.dpg.ms b {
+  width: 72px;
+  font-size: 16px;
 }
