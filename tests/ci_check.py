@@ -2233,6 +2233,8 @@ def t_month_turn(b, url):
         a.pg.wait_for_timeout(500)
         h = a.ev('(()=>{const h=HH;HH=null;return h})()')
         hs, xs = [x[0] for x in h], [abs(x[1]) for x in h]
+        while len(xs) > 2 and abs(xs[0] - xs[1]) < .1:  # 손을 떼기 전에 적힌 장면은 뺌(컴퓨터가 느리면 여러 장)
+            xs.pop(0)
         return mid, now, hs in (sorted(hs), sorted(hs, reverse=True)), all(p >= q - 0.6 for p, q in zip(xs[1:], xs[2:])), a.ev(TURN)
 
     for pg, name in ((0, '일정 달력'), (1, '도장 달력')):
@@ -4351,6 +4353,101 @@ def t_weekdays(b, url):
     a.close()
 
 
+def t_clock(b, url):
+    print('[시계 화면과 영수증 시계]')
+    ev = lambda i, s, e, t, **k: item(i, typ='ev', start=s, end=e, title=t, **k)
+    T, day = TODAY, [
+        ev('a', 390, 450, '아침 운동'), ev('b', 450, 480, '도시락'), item('b1', start=450, title='달걀 삶기', parent='cib'), item('b2', start=450, title='과일 씻기와 물병 채우고 가방에 넣어 현관 앞에 미리 내놓기', parent='cib'),
+        item('c', start=510, title='화분 물 주기'), ev('d', 540, 660, '회의'), ev('e', 600, 690, '자료 정리'), ev('f', 735, 745, '전화'),
+        ev('g', 840, 900, '친구 생일 선물 사러 가기'), item('h', start=930, title='우유 사기'), ev('i', 900, 1080, '산책', star=True), ev('j', 1290, 1320, '일기'), ev('k', 1320, 1440, '늦은 정리')]
+    a = App(b, url, {'items': day, 'view': 'clock'})  # 지금은 12:00
+    a.ev("setView('clock')")
+    q = lambda: a.ev("""()=>{const S=document.querySelector('.clk'),k=S.getBoundingClientRect().width/364,n=e=>+e.getAttribute('font-size')*k,A=[...S.querySelectorAll('text')];
+      return {w:S.getBoundingClientRect().width,over:document.documentElement.scrollWidth-innerWidth,num:A.filter(e=>!e.classList.contains('el')&&/^\\d+$/.test(e.textContent)).map(e=>+e.textContent),
+       el:[...S.querySelectorAll('.el')].map(e=>({t:e.textContent,c:e.getAttribute('fill'),f:+n(e).toFixed(2),id:e.dataset.id||'잠'})),
+       ln:[...S.querySelectorAll('line')].map(e=>[e.getAttribute('stroke'),e.getAttribute('stroke-width'),e.getAttribute('stroke-dasharray')].join()),
+       cell:S.querySelectorAll('.arc').length,fill:[...new Set([...S.querySelectorAll('.arc')].map(e=>getComputedStyle(e).fill+getComputedStyle(e).stroke))]}}""")
+    r = q()
+    nm = {e['id']: e for e in r['el']}
+    check('바깥에는 0~23 숫자만 있고 눈금·점선이 없음', r['num'] == list(range(24)) and all(l.endswith(',') for l in r['ln']), str(r['num']))
+    # 경계: 390 450 480 540 690 735 745 840 900 1080 1290 1320 0(자정)
+    check('일정 선은 자리마다 하나, 모두 같은 회색. 검은 선은 지금 하나', sorted(set(r['ln'])) == ['#000,1.25,', '#b4b4b4,0.75,'] and r['ln'].count('#000,1.25,') == 1 and len(r['ln']) == 14, str(r['ln']))
+    check('칸은 칠하지 않음', r['fill'] == ['rgba(0, 0, 0, 0)none'], str(r['fill']))
+    check('지난 일정은 이름만 흐리고, 남은 일정은 검정', nm['cia']['c'] == '#767676' and nm['cid']['c'] == '#767676' and nm['cig']['c'] == '#000' and nm['cik']['c'] == '#000', str(nm))
+    check('이름 크기는 8.3~8.8px로 거의 같음', all(8.29 <= e['f'] <= 8.81 for e in r['el']), str([e['f'] for e in r['el']]))
+    check('겹친 일정은 가장 긴 것 하나에 "외 1", 중요는 별', nm['cid']['t'].replace('\u00a0', ' ') == '회의 외 1' and 'cie' not in nm and nm['cii']['t'].startswith('산책 ') and len(nm['cii']['t']) == 4, str(nm))
+    check('긴 이름은 낱말에서 끊고 "…"이 없음', nm['cig']['t'] in ('친구 생일 선물', '친구 생일 선물 사러') and not any('…' in e['t'] for e in r['el']), nm['cig']['t'])
+    check('10분짜리 칸은 이름을 비움', 'cif' not in nm)
+    inside = """()=>{const S=document.querySelector('.clk'),bad=[];S.querySelectorAll('.el').forEach(e=>{const g=e.dataset.id&&items.find(i=>i.id===e.dataset.id),B=e.getBBox(),M=e.transform.baseVal.consolidate().matrix,f=+e.getAttribute('font-size'),cy=+e.getAttribute('y')-f*.37;
+      if(!g)return;let s=g.start,z=Math.max(...items.filter(i=>i.type==='ev'&&i.date===g.date&&i.start<g.end&&i.end>g.start).map(i=>i.end));
+      for(const x of [B.x,B.x+B.width])for(const y of [cy-f*.4,cy+f*.4]){const X=M.a*x+M.c*y+M.e-C,Y=M.b*x+M.d*y+M.f-C,q=Math.hypot(X,Y);let m=((Math.atan2(Y,X)+Math.PI/2)/(2*Math.PI))*1440;if(m<0)m+=1440;if(q>RO-3||q<30/PX+2||m<s||m>z)bad.push(e.textContent+' '+Math.round(q)+' '+Math.round(m))}});return bad}"""
+    bad = []
+    for w in (320, 375, 393, 430):
+        a.pg.set_viewport_size({'width': w, 'height': 1200})
+        a.pg.wait_for_timeout(80)
+        z = q()
+        if abs(z['w'] - 262.08) > .1 or z['over'] > 0:
+            bad.append((w, z['w'], z['over']))
+        bad += [(w, x) for x in a.ev(inside)]
+        L = a.ev("""()=>{const c=e=>{const r=e.getBoundingClientRect();return r.top+11},R=[...document.querySelectorAll('.log .ln,.log .cc .t')],y=R.map(c),h=R.map(e=>e.getBoundingClientRect().height),B=[];
+          y.forEach((v,i)=>{if(i&&Math.abs(v-y[i-1]-24-(h[i-1]-22))>.1)B.push('간격 '+R[i].textContent+' '+(v-y[i-1]))});
+          const X=k=>[...new Set([...document.querySelectorAll(k)].map(e=>Math.round(e.getBoundingClientRect().left*10)/10))].join();if(X('.log .ck')!=='132'||X('.log .cc .t')!=='154'||X('.log .ln')!=='108')B.push([X('.log .ck'),X('.log .cc .t'),X('.log .ln')].join('/'));
+          R.forEach((e,i)=>{const id=e.dataset.id,r=e.getBoundingClientRect(),k=e.matches('.t')&&e.parentElement.querySelector('.ck');for(let v=r.top-.2;v<r.bottom-.2;v+=.7)for(const [x,w] of [[r.left+6,'id'],...(k&&v<r.top+22?[[139,'ck']]:[])]){const q=document.elementFromPoint(x,v)?.closest('[data-ck],[data-id]');if(!q||q.dataset[w]!==id)B.push('누름 '+id+' '+w+' '+(v-r.top).toFixed(1))}});
+          document.querySelectorAll('.log li').forEach((l,i)=>{const s=getComputedStyle(l,'::before');if((s.content!=='none')!==(i>0)||i&&(s.left!=='92px'||s.height!=='1px'))B.push('선 '+i)});return B}""")
+        bad += [(w, x) for x in L]
+    check('폭 320~430: 시계 크기가 같고 옆으로 안 넘침, 이름은 제 칸 안, 줄 간격 24, 네모 한 줄, 옆 줄이 안 눌림', not bad, str(bad[:6]))
+    a.pg.set_viewport_size({'width': 390, 'height': 844})
+    for m, t in ((615, '회의'), (740, '전화'), (420, '아침 운동')):
+        x, y = a.ev(f"(()=>{{const r=document.querySelector('.clk').getBoundingClientRect(),k=r.width/364,[x,y]=pt(130,{m});return [r.left+(+x+2)*k,r.top+(+y+2)*k]}})()")
+        a.pg.mouse.click(x, y)
+        a.pg.wait_for_timeout(200)
+        got = a.ev("(document.querySelector('dialog[open] input[type=text],dialog[open] input:not([type]),dialog[open] textarea')||{}).value")
+        check(f'시계 칸을 누르면 그 일정이 열림: {t}', got == t, str(got))
+        a.pg.keyboard.press('Escape')
+        a.pg.wait_for_timeout(150)
+    # 다른 날, 빈 날, 할 일만 있는 날, 자정을 넘는 수면
+    a.ev("sel='2026-11-28';items.forEach(i=>i.date=sel);render()")
+    r = q()
+    check('지난 날은 모두 흐리고 지금 선이 없음', {e['c'] for e in r['el']} == {'#767676'} and '#000,1.25,' not in r['ln'], str(r['ln'][-1:]))
+    a.ev("sel='2026-11-30';items.forEach(i=>i.date=sel);render()")
+    r = q()
+    check('앞날은 모두 진함', {e['c'] for e in r['el']} == {'#000'} and '#000,1.25,' not in r['ln'])
+    a.ev("sel=T;items=[];render()")
+    r = q()
+    check('빈 날: 선은 지금 하나, 이름은 zzZ뿐, 목록 자리에 안내', r['ln'] == ['#000,1.25,'] and [e['t'] for e in r['el']] == ['zzZ'] and a.ev("!!document.querySelector('#vClock .empty')"), str(r['el']))
+    a.ev("items=[{id:'q',type:'td',date:T,start:600,end:600,title:'장보기',cat:'c1',done:false,parent:null}];render()")
+    check('할 일만 있는 날: 네모 자리가 같고 연한 선이 없음', a.ev("document.querySelector('.log .ck').getBoundingClientRect().left") == 132 and a.ev("getComputedStyle(document.querySelector('.log li'),'::before').content") == 'none')
+    a.ev("items=[{id:'s',type:'ev',date:T,start:1380,end:1440,title:'수면',cat:'c1',done:false,parent:null}];render()")
+    r = q()
+    a.ev("document.querySelector('.clk .el[data-slp]').dispatchEvent(new MouseEvent('click',{bubbles:true}))")
+    a.pg.wait_for_timeout(200)
+    check('자정을 넘는 수면: 한 칸에 zzZ 하나, 선이 없고, 누르면 창이 열림', [e['t'] for e in r['el']] == ['zzZ'] and r['cell'] == 1 and len(r['ln']) == 1 and a.ev("!!document.querySelector('dialog[open]')"), str(r))
+    a.pg.keyboard.press('Escape')
+    # 영수증 시계: 눈금(직선)이 없고 숫자는 3시간마다, 짧은 이름은 12로, 글자가 선에 안 닿음
+    a.ev("""()=>{sel=T;items=[['밥',420,450],['은행',450,480,1],['도시락',480,510],['약국',510,540],['우체국',540,570,1],['커피',630,675],['빨래하기',720,750],['세탁소',800,830],['독서',1140,1170,1],['공부',1260,1290]].map(([t,s,e,st],i)=>({id:'r'+i,type:'ev',date:T,start:s,end:e,title:t,cat:'c1',done:false,parent:null,star:!!st}))}""")
+    js = """(pp)=>{const old=paper;paper=pp;const W=Math.round(240*rollMM()/48/PRINT_SCALE),P=rollPad(),S=(W-P*2)/372,k=rollMM()*24/W,go=h=>{const c=document.createElement('canvas');c.width=c.height=Math.round((W-P*2)*k);const x=c.getContext('2d',{willReadFrequently:true}),F=x.fillText.bind(x),L=x.lineTo.bind(x);x.scale(k,k);x.fillStyle='#fff';x.fillRect(0,0,W,W);let line=0;const T=[];
+       x.lineTo=(...a)=>{line++;L(...a)};if(h==='t')x.stroke=()=>{};x.fillText=(t,u,v)=>{T.push([t,Math.round(parseFloat(x.font.match(/([\\d.]+)px/)[1])/S*10)/10]);if(h!=='l')F(t,u,v)};drawClockC(x,0,0,S);return {d:x.getImageData(0,0,c.width,c.height).data,line,T}};
+      const t=go('t'),l=go('l');let hit=0;for(let i=0;i<t.d.length;i+=4)if(t.d[i]<150&&l.d[i]<150)hit++;paper=old;return {line:t.line,T:t.T,hit}}"""
+    bad = []
+    for pp in ('53', '58', '80'):
+        r = a.pg.evaluate(js, pp)
+        f = dict((x[0].split(' ')[0], x[1]) for x in r['T'])
+        if r['line'] or r['hit'] or [x[0] for x in r['T'] if x[0].isdigit()] != [str(h) for h in range(0, 24, 3)] or any(f.get(n) != 12 for n in ('밥', '은행', '도시락', '약국', '세탁소', '독서', '공부')) or f.get('빨래하기', 0) >= 12:
+            bad.append((pp, r['line'], r['hit'], f))
+    check('영수증 시계(53·58·80mm): 눈금 없음, 3시간마다 숫자, 30분 칸 짧은 이름은 크게, 선에 안 닿음', not bad, str(bad))
+    check('페이지 오류 없음', not a.errs, str(a.errs))
+    a.close()
+    for lang in ('en', 'ja'):
+        a = App(b, url, {'items': day, 'view': 'clock'}, before=f"try{{localStorage.setItem('semsem.lang','{lang}')}}catch(e){{}}")
+        a.ev("setView('clock')")
+        bad = []
+        for i in range(7):  # 일주일 요일이 모두 가운데 원 안에
+            bad += a.ev(f"""(()=>{{const x=pd(T);x.setDate(x.getDate()+{i});sel=ymd(x);render();const S=document.querySelector('.clk'),r=S.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;return [...S.querySelectorAll('text:not(.el)')].slice(-2).filter(e=>{{const b=e.getBoundingClientRect(),y=Math.abs((b.top+b.bottom)/2-cy)+3;return Math.hypot(b.width/2,y)>29}}).map(e=>e.textContent)}})()""")
+        a.ev("sel=T;render()")
+        check(f'{lang}: 요일이 가운데 원 안에 들어가고 겹친 일정 글이 바뀜', not bad and a.ev("[...document.querySelectorAll('.clk .el')].some(e=>/^회의 .*1$/.test(e.textContent)&&!e.textContent.includes('외'))") and not a.errs, f'{bad} {a.errs}')
+        a.close()
+
+
 def main():
     file_checks()
     srv, url = serve()
@@ -4359,7 +4456,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays, t_clock]:
             try:
                 t(b, url)
             except Exception as e:

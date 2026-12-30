@@ -294,11 +294,71 @@ function rcLines(vv, fm = 'rc') {
   if (L[3].k === 'sec') L.splice(1, 2, { k: 'g', h: 8 });
   return L;
 }
-/* 영수증용 원형 시계: 화면 시계와 같은 모양을 캔버스에 직접 그림 (372단위 정사각형) */
+/* ---------- 영수증 시계 ---------- */
+const RI = 70; /* 안쪽 원. 바깥 원 RO와 가운데 C는 화면 시계와 같이 씀(views.js) */
+/* 영수증 시계 칸 안 이름: 낱말들을 한 줄 n글자까지 이어 쓴 줄들. 긴 낱말은 쪼갬 */
+const clkWrap = (words, n) => {
+  const ln = [];
+  words.forEach(w => {
+    while (w.length > n) {
+      ln.push(w.slice(0, n));
+      w = w.slice(n);
+    }
+    const l = ln.length ? ln[ln.length - 1] : null;
+    if (l !== null && (l + ' ' + w).length <= n) ln[ln.length - 1] = l + ' ' + w;
+    else ln.push(w);
+  });
+  return ln;
+};
+/* 넓은 칸(4시간 이상)은 시간의 중간이 아니라 눈에 보이는 모양의 가운데: 칸의 위아래 중간 높이에서, 그 높이의 좌우 중간 */
+const midOf = (a, b) => {
+  if (b - a < 240) return pt((RO + RI) / 2, (a + b) / 2);
+  let y0 = 1e9,
+    y1 = -1e9;
+  for (let i = 0; i <= 96; i++)
+    for (const r of [RO, RI]) {
+      const y = +pt(r, a + ((b - a) * i) / 96)[1];
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }
+  const y = (y0 + y1) / 2,
+    dy = y - C;
+  let best = [0, 0],
+    st = null;
+  for (let x = C - RO; x <= C + RO + 1; x += 0.5) {
+    const dx = x - C,
+      q = Math.hypot(dx, dy);
+    let m = ((Math.atan2(dy, dx) + Math.PI / 2) / (2 * Math.PI)) * 1440;
+    while (m < a) m += 1440;
+    while (m - 1440 >= a) m -= 1440;
+    const on = q >= RI && q <= RO && m <= b;
+    if (on && st === null) st = x;
+    if (!on && st !== null) {
+      if (x - st > best[1] - best[0]) best = [st, x];
+      st = null;
+    }
+  }
+  const x = (best[0] + best[1]) / 2,
+    q = Math.hypot(x - C, dy);
+  let m = ((Math.atan2(dy, x - C) + Math.PI / 2) / (2 * Math.PI)) * 1440;
+  while (m < a) m += 1440;
+  while (m - 1440 >= a) m -= 1440;
+  /* 위나 아래를 감싸는 긴 칸은 그 높이가 구석이 되므로 시간의 중간에 둠 */
+  return best[1] && Math.abs(q - (RO + RI) / 2) < 16 && Math.abs(m - (a + b) / 2) <= 90
+    ? [x.toFixed(2), y.toFixed(2)]
+    : pt((RO + RI) / 2, (a + b) / 2);
+};
+/* zzZ 자리: 넓은 수면 칸(4시간 이상)은 부채꼴 넓이의 무게중심. 띠 밖으로는 안 나가게 */
+const zzOf = (a, b) => {
+  const r0 = (RO + RI) / 2;
+  if (b - a < 240) return pt(r0, (a + b) / 2);
+  const h = ((b - a) / 1440) * Math.PI,
+    rc = (((2 / 3) * (RO ** 3 - RI ** 3)) / (RO ** 2 - RI ** 2)) * (Math.sin(h) / h);
+  return pt(Math.min(RO - 14, Math.max(RI + 14, rc)), (a + b) / 2);
+};
+/* 영수증용 원형 시계를 캔버스에 직접 그림 (372단위 정사각형). 종이는 검정만 찍히고 글자가 커야 읽혀서 화면 시계와 모양이 다름: 안쪽 원이 넓고, 숫자는 3시간마다, 칸 테두리는 검정 */
 function drawClockC(x, X0, Y0, S) {
   const C = 186,
-    RO = 150,
-    RI = 70,
     F = PF,
     d = pd(sel);
   const P = (r, m) => {
@@ -388,20 +448,10 @@ function drawClockC(x, X0, Y0, S) {
   x.arc(cx, cy, RI * S, 0, Math.PI * 2);
   x.stroke();
   x.fillStyle = '#000';
-  for (let h = 0; h < 24; h++) {
-    const m = h * 60,
-      big = h % 6 === 0,
-      [a, b] = P(RO, m),
-      [c, e] = P(RO + (big ? 8 : 4), m),
-      [tx, ty] = P(RO + 22, m);
-    x.beginPath();
-    x.moveTo(a, b);
-    x.lineTo(c, e);
-    x.stroke();
-    if (big || h % 3 === 0) {
-      x.font = `${big ? 800 : 600} ${(big ? 17 : 14) * S}px ${F}`;
-      ink(String(h), tx, ty);
-    }
+  for (let h = 0; h < 24; h += 3) {
+    const big = h % 6 === 0;
+    x.font = `${big ? 800 : 600} ${(big ? 17 : 14) * S}px ${F}`;
+    ink(String(h), ...P(RO + 18, h * 60));
   }
   /* zzZ: 가장 긴 수면 칸(1시간 이상)에만. 글자 무게 가운데를 칸 가운데에 */
   const slM = slP.reduce((m, v) => (!m || v[1] - v[0] > m[1] - m[0] ? v : m), null);
@@ -508,6 +558,26 @@ function drawClockC(x, X0, Y0, S) {
       }
       return false;
     };
+    /* 좁은 칸(30분쯤)의 두세 글자 이름: 가운데에서 12로 안 들어가면, 칸이 넓은 바깥쪽으로 옮겨 12로. 그래도 안 들어가면 밑에서 줄여 적음 */
+    const outer = ttl => {
+      const fs = 12,
+        half = ((g.end - g.start) / 1440) * Math.PI;
+      if (fs * 1.15 <= len - 3 || g.end - g.start < 20) return false;
+      x.font = `700 ${fs * S}px ${F}`;
+      const w = x.measureText(ttl).width / S / 2,
+        /* 이름 안쪽 끝이 양옆 선에서 q만큼 떨어지는 자리. 자리가 있으면 2.8(58mm 프린터에서 두 점쯤), 없으면 1.7까지 */
+        at = q => Math.max(rm, (fs * 0.46 + q) / Math.tan(half) + w),
+        max = RO - 4 - w;
+      if (at(1.7) > max) return false;
+      const a = (mm / 1440) * 360 - 90;
+      x.save();
+      x.translate(...P(Math.min(max, at(2.8)), mm));
+      x.rotate(((a > 90 && a < 270 ? a - 180 : a) * Math.PI) / 180);
+      ink(ttl, 0, 0);
+      x.restore();
+      return true;
+    };
+    if (outer(g.title)) return;
     const small = [9.5, 8.5, 7.5];
     if (!put(g.title) && !lay(g.title, [12, 10.5, ...small]) && !lay(g.title, small, 1)) {
       const ws = g.name.split(/ +/);

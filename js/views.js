@@ -250,8 +250,7 @@ function renderTL() {
 }
 /* 시계 */
 const C = 180,
-  RO = 150,
-  RI = 70;
+  RO = 150;
 const ang = m => (m / 1440) * 2 * Math.PI - Math.PI / 2;
 const pt = (r, m) => [(C + r * Math.cos(ang(m))).toFixed(2), (C + r * Math.sin(ang(m))).toFixed(2)];
 function seg(s, e, ro, ri) {
@@ -273,66 +272,6 @@ const inkAt = (lines, fs, LH, x, y) => {
     xs: M.map(m => (+x + (m.width - m.actualBoundingBoxRight + m.actualBoundingBoxLeft) / 20).toFixed(2)),
     y: (+y - (n * LH + (M[n].actualBoundingBoxDescent - M[0].actualBoundingBoxAscent) / 10) / 2).toFixed(2)
   };
-};
-/* 넓은 칸(4시간 이상)은 시간의 중간이 아니라 눈에 보이는 모양의 가운데: 칸의 위아래 중간 높이에서, 그 높이의 좌우 중간 */
-/* 시계 칸 안 이름(화면·영수증): 낱말들을 한 줄 n글자까지 이어 쓴 줄들. 긴 낱말은 쪼갬 */
-const clkWrap = (words, n) => {
-  const ln = [];
-  words.forEach(w => {
-    while (w.length > n) {
-      ln.push(w.slice(0, n));
-      w = w.slice(n);
-    }
-    const l = ln.length ? ln[ln.length - 1] : null;
-    if (l !== null && (l + ' ' + w).length <= n) ln[ln.length - 1] = l + ' ' + w;
-    else ln.push(w);
-  });
-  return ln;
-};
-const midOf = (a, b) => {
-  if (b - a < 240) return pt((RO + RI) / 2, (a + b) / 2);
-  let y0 = 1e9,
-    y1 = -1e9;
-  for (let i = 0; i <= 96; i++)
-    for (const r of [RO, RI]) {
-      const y = +pt(r, a + ((b - a) * i) / 96)[1];
-      y0 = Math.min(y0, y);
-      y1 = Math.max(y1, y);
-    }
-  const y = (y0 + y1) / 2,
-    dy = y - C;
-  let best = [0, 0],
-    st = null;
-  for (let x = C - RO; x <= C + RO + 1; x += 0.5) {
-    const dx = x - C,
-      q = Math.hypot(dx, dy);
-    let m = ((Math.atan2(dy, dx) + Math.PI / 2) / (2 * Math.PI)) * 1440;
-    while (m < a) m += 1440;
-    while (m - 1440 >= a) m -= 1440;
-    const on = q >= RI && q <= RO && m <= b;
-    if (on && st === null) st = x;
-    if (!on && st !== null) {
-      if (x - st > best[1] - best[0]) best = [st, x];
-      st = null;
-    }
-  }
-  const x = (best[0] + best[1]) / 2,
-    q = Math.hypot(x - C, dy);
-  let m = ((Math.atan2(dy, x - C) + Math.PI / 2) / (2 * Math.PI)) * 1440;
-  while (m < a) m += 1440;
-  while (m - 1440 >= a) m -= 1440;
-  /* 위나 아래를 감싸는 긴 칸은 그 높이가 구석이 되므로 시간의 중간에 둠 */
-  return best[1] && Math.abs(q - (RO + RI) / 2) < 16 && Math.abs(m - (a + b) / 2) <= 90
-    ? [x.toFixed(2), y.toFixed(2)]
-    : pt((RO + RI) / 2, (a + b) / 2);
-};
-/* zzZ 자리: 넓은 수면 칸(4시간 이상)은 부채꼴 넓이의 무게중심. 띠 밖으로는 안 나가게 */
-const zzOf = (a, b) => {
-  const r0 = (RO + RI) / 2;
-  if (b - a < 240) return pt(r0, (a + b) / 2);
-  const h = ((b - a) / 1440) * Math.PI,
-    rc = (((2 / 3) * (RO ** 3 - RI ** 3)) / (RO ** 2 - RI ** 2)) * (Math.sin(h) / h);
-  return pt(Math.min(RO - 14, Math.max(RI + 14, rc)), (a + b) / 2);
 };
 /* 시계의 수면 칸(화면·영수증 같이 씀). '수면·잠' 일정은 합치고, 다른 일정과 겹치는 시간은 뺀 나머지 */
 const slpSlots = evs => {
@@ -363,23 +302,118 @@ const slpSlots = evs => {
   }
   return { slE, slP };
 };
+/* 시계 그림. order = 겹친 일정을 묶은 칸들, slP = 수면 칸들(slpSlots)
+   색은 칠하지 않고 일정이 시작하고 끝나는 자리에만 가는 회색 선. 지난 일정은 글자만 연하고, 검은 선은 지금 시각 하나.
+   하고 있는 일정은 끝날 때까지 남은 일정으로 봄. 지난 날은 하루가 다 지난 것으로, 앞날은 다 남은 것으로 봄.
+   크기는 화면 폭과 상관없이 늘 같음(styles.css .clk 262.08px = 364단위 × 0.72): 밑의 "n / PX"는 화면에서 n px */
+const PX = 0.72;
+function clockFace(order, slP) {
+  const HUB = 30 / PX /* 가운데 원 */,
+    F_NUM = 10 / PX /* 바깥 숫자. 한글이 숫자보다 키가 커서, 같아 보이게 숫자를 조금 키움 */,
+    F_DATE = 12 / PX,
+    F_WD = 8.5 / PX,
+    /* 이름: 좁은 칸의 글자가 더 커 보여서 한 시간 이하 8.3, 두 시간 이상 8.8, 그 사이는 고르게 */
+    fName = mins => (8.3 + 0.5 * Math.max(0, Math.min(1, (mins - 60) / 60))) / PX,
+    LINE = 1.25 /* 원과 지금 선. 선 굵기는 그대로 px */,
+    EDGE = 0.75 /* 일정의 시작·끝 선 */,
+    LEFT_T = '#000',
+    PAST_T = '#767676',
+    isT = sel === T,
+    now = isT ? nowMin() : sel < T ? 1440 : 0,
+    d = pd(sel);
+  const wide = (t, fs) => {
+    inkCx = inkCx || document.createElement('canvas').getContext('2d');
+    inkCx.font = `600 ${fs * 10}px ${getComputedStyle(document.body).fontFamily}`;
+    return inkCx.measureText(t).width / 10;
+  };
+  /* 폭에 들어가는 만큼: 낱말에서 끊고, 첫 낱말도 안 들어가면 글자에서 끊음(두 글자까지). "…"은 안 붙임. 뒤에 붙는 말(외 n, 중요 표시)은 되도록 남김 */
+  const cut = (t, max, tail, fs) => {
+    const ok = x => wide(x + tail, fs) <= max,
+      ws = t.trim().split(/\s+/);
+    for (let n = ws.length; n > 0; n--) if (ok(ws.slice(0, n).join(' '))) return ws.slice(0, n).join(' ') + tail;
+    for (let n = ws[0].length - 1; n > 1; n--) if (ok(ws[0].slice(0, n))) return ws[0].slice(0, n) + tail;
+    return tail ? cut(t, max, '', fs) : '';
+  };
+  let s = '',
+    lab = ''; /* 이름은 선 위에 그리려고 모아 둠 */
+  /* 칸은 안 보이고 누르는 자리만 */
+  const cell = (a, b, id, title) => {
+    s += `<path class="arc" ${id} fill="transparent" d="${seg(a, b, RO, HUB)}"><title>${esc(title)}</title></path>`;
+  };
+  /* 칸 방향으로 눕힌 한 줄. 이름의 가운데를 칸 넓이의 무게중심에 놓고, 길어서 테두리나 좁은 안쪽에 닿으면 그만큼만 옮김. 30분보다 짧은 칸은 자리가 없어 비워 둠 */
+  const name = (t, tail, a, b, fill, id, fs = fName(b - a)) => {
+    const mid = (a + b) / 2,
+      half = ((b - a) / 1440) * Math.PI,
+      /* 이름의 안쪽 끝이 양옆 선에서 g만큼 떨어지는 반지름 */
+      rinOf = g => Math.max(HUB + 5, half < 1.5 ? (fs * 0.44 + (EDGE / 2 + g) / PX) / Math.tan(half) : 0),
+      rin = rinOf(0.3),
+      rout = RO - 6 / PX,
+      rc = (((2 / 3) * (RO ** 3 - HUB ** 3)) / (RO ** 2 - HUB ** 2)) * (Math.sin(half) / half),
+      tx = rin < rout ? cut(t, rout - rin, tail, fs) : '';
+    if (!tx) return;
+    const w = wide(tx, fs) / 2,
+      [x, y] = pt(Math.max(rin + w, Math.min(rout - w, Math.max(rinOf(1.2) + w, rc))), mid),
+      K = inkAt([tx], fs, 0, x, y);
+    let A = (mid / 1440) * 360 - 90;
+    if (A > 90 && A < 270) A -= 180;
+    lab += `<text class="el" ${id} x="${K.xs[0]}" y="${K.y}" font-size="${fs}" fill="${fill}" transform="rotate(${A.toFixed(2)} ${x} ${y})" text-anchor="middle">${esc(tx)}</text>`;
+  };
+  const ray = (m, col, w) => {
+    const [a, b] = pt(HUB, m),
+      [x, y] = pt(RO, m);
+    return `<line x1="${a}" y1="${b}" x2="${x}" y2="${y}" stroke="${col}" stroke-width="${w}"/>`;
+  };
+  /* 수면: 선 없이 zzZ만(가장 긴 칸, 1시간 이상). 누르는 자리는 그대로 */
+  slP.forEach(([a, b]) => cell(a, b, 'data-slp="top"', _t('수면 시간')));
+  const slM = slP.reduce((m, x) => (!m || x[1] - x[0] > m[1] - m[0] ? x : m), null);
+  if (slM && slM[1] - slM[0] >= 60) name('zzZ', '', ...slM, (slM[0] + slM[1]) / 2 < now ? PAST_T : LEFT_T, 'data-slp="top"');
+  const lines = new Set(); /* 붙어 있는 일정은 선 하나를 같이 씀 */
+  order.forEach(g => {
+    const id = `data-id="${esc(g.id)}"`,
+      end = Math.max(g.end, g.start + 5);
+    cell(g.start, end, id, g.name + g.tail);
+    lines.add(g.start % 1440).add(end % 1440);
+    /* 하고 있는 일정은 지금 선이 칸을 나누므로, 이름은 넓은 쪽에 */
+    let [a, b] = [g.start, end];
+    if (isT && now > a && now < b) [a, b] = b - now >= now - a ? [now, b] : [a, now];
+    name(g.name, g.tail, a, b, end > now ? LEFT_T : PAST_T, id, fName(end - g.start));
+  });
+  lines.forEach(m => (s += ray(m, '#b4b4b4', EDGE)));
+  s += [RO, HUB].map(r => `<circle cx="${C}" cy="${C}" r="${r}" fill="${r === HUB ? '#fff' : 'none'}" stroke="#000" stroke-width="${LINE}"/>`).join('');
+  for (let h = 0; h < 24; h++) {
+    const [x, y] = pt(RO + 14 / PX, h * 60),
+      K = inkAt([String(h)], F_NUM, 0, x, y);
+    s += `<text x="${K.xs[0]}" y="${K.y}" font-size="${F_NUM}" font-weight="${h % 6 ? 500 : 700}" text-anchor="middle">${h}</text>`;
+  }
+  if (isT) {
+    const [x, y] = pt(RO, now);
+    s += ray(now, '#000', LINE) + `<circle cx="${x}" cy="${y}" r="${4 / PX}" fill="#000"/>`;
+  }
+  /* 가운데: 날짜와 요일. 두 줄을 한 덩어리로 보고 눈에 보이는 높이의 가운데에 */
+  const t1 = `${d.getMonth() + 1}.${d.getDate()}`,
+    t2 = D_.wdl(d),
+    gap = 4.5 / PX,
+    h1 = F_DATE * 0.73,
+    h2 = F_WD * 0.89,
+    y0 = C - (h1 + gap + h2) / 2,
+    A = inkAt([t1], F_DATE, 0, C, y0 + h1 / 2),
+    B = inkAt([t2], F_WD, 0, C, y0 + h1 + gap + h2 / 2);
+  s += `<text x="${A.xs[0]}" y="${A.y}" font-size="${F_DATE}" font-weight="800" text-anchor="middle">${t1}</text><text x="${B.xs[0]}" y="${B.y}" font-size="${F_WD}" font-weight="500" text-anchor="middle">${t2}</text>`;
+  return s + lab;
+}
 function renderClock() {
   const day = items.filter(i => i.date === sel),
     evs = layoutEv(day.filter(i => i.type === 'ev')),
-    tds = day.filter(i => i.type === 'td').sort((a, b) => a.start - b.start),
-    d = pd(sel);
-  /* 시계 윗줄: 할 일 숫자·메모 칸 없이 영수증만 */
-  let s = sumBar([]) + `<svg class="clk" viewBox="-6 -6 372 372" role="img" aria-label="${_t('24시간 원형 일정')}">`;
-  const boxes = [];
-  let lab = ''; /* 이름은 모아 뒀다가 현재 시각 점선 위에 그림 */
-  /* 겹치는 일정은 시계에서 한 칸으로 묶음: 가장 긴 일정 이름 + '외 n' */
+    tds = day.filter(i => i.type === 'td').sort((a, b) => a.start - b.start);
   /* 수면: 하루 화면과 같은 규칙. '수면·잠'으로 적은 일정은 합치고, 다른 일정과 겹치는 시간은 뺀 나머지만 한 칸으로 */
   const { slE, slP } = slpSlots(evs);
+  /* 겹치는 일정은 시계에서 한 칸으로 묶음: 가장 긴 일정 이름 + '외 n' */
   const order = [];
-  {
-    const so = evs.filter(e => !slE.includes(e)).sort((p, q) => p.start - q.start);
-    let g = null;
-    so.forEach(e => {
+  let g = null;
+  evs
+    .filter(e => !slE.includes(e))
+    .sort((p, q) => p.start - q.start)
+    .forEach(e => {
       if (g && e.start < g.end) {
         g.list.push(e);
         g.end = Math.max(g.end, e.end);
@@ -388,128 +422,15 @@ function renderClock() {
         order.push(g);
       }
     });
-    order.forEach(g => {
-      const m = g.list.slice().sort((p, q) => q.end - q.start - (p.end - p.start))[0];
-      g.id = m.id;
-      g.name = m.title;
-      g.mk = t =>
-        (g.list.length > 1 ? _t('{0} 외\u00A0{1}', t, g.list.length - 1) : t) +
-        (g.list.some(i => i.star) ? ' ' + impC() : '');
-      g.title = g.mk(m.title);
-    });
-  }
-  s += `<circle cx="${C}" cy="${C}" r="${RO}" fill="none" stroke="#000" stroke-width="1"/><circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="#000" stroke-width="1"/>`;
-  for (let h = 0; h < 24; h++) {
-    const m = h * 60,
-      big = h % 6 === 0,
-      [x1, y1] = pt(RO, m),
-      [x2, y2] = pt(RO + (big ? 8 : 4), m),
-      [tx, ty] = pt(RO + 20, m),
-      K = inkAt([String(h)], big ? 13 : 10.5, 0, tx, ty);
-    s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#000" stroke-width="1"/><text x="${K.xs[0]}" y="${K.y}" font-size="${big ? 13 : 10.5}" font-weight="${big ? 800 : 500}" text-anchor="middle">${h}</text>`;
-  }
-  const deg = m => (m / 1440) * 360 - 90;
-  const slM = slP.reduce((m, x) => (!m || x[1] - x[0] > m[1] - m[0] ? x : m), null);
-  slP.forEach(x => {
-    s += `<path class="arc a-line" data-slp="top" d="${seg(x[0], x[1], RO, RI)}"><title>${_t('수면 시간')}</title></path>`;
-    /* 가장 긴 칸에만 zzZ. 너무 얇으면 글자 없이 칸만. 큰 Z 쪽으로 쏠려 보여 글자 무게 중심을 칸 가운데에 맞춤 */
-    if (x === slM && x[1] - x[0] >= 60) {
-      const [zx, zy] = zzOf(x[0], x[1]);
-      lab += `<text class="el" data-slp="top" x="${+zx - 1.8}" y="${+zy + 7.2}" text-anchor="middle" style="font-weight:800"><tspan font-size="9">z</tspan><tspan font-size="12" dx="1" dy="-2">z</tspan><tspan font-size="15" dx="1" dy="-2">Z</tspan></text>`;
-    }
+  order.forEach(g => {
+    const m = g.list.slice().sort((p, q) => q.end - q.start - (p.end - p.start))[0];
+    g.id = m.id;
+    g.name = m.title;
+    g.tail = (g.list.length > 1 ? _t('{0} 외\u00A0{1}', '', g.list.length - 1) : '') + (g.list.some(i => i.star) ? ' ' + impC() : '');
   });
-  order.forEach(e => {
-    const ro = RO,
-      ri = RI;
-    s += `<path class="arc a-line" data-id="${esc(e.id)}" d="${seg(e.start, Math.max(e.end, e.start + 5), ro, ri)}"><title>${esc(e.title)}</title></path>`;
-    {
-      const mm = (e.start + e.end) / 2,
-        rm = (ro + ri) / 2,
-        [x, y] = midOf(e.start, e.end),
-        band = ro - ri,
-        len = ((rm * (e.end - e.start)) / 1440) * 2 * Math.PI;
-      /* 글자 상자의 테두리 점들이 모두 칸(부채꼴) 안에 들어오는 가장 큰 글자 크기·줄바꿈을 고름 */
-      const inside = (px, py) => {
-        const dx = px - C,
-          dy = py - C,
-          r = Math.hypot(dx, dy);
-        if (r < ri + 2.5 || r > ro - 2.5) return false;
-        let m = ((Math.atan2(dy, dx) + Math.PI / 2) / (2 * Math.PI)) * 1440;
-        if (m < 0) m += 1440;
-        const pad = (1.5 / (r * 2 * Math.PI)) * 1440;
-        return m >= e.start + pad && m <= e.end - pad;
-      };
-      const ok = (w, hh) => {
-        const x0 = +x - w / 2,
-          y0 = +y - hh / 2;
-        for (let i = 0; i <= 4; i++)
-          for (let j = 0; j <= 2; j++) {
-            if (j === 1 && i > 0 && i < 4) continue;
-            if (!inside(x0 + (w * i) / 4, y0 + (hh * j) / 2)) return false;
-          }
-        return true;
-      };
-      /* 이름 하나를 적어 봄. 자리가 없으면 false */
-      const put = ttl => {
-        let fit = null;
-        const wl = Math.max(...ttl.split(/ +/).map(w => w.length)),
-          lay = lo => {
-            const fs = 9.5,
-              LH = fs * 1.2,
-              cw = fs * 1.05;
-            for (let n = ttl.length; n >= lo; n--) {
-              const ln = clkWrap(ttl.split(/ +/).filter(Boolean), n),
-                w = Math.max(...ln.map(l => l.length)) * cw,
-                hh = ln.length * LH;
-              if (ok(w, hh)) return { fs, LH, ln, w, h: hh };
-            }
-            return null;
-          };
-        /* 단어 중간을 쪼개기 전에, 칸 방향으로 눕혀 한 줄에 들어가면 그쪽을 씀(띄어쓰기가 없는 일본어는 그대로 쪼갬) */
-        const lie = ttl.length * 9.5 * 1.05 <= band - 8 && 9.5 * 1.15 <= len - 3;
-        fit = lay(LANG === 'ja' ? 2 : Math.max(2, wl));
-        if (!fit && !lie) fit = lay(2);
-        if (fit) {
-          const bx = [+x - fit.w / 2, +y - fit.h / 2, +x + fit.w / 2, +y + fit.h / 2];
-          if (!boxes.some(b => bx[0] < b[2] && bx[2] > b[0] && bx[1] < b[3] && bx[3] > b[1])) {
-            boxes.push(bx);
-            const K = inkAt(fit.ln, fit.fs, fit.LH, x, y);
-            lab += `<text class="el" data-id="${esc(e.id)}" x="${x}" y="${K.y}" font-size="${fit.fs}" text-anchor="middle">${fit.ln.map((l, i) => `<tspan x="${K.xs[i]}" dy="${i ? fit.LH : 0}">${esc(l)}</tspan>`).join('')}</text>`;
-            return true;
-          }
-        }
-        {
-          /* 가로로 안 들어가는 얇은 칸: 칸 방향(반지름)으로 눕혀 가운데 */
-          const arcW = len - 3;
-          for (const fs of [9.5, 8.5, 7.5]) {
-            const w = ttl.length * fs * 1.05;
-            if (w <= band - 8 && fs * 1.15 <= arcW) {
-              let a = deg(mm);
-              const rot = a > 90 && a < 270 ? a - 180 : a,
-                K = inkAt([ttl], fs, 0, x, y);
-              lab += `<text class="el" data-id="${esc(e.id)}" x="${K.xs[0]}" y="${K.y}" font-size="${fs}" transform="rotate(${rot.toFixed(1)} ${x} ${y})" text-anchor="middle">${esc(ttl)}</text>`;
-              return true;
-            }
-          }
-        }
-        return false;
-      };
-      /* 긴 이름은 들어가는 만큼만 앞부분을 적고 … */
-      if (!put(e.title))
-        for (let k = Math.min(24, e.name.length - 1); k >= 2; k--)
-          if (put(e.mk(e.name.slice(0, k).trimEnd() + '…'))) break;
-    }
-  });
-  const nums = {};
-  s += `<text x="${C}" y="${C - 2.8}" font-size="20" font-weight="800" text-anchor="middle">${d.getMonth() + 1}.${d.getDate()}</text><text x="${C}" y="${C + 15.2}" font-size="11" font-weight="600" text-anchor="middle">${D_.wdl(d)}${sel === T ? _t(' · 오늘') : ''}</text>`;
-  if (sel === T) {
-    const n = nowMin(),
-      [x0, y0] = pt(RI, n),
-      [x, y] = pt(RO + 4, n);
-    s += `<line x1="${x0}" y1="${y0}" x2="${x}" y2="${y}" stroke="#000" stroke-width="1" stroke-dasharray="2 3"/><circle cx="${x}" cy="${y}" r="6" fill="#000" stroke="#fff" stroke-width="2.5"/>`;
-  }
-  s += lab + `</svg>`;
-  /* 아래 목록: 일정마다 그 할 일을 칩으로 묶음 */
+  /* 시계 윗줄: 할 일 숫자·메모 칸 없이 영수증만 */
+  let s = sumBar([]) + `<svg class="clk" viewBox="-2 -2 364 364" role="img" aria-label="${_t('24시간 원형 일정')}">${clockFace(order, slP)}</svg>`;
+  /* 아래 목록: 일정마다 그 할 일을 한 줄에 하나씩. 첫 줄만 가지로 이음(styles.css .log) */
   const chip = t =>
     `<span class="cc${t.done ? ' done' : ''}"><button class="ck" data-ck="${esc(t.id)}" aria-label="${t.done ? T_UNDO : T_DONE}">${CHK}</button><button class="t" data-id="${esc(t.id)}">${esc(nm(t))}</button></span>`;
   const evIds = new Set(evs.map(e => e.id)),
@@ -524,7 +445,7 @@ function renderClock() {
             return `<li class="lo"><span class="lt">${hm(r.t.start)}</span><div class="cs">${chip(r.t)}</div></li>`;
           const e = r.e,
             sub = tds.filter(t => t.parent === e.id);
-          return `<li><span class="lt">${hm(e.start)}–${hm(e.end)}</span><div class="lb2">${nums[e.id] ? `<b class="nb3">${nums[e.id]}</b>` : ''}<button class="ln" data-id="${esc(e.id)}">${esc(nm(e))}</button>${sub.length ? `<div class="cs">${sub.map(chip).join('')}</div>` : ''}</div></li>`;
+          return `<li><span class="lt">${hm(e.start)}–${hm(e.end)}</span><div class="lb2"><button class="ln" data-id="${esc(e.id)}">${esc(nm(e))}</button>${sub.length ? `<div class="cs">${sub.map(chip).join('')}</div>` : ''}</div></li>`;
         })
         .join('')}</ul>`
     : `<p class="empty">${_t('비어 있는 하루')}</p>`;

@@ -651,61 +651,134 @@ dialog[tabindex]:focus {
   border-bottom: 1px solid var(--ink);
 }
 /* 탭 */
-/* 시계 */
+/* 시계: 화면 폭과 상관없이 늘 같은 크기(바깥 원 반지름 108px). 선 굵기는 늘 px 그대로 */
 .clk {
   display: block;
-  width: 100%;
-  max-width: 400px;
-  margin: 14px auto 0;
+  width: 262.08px;
   height: auto;
+  margin: 0 auto 20px;
   overflow: visible;
-}
-.clk text {
-  font-family: var(--font);
-  fill: var(--ink);
 }
 .clk * {
   vector-effect: non-scaling-stroke;
 }
-.a-line {
-  fill: #fff;
-  stroke: #000;
-  stroke-width: 1;
+.clk text {
+  font-family: var(--font);
 }
-.clk .arc {
+.clk .arc,
+.clk .el {
   cursor: pointer;
 }
+.clk .el {
+  font-weight: 600;
+}
+/* 시계 아래 목록. 왼쪽 시각 84px, 이름은 92px부터, 할 일 네모는 모두 거기서 24px 안.
+   모든 줄 간격은 글자 가운데끼리 24px(--row): 줄 높이 22px + 위아래 --gap */
 .log {
+  --row: 24px;
+  --gap: calc((var(--row) - 22px) / 2);
   list-style: none;
+  margin: 0;
   padding: 0;
-  margin: 14px 0 0;
-  border: var(--s) solid var(--ink);
-  border-radius: var(--r);
-  padding: 4px 14px;
 }
 .log li {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 50px;
-  border-top: 1px solid var(--ink);
+  align-items: flex-start;
+  gap: 8px;
+  min-height: var(--row);
+  padding: var(--gap) 0;
 }
-.log li:first-child {
-  border-top: 0;
+/* 묶음(일정과 세부 할 일, 또는 따로 있는 할 일) 사이: 위아래 글자 한가운데에, 이름 쪽에만 연한 선 */
+.log li + li::before {
+  content: '';
+  position: absolute;
+  inset: -0.5px 0 auto 92px;
+  height: 1px;
+  background: #e0e0e0;
+  pointer-events: none;
 }
 .log .lt {
   flex: none;
-  width: 92px;
-  font-size: 14px;
-  font-weight: 800;
+  width: 84px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 22px;
   font-variant-numeric: tabular-nums;
 }
-.log .ln {
+.lb2,
+.log .cs {
   flex: 1;
+  min-width: 0;
+}
+.log .ln,
+.log .cc .t {
+  position: relative;
+  min-width: 0;
+  min-height: 22px;
+  line-height: 22px;
   text-align: left;
-  font-size: 15px;
-  font-weight: 600;
-  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.log .ln {
+  display: block;
+  max-width: 100%;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: normal;
+}
+.log .cc {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-left: 24px;
+  font-size: 12.5px;
+}
+.lb2 .cc {
+  margin-top: calc(var(--gap) * 2);
+}
+.log .cc .ck {
+  width: 14px;
+  height: 14px;
+  margin-top: 4px;
+  border-radius: 4px !important;
+}
+.log .cc .ck svg {
+  width: 9px;
+  height: 9px;
+}
+.log .done .ck {
+  background: var(--ink);
+}
+.log .done .ck svg {
+  display: block;
+}
+.log .done .t {
+  text-decoration: line-through;
+}
+/* 누르는 자리: 줄 간격이 좁아서 옆 줄과 겹치지 않게 제 줄 높이까지만. 네모는 이름 앞까지 */
+.log .ln::after,
+.log .cc .t::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--gap)) 0;
+}
+.log .cc .ck::after {
+  inset: calc(-5px - var(--gap)) -8px calc(-5px - var(--gap)) -11px;
+}
+/* 세부 할 일의 첫 줄에만 둥근 가지 */
+.lb2 .cc:first-child::before {
+  content: '';
+  position: absolute;
+  left: 6.34px;
+  top: calc(-1 * var(--gap));
+  width: 12.66px;
+  height: calc(var(--row) / 2 + 0.34px);
+  border: 1px solid #9a9a9a;
+  border-width: 0 0 1px 1px;
+  border-bottom-left-radius: 7px;
+  pointer-events: none;
 }
 .empty {
   padding: 16px 0;
@@ -850,37 +923,6 @@ dialog[tabindex]:focus {
 /* ===== 통일 규칙: 11 메타 · 13 항목 · 15 소제목 · 20 제목 / 간격 8·12 ===== */
 .hd {
   margin-bottom: 12px;
-}
-.clk {
-  margin: 0 auto 12px;
-  max-width: 340px;
-}
-.log {
-  margin: 0;
-  border: 0;
-  border-top: 1px solid var(--ink);
-  border-radius: 0;
-  padding: 0;
-}
-.log li {
-  min-height: 36px;
-  gap: 8px;
-  border-top: 0;
-  border-bottom: 1px solid var(--ink);
-}
-.log .lt {
-  width: 84px;
-  font-size: 11px;
-  font-weight: 600;
-}
-.log .ln {
-  font-size: 13px;
-  font-weight: 500;
-  min-height: 36px;
-}
-.log .sw {
-  width: 12px;
-  height: 9px;
 }
 .wg {
   gap: 8px;
@@ -1203,17 +1245,6 @@ dialog[tabindex]:focus {
   font-size: 11px;
   margin-top: 6px;
 }
-.clk .el {
-  paint-order: stroke;
-  stroke: #fff;
-  stroke-width: 3px;
-  stroke-linejoin: round;
-  font-weight: 700;
-  cursor: pointer;
-}
-.clk {
-  max-width: 380px;
-}
 /* 주간: 원본처럼 이어진 표 — 칸 대신 줄로 구분 */
 .wg {
   gap: 0;
@@ -1326,19 +1357,6 @@ dialog[tabindex]:focus {
 .wd,
 .wd.today {
   min-height: 84px;
-}
-.nb3 {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--ink);
-  color: var(--on);
-  font-size: 9px;
-  font-weight: 800;
-  display: grid;
-  place-items: center;
-  margin-right: -2px;
 }
 /* 하루: 막대 + 목차 + 할 일 */
 .tl .td {
@@ -2087,69 +2105,6 @@ body.ibdrag .dock {
 .stamp.sday i {
   font-size: 9.5px;
 }
-/* 시계 아래 목록: 일정 + 할 일 칩 */
-.log li {
-  align-items: flex-start;
-  padding: 7px 0;
-}
-.log .lt {
-  line-height: 22px;
-}
-.lb2 {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-}
-.lb2 .ln {
-  flex: none;
-  min-height: 22px;
-  line-height: 22px;
-  font-weight: 700;
-}
-.cs {
-  flex-basis: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
-.lo .cs {
-  flex-basis: auto;
-  flex: 1;
-}
-.cc {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12.5px;
-  min-height: 24px;
-}
-.cc .ck {
-  width: 14px;
-  height: 14px;
-  border-radius: 4px !important;
-}
-.cc .ck svg {
-  width: 9px;
-  height: 9px;
-}
-.cc.done .ck {
-  background: var(--ink);
-}
-.cc.done .ck svg {
-  display: block;
-}
-.cc.done .t {
-  text-decoration: line-through;
-}
-.cc .t {
-  min-height: 24px;
-  text-align: left;
-  position: relative;
-  top: 1px;
-} /* 체크칸과 글자 세로 가운데 맞춤 */
 /* 처음 안내 */
 .intro h2 {
   font-size: 20px;
@@ -2510,36 +2465,10 @@ body.dopen .app {
 .memo .lbl {
   margin-top: 7px;
 }
-.cc,
-.cc .t {
-  min-height: 22px;
-}
-.cc .t {
-  top: 0;
-  line-height: 22px;
-}
 /* 요약 줄이 두 줄로 넘어가도 줄 앞에 점이 안 남게: 점을 왼쪽 밖에 두고 잘라냄 */
 .sbar .sv {
   overflow: hidden;
   margin-right: -18px;
-}
-/* 시계 아래 목록: 긴 이름은 화면 안에서 줄바꿈, 체크칸은 첫 줄에 맞춤 */
-.lb2 .ln {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.cc {
-  align-items: flex-start;
-}
-.cc .ck {
-  margin-top: 4px;
-}
-.cc .t {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 /* 작은 폰: 영어·일본어 버튼 글자가 칸을 안 넘게 */
 @media (max-width: 360px) {
