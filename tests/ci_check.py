@@ -1182,6 +1182,12 @@ def ord_drag(a, i, n, q='.qnv .qg', end='touchEnd', wait=300):
     return r
 
 
+def ord_front(a):
+    """탭이 둘일 때 이 탭을 앞으로: 뒤에 있는 탭은 크롬이 화면을 안 그려서 누르기·끌기가 안 끝남"""
+    a.pg.bring_to_front()
+    a.pg.wait_for_timeout(50)
+
+
 def ord_mv(s, i, n):
     k = s.index(i)
     s = s[:k] + s[k + 1:]
@@ -1416,7 +1422,9 @@ def t_quarter_order_tabs(b, url):
     # 옮긴 직후 다른 탭이 저장하고, 그다음 되돌림
     a = ord_open(b, url, srt)
     y = App(b, url, ctx=a.ctx)
+    ord_front(a)
     ord_drag(a, 'a', 4)
+    a.ev('clearTimeout(qcSayT)')  # 느린 컴퓨터에서 4초가 먼저 지나지 않게
     y.pg.wait_for_timeout(500)
     y.ev("(qcal.find(x=>x.id==='c').m='다른 탭',save())")
     a.pg.wait_for_timeout(500)
@@ -1487,7 +1495,9 @@ def t_quarter_order_merge(b, url):
         for act, want in ((lambda y: mv(y, 'D', 2), 'ABDC'), (lambda y: (mv(y, 'D', 0), mv(y, 'C', 0)), 'CDAB'), (lambda y: y.ev("(qcal.push({id:'z',n:'E',s:'2027-03-20',e:'',m:'',c:1}),qcPlace(qcal.at(-1)),qcal=qcal.filter(k=>k.n!=='A'),save())"), 'BCED')):
             x = ord_open(b, url, A)
             y = App(b, url, ctx=x.ctx)
+            ord_front(x)
             ord_drag(x, 'q2', -1)
+            x.ev('clearTimeout(qcSayT)')
             y.pg.wait_for_timeout(lag + 350)
             one = see(y)
             act(y)
@@ -1504,8 +1514,10 @@ def t_quarter_order_merge(b, url):
     check('되돌리기: 다른 탭이 그사이 옮기고 더하고 지운 것은 두고 내가 옮긴 하나만', not bad, str(bad))
     x = ord_open(b, url, [A[k] for k in (2, 0, 3, 1)])  # CADB
     y = App(b, url, ctx=x.ctx)
+    ord_front(x)
     ord_drag(x, 'q1', 1)  # CDAB
     x.pg.locator('[data-qo=date]').tap()  # ABCD
+    x.ev('clearTimeout(qcSayT)')
     y.pg.wait_for_timeout(600)
     r = [see(y)]
     mv(y, 'A', 3)  # BCDA
@@ -5238,14 +5250,20 @@ def t_clock(b, url):
 
 
 def main():
-    file_checks()
+    i, n = map(int, os.environ.get('PART', '1/1').split('/'))  # PART=2/4: 넷으로 나눈 것 가운데 둘째만
+    if i == 1:
+        file_checks()
     srv, url = serve()
+    k = 0
     chrome = os.environ.get('CHROME') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None)
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_order, t_quarter_order_new, t_quarter_order_undo, t_quarter_order_tabs, t_quarter_order_merge, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
                   t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_a4_days, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_week_cols, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays, t_clock, t_clock_list]:
+            k += 1
+            if k % n != i % n:
+                continue
             try:
                 t(b, url)
             except Exception as e:

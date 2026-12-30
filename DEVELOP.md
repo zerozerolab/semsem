@@ -97,7 +97,7 @@ python3 -m pip install playwright==1.66.1 && python3 -m playwright install chrom
 python3 tests/ci_check.py
 ```
 
-깃허브에 올리면 같은 시험이 저절로 돌아감(`.github/workflows/test.yml`). 하나라도 틀리면 빨간 X. 다른 크롬을 쓰려면 `CHROME=/경로`.
+깃허브에 올리면 같은 시험이 저절로 돌아감(`.github/workflows/test.yml`). 오래 걸려서 넷으로 나눠 같이 돌림(손으로 나눠 돌릴 때는 `PART=1/4 python3 tests/ci_check.py`). 하나라도 틀리면 빨간 X. 다른 크롬을 쓰려면 `CHROME=/경로`.
 
 겉모습이 바뀌면 안 되는 고침이면 앞뒤를 비교:
 
