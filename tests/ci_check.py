@@ -1696,6 +1696,77 @@ def t_percent_only(b, url):
         a.close()
 
 
+def t_month_height(b, url):
+    print('[한달: 쪽 높이는 보는 쪽만큼, 밑에 빈 자리가 안 남음]')
+    # 둘째 쪽이 첫 쪽보다 길게: 많이 한 것 여섯 가지
+    L = [item(100 * i + d, date=f'2026-11-{d:02d}', title=t, done=True) for i, t in enumerate(['산책', '빨래', '독서', '청소', '요리', '운동']) for d in range(1, 9)]
+    ctx = b.new_context(viewport={'width': 393, 'height': 793}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+    a = App(b, url, {'items': L}, ctx=ctx)
+    a.pg.tap('[data-v=month]')
+    a.pg.wait_for_timeout(500)
+    cd = ctx.new_cdp_session(a.pg)
+
+    def T(kind, x=0, y=0):
+        cd.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [] if kind in ('touchEnd', 'touchCancel') else [{'x': x, 'y': y}]})
+
+    hs = "[$('mpg').offsetHeight,...[...$('mpg').children].map(c=>c.offsetHeight)]"
+    one, two = a.ev(hs)[1:]
+    end = "document.documentElement.scrollHeight-document.documentElement.clientHeight"
+    m0 = a.ev(end)
+    # 화면이 다시 그려지는 순간에 손가락이 닿아 있고, 그대로 위로 밂
+    r = []
+    for how in ('render()', "mPgRO.disconnect();[...$('mpg').children].forEach(c=>mPgRO.observe(c))"):
+        a.ev('scrollTo(0,0)')
+        T('touchStart', 200, 500)
+        a.ev(how + ';0')
+        a.pg.wait_for_timeout(60)
+        for i in range(1, 11):
+            T('touchMove', 200, 500 - 30 * i)
+            a.pg.wait_for_timeout(16)
+        T('touchEnd')
+        a.pg.wait_for_timeout(450)
+        r.append([a.ev(hs)[0], a.ev(end), a.ev('scrollY<=' + end)])
+    check('손가락이 닿은 채 다시 그려져도 첫 쪽은 첫 쪽만큼만 내려감', two > one + 100 and r == [[one, m0, True]] * 2 and not a.errs, f'첫 {one} 둘째 {two} 끝 {m0}: {r} {a.errs}')
+    a.ev('scrollTo(0,0)')
+    # 옆으로 넘기기: 넘기는 동안은 두 쪽 다 안 잘리고, 놓으면 보는 쪽 높이로 한 방향으로만 바뀜
+    rec = "window.HH=[];(function f(){if(!window.HH)return;HH.push($('mpg').offsetHeight);requestAnimationFrame(f)})();0"
+
+    def swipe(x0, x1, n, back=None, end='touchEnd'):
+        T('touchStart', x0, 330)
+        for i in range(1, n + 1):
+            T('touchMove', x0 + (x1 - x0) * i / n, 330)
+            a.pg.wait_for_timeout(16)
+        mid = a.ev(hs)[0]
+        for i in range(1, 9 if back is not None else 0):
+            T('touchMove', x1 + (back - x1) * i / 8, 330)
+            a.pg.wait_for_timeout(16)
+        a.ev(rec)
+        T(end)
+        a.pg.wait_for_timeout(500)
+        h = a.ev('(()=>{const h=HH;HH=null;return h})()')
+        return mid, a.ev('mPg'), a.ev(hs)[0], h == sorted(h) or h == sorted(h, reverse=True), a.ev(end_js), a.ev("$('mpg').classList.contains('mswp')")
+
+    end_js = end
+    bad = []
+    big = max(one, two)
+    for name, arg, pg in [('천천히', (340, 60, 24), 1), ('되돌아옴 천천히', (60, 340, 24), 0), ('빠르게', (300, 180, 3), 1), ('되돌아옴 빠르게', (100, 220, 3), 0),
+                          ('넘기다 되돌림', (340, 150, 12, 335), 0), ('조금만 밀고 놓음', (340, 310, 10, 335), 0), ('넘기다 취소', (340, 150, 12, None, 'touchCancel'), 0)]:
+        g = swipe(*arg)
+        if g[0] != big or g[1] != pg or g[2] != (two if pg else one) or not g[3] or (pg == 0 and g[4] != m0) or g[5]:
+            bad.append(f'{name} {g}')
+    check('옆으로 넘길 때 두 쪽 다 안 잘리고, 놓으면 보는 쪽 높이로 한 번에(일곱 가지)', not bad and not a.errs, f'{bad} {a.errs}')
+    # 둘째 쪽에서 손가락이 닿은 채 다시 그려져도 둘째 쪽 높이
+    swipe(340, 60, 12)
+    T('touchStart', 200, 330)
+    a.ev('render();0')
+    a.pg.wait_for_timeout(60)
+    T('touchEnd')
+    a.pg.wait_for_timeout(400)
+    r = [a.ev('mPg'), a.ev(hs)[0]]
+    check('둘째 쪽도 제 높이 그대로', r[0] == 1 and r[1] == two or r[0] == 0 and r[1] == one, f'{r} {one} {two}')
+    a.close()
+
+
 def t_receipt_align(b, url):
     print('[영수증 줄맞춤]')
     # 한 자리·두 자리 날짜가 모두 있는 달을 그려, 요일·숫자·일정 이름이 실제로 찍힌 자리의 왼쪽 끝(칸 왼쪽에서 4)을 잼. 이름은 바로 위 숫자와의 차이도
@@ -3043,7 +3114,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_dump_drag]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_month_height, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_dump_drag]:
             try:
                 t(b, url)
             except Exception as e:

@@ -1001,11 +1001,12 @@ function monthDay(k, sd, evs, tdl) {
 let mPg = 0; /* 한달 달력 쪽: 0 중요 일정 / 1 완료 기록. 한달을 새로 열면 첫 쪽 */
 let mPgRO = null,
   mSw = null; /* 넘기는 중: 시작 자리·시간·움직인 거리 */
-/* 쪽 높이: 넘기는 중엔 두 쪽 중 큰 쪽, 멈추면 보는 쪽 */
+/* 쪽 높이: 옆으로 넘기는 중(mSw.on)에만 두 쪽 중 큰 쪽, 아니면 보는 쪽.
+   손가락이 닿기만 했을 때(mSw만 있음) 큰 쪽으로 재면, 위아래로 밀 때는 다시 재지 않아 첫 쪽 밑에 빈 자리가 남음 */
 function mPgFit(anim) {
   const pgEl = $('mpg');
   if (!pgEl || !pgEl.children[mPg]) return;
-  const h = mSw ? Math.max(...[...pgEl.children].map(c => c.offsetHeight)) : pgEl.children[mPg].offsetHeight;
+  const h = mSw?.on ? Math.max(...[...pgEl.children].map(c => c.offsetHeight)) : pgEl.children[mPg].offsetHeight;
   if (!anim) pgEl.style.transition = 'none';
   pgEl.style.height = h + 'px';
   if (!anim) {
