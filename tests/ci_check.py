@@ -2,7 +2,7 @@
 사용: python3 tests/ci_check.py [앱폴더]   (기본: 이 저장소)
 하나라도 틀리면 끝에 '실패'를 찍고 종료 코드 1 → 깃허브에 빨간 X가 뜸.
 앱 화면·동작은 바꾸지 않고, 브라우저로 열어서 확인만 함. 날짜는 2026-11-29 12:00(서울)로 고정."""
-import sys, os, base64, json, re, threading, functools, tempfile, http.server, socketserver
+import sys, os, base64, json, re, threading, functools, tempfile, shutil, http.server, socketserver
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..'))
@@ -28,7 +28,10 @@ def file_checks():
     missing = [f for f in files if f not in ('./',) and not os.path.isfile(os.path.join(ROOT, f))]
     check('오프라인 저장 목록(sw.js)의 파일이 모두 있음', not missing, ', '.join(missing))
     html = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
-    srcs = re.findall(r'<script src="([^"]+)"', html)
+    ver = re.search(r"semsem-v(\d+)'", sw)[1]
+    vs = re.findall(r'(?:<script src|<link rel="stylesheet" href)="([^"?]+)(?:\?v=(\d+))?"', html)
+    check('index.html의 js·css에 붙은 버전이 모두 sw.js의 버전과 같음', len(vs) > 10 and all(v == ver for _, v in vs), f'{ver} {vs}')
+    srcs = re.findall(r'<script src="([^"?]+)', html)
     missing = [s for s in srcs if not os.path.isfile(os.path.join(ROOT, s))]
     check('index.html이 불러오는 js 파일이 모두 있음', srcs and not missing, ', '.join(missing))
     notcached = [s for s in srcs if s not in files]
@@ -3418,6 +3421,76 @@ def t_dump_drag(b, url):
     a.close()
 
 
+OLD_SW = """var CACHE = 'semsem-v1', FILES = ['./', 'index.html', 'styles.css', 'js/main.js', 'js/quarter.js'];
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', e => { const req = e.request; e.respondWith(fetch(req).then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return res; }).catch(() => caches.open(CACHE).then(c => c.match(req)))); });"""  # v44까지 쓰던 방식
+
+
+def t_update(b, url):
+    print('[새 버전을 올린 직후 10분: 쓰던 기기에서 새 파일과 옛 파일이 안 섞임]')
+    sw = open(os.path.join(ROOT, 'sw.js'), encoding='utf-8').read()
+    n = int(re.search(r"semsem-v(\d+)'", sw)[1])
+    tmp = tempfile.mkdtemp()
+    for k in (1, 2, 3):  # 1 = 옛 방식(버전 안 붙음), 2 = 지금, 3 = 그다음
+        d = os.path.join(tmp, str(k))
+        shutil.copytree(ROOT, d, ignore=shutil.ignore_patterns('.git*', 'tests', '__pycache__'))
+        put = lambda f, fn: (lambda p, t: open(p, 'w', encoding='utf-8').write(fn(t)))(os.path.join(d, f), open(os.path.join(d, f), encoding='utf-8').read())
+        put('index.html', lambda t: re.sub(r'\?v=\d+', '' if k == 1 else f'?v={n + k - 2}', t).replace('<title>', f'<meta name="pv" content="{k}"><title>'))
+        put('sw.js', lambda t: OLD_SW if k == 1 else t.replace(f'semsem-v{n}', f'semsem-v{n + k - 2}'))
+        put('styles.css', lambda t: t + f'\n:root {{ --pv: {k}; }}\n')
+        for f in ('main', 'quarter'):
+            put(f'js/{f}.js', lambda t: t + f'\nwindow.pv_{f} = {k};\n')
+        for r, _, fs in os.walk(d):  # 올린 때를 다르게(바뀌었는지 이 때로 앎)
+            for f in fs:
+                os.utime(os.path.join(r, f), (1.7e9 + k * 1000,) * 2)
+
+    class H(Quiet):
+        root, age = '', None
+
+        def translate_path(self, p):
+            self.directory = H.root
+            return super().translate_path(p)
+
+        def end_headers(self):
+            self.send_header('Cache-Control', f'max-age={H.age(self.path.split("?")[0])}')
+            super().end_headers()
+
+    see = """()=>[+document.querySelector('meta[name=pv]').content,+getComputedStyle(document.documentElement).getPropertyValue('--pv'),pv_main,pv_quarter]"""
+    reg = "navigator.serviceWorker.register('sw.js').then(r=>r.update()).then(r=>new Promise(f=>{const w=r.installing||r.waiting;if(!w)return f();w.onstatechange=()=>w.state==='activated'&&f()})).then(()=>1)"
+    # 기기가 들고 있는 파일 가운데 무엇이 먼저 낡는지 두 가지로(제목 파일은 늘 먼저 받아 먼저 낡음)
+    for nm, keep in [('화면 모양 파일이 옛것으로 남아 있을 때', '.css'), ('js 파일이 옛것으로 남아 있을 때', '.js')]:
+        socketserver.ThreadingTCPServer.allow_reuse_address = True
+        s = socketserver.ThreadingTCPServer(('127.0.0.1', 0), H)
+        s.daemon_threads = True
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+        u = f'http://127.0.0.1:{s.server_address[1]}/'
+        H.root, H.age = os.path.join(tmp, '1'), staticmethod(lambda p: 600 if p.endswith(keep) else 0)
+        ctx = b.new_context(locale='ko-KR')
+        ctx.add_init_script("try{localStorage.setItem('semsem.intro','1')}catch(e){}")
+
+        def visit(up=True):
+            pg = ctx.new_page()
+            pg.goto(u)
+            pg.wait_for_timeout(150)
+            r = pg.evaluate(see)
+            if up:
+                pg.evaluate(reg)
+            pg.close()
+            return r
+        got = [visit(), visit()]
+        H.root, H.age = os.path.join(tmp, '2'), staticmethod(lambda p: 600)
+        got += [visit(), visit()]
+        H.root = os.path.join(tmp, '3')
+        got += [visit(), visit()]
+        s.shutdown()
+        s.server_close()
+        got.append(visit(False))
+        check(f'{nm}: 옛 방식 → 지금 → 다음 버전으로 열 때마다 한 버전만, 오프라인도', got == [[k] * 4 for k in (1, 1, 2, 2, 3, 3, 3)], str(got))
+        ctx.close()
+    shutil.rmtree(tmp)
+
+
 def main():
     file_checks()
     srv, url = serve()
@@ -3426,7 +3499,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_month_height, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_month_height, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update]:
             try:
                 t(b, url)
             except Exception as e:
