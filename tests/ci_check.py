@@ -688,6 +688,102 @@ def t_quarter(b, url):
     a.close()
 
 
+def dpick(a, i, d):
+    """날짜 칸 i를 눌러 흰 달력에서 날짜 d를 고름"""
+    a.pg.locator(f'[data-dpf={i}]').tap()
+    a.pg.locator('#dpBox[open]').wait_for()
+    if a.ev('dpM') != d[:7]:
+        a.pg.tap('.dpt')
+        for _ in range(abs(int(d[:4]) - int(a.ev('dpM')[:4]))):
+            a.pg.tap(f'.dpa[data-n="{12 if d[:4] > a.ev("dpM")[:4] else -12}"]')
+        a.pg.tap(f'[data-m="{d[:7]}"]')
+    a.pg.tap(f'[data-dd="{d}"]')
+
+
+def t_datefields(b, url):
+    print('[날짜 칸은 모두 흰 달력]')
+    src = {f: open(os.path.join(ROOT, f), encoding='utf-8').read() for f in ['index.html', *('js/' + x for x in os.listdir(os.path.join(ROOT, 'js')))]}
+    raw = [(f, m) for f, s in src.items() for m in re.findall(r'<input[^>]*type="date"[^>]*>', s) if ' inert' not in m or f'data-dpf="{re.search(r'id="(\w+)"', m)[1]}"' not in s]
+    check('기기 기본 달력이 뜨는 날짜 칸이 없음', not raw, str(raw))
+    AT = """i=>{const r=e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.right,b.bottom]},f=r(document.querySelector(`[data-dpf=${i}]`)),c=r(dpD);
+      return{open:dpD.open,bg:getComputedStyle(dpD).backgroundColor,in:c[0]>=0&&c[1]>=7.9&&c[2]<=innerWidth&&c[3]<=innerHeight,over:!(c[3]<=f[1]||c[1]>=f[3]),up:c[3]<=f[1],box:c,f,on:dpD.querySelector('.dpg [aria-pressed]')?.dataset.dd||'',nat:document.activeElement.type==='date'}}"""
+    W = [('일정 적는 창 날짜', "openSheet(null,{date:'2026-11-30',start:600,end:660})", ['fD']),
+         ('반복 끝나는 날', "openSheet(null,{date:'2026-11-30',start:600,end:660}),openPan('repW',true),setRep('d'),setRepEnd('d')", ['fRepTo']),
+         ('한달 그날 창', "openMev('2026-11-30')", ['mevS', 'mevE']),
+         ('캘린더로 보내기', "$('calOpen').onclick(),document.querySelector('[data-cr=x]').click()", ['calA', 'calB']),
+         ('캘린더에서 가져오기', "$('cinOpen').onclick(),cinSet('2026-12-03 10:00 | 2026-12-03 11:00 | 장보기')", ['cinA', 'cinB'])]
+    for w, h in [(393, 793), (320, 568)]:
+        ctx = b.new_context(viewport={'width': w, 'height': h}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+        a = App(b, url, {'items': []}, ctx=ctx)
+        a.ev("view='month',render()")
+        for n, js, F in W:
+            a.ev(f"document.querySelectorAll('dialog[open]').forEach(d=>HTMLDialogElement.prototype.close.call(d)),{js}")
+            a.pg.wait_for_timeout(450)
+            bad = []
+            for i in F:
+                v = a.ev(f"$('{i}').value")
+                a.pg.locator(f'[data-dpf={i}]').tap()
+                a.pg.wait_for_timeout(250)
+                r = a.pg.evaluate(AT, i)
+                if not (r['open'] and r['bg'] == 'rgb(255, 255, 255)' and r['in'] and not r['over'] and r['on'] == v and not r['nat']):
+                    bad.append((i, v, r))
+                a.pg.keyboard.press('Escape')
+                a.pg.wait_for_timeout(80)
+                if a.ev(f"[dpD.open,document.querySelector('[data-dpf={i}]').closest('dialog').open]") != [False, True]:
+                    bad.append((i, 'Esc'))
+            check(f'{w}: {n}: 누르면 흰 달력이 화면 안에, 누른 칸을 안 가리고 뜸. Esc는 달력만 닫음', not bad, str(bad))
+        if w == 320:
+            a.close()
+            continue
+        shut = "document.querySelectorAll('dialog[open]').forEach(d=>HTMLDialogElement.prototype.close.call(d)),"
+        a.ev(f"{shut}openSheet(null,{{date:'2026-11-30',start:600,end:660}}),openPan('repW',true),setRep('w')")
+        a.pg.wait_for_timeout(400)
+        dpick(a, 'fD', '2026-12-02')
+        r = a.ev("[$('dTx').textContent,repDays,$('rTx').textContent]")
+        check('날짜를 고르면 날짜 줄과 반복 요일이 따라감', r == ['12월 2일 수', [3], '매주 수'], str(r))
+        a.ev("setRepEnd('d')")
+        dpick(a, 'fRepTo', '2027-01-20')
+        a.pg.fill('#fT', '수영')
+        r = [a.ev("$('rTx').textContent")]
+        a.ev("$('form').requestSubmit()")
+        L = sorted(i['date'] for i in a.saved()['items'])
+        check('반복 끝나는 날은 해를 넘겨도 그날까지만 저장', r == ['매주 수 · 1월 20일까지'] and L[0] == '2026-12-02' and L[-1] == '2027-01-20', f'{r} {L}')
+        a.ev(f"{shut}openSheet(null,{{date:'2026-11-30',start:600,end:660}}),openPan('repW',true),setRep('d'),setRepEnd('d'),$('fRepTo').value='',updMore()")
+        a.pg.wait_for_timeout(400)
+        a.pg.locator('[data-dpf=fRepTo]').tap()
+        a.pg.locator('#dpBox[open]').wait_for()
+        r = a.pg.evaluate(AT, 'fRepTo')
+        check('빈 날짜 칸은 고른 날 없이 뜸', r['open'] and r['on'] == '', str(r))
+        a.pg.keyboard.press('Escape')
+        a.ev(f"{shut}openMev('2026-11-30')")
+        a.pg.wait_for_timeout(450)
+        a.pg.locator('[data-dpf=mevE]').tap()
+        a.pg.wait_for_timeout(250)
+        off = a.ev("[...dpD.querySelectorAll('[data-dd]')].filter(b=>!b.disabled).map(b=>b.dataset.dd)")
+        a.pg.touchscreen.tap(30, 20)
+        a.pg.wait_for_timeout(100)
+        op = a.ev("[dpD.open,$('mevSheet').open]")
+        dpick(a, 'mevS', '2026-12-03')
+        r = a.ev("[$('mevS').value,$('mevE').value,$('mevE').min,$('mevSL').textContent,$('mevEL').textContent]")
+        check('한달 그날 창: 마침은 시작보다 앞을 못 고르고, 밖을 누르면 달력만 닫히고, 시작을 뒤로 옮기면 마침도 따라감',
+              [off, op, r] == [['2026-11-30'], [False, True], ['2026-12-03', '2026-12-03', '2026-12-03', '12월 3일', '12월 3일']], f'{off} {op} {r}')
+        a.ev(f"{shut}$('calOpen').onclick(),document.querySelector('[data-cr=x]').click()")
+        a.pg.wait_for_timeout(400)
+        dpick(a, 'calB', '2027-01-05')
+        r = [a.ev("$('calInfo').textContent")]
+        dpick(a, 'calA', '2027-01-06')
+        r.append(a.ev("$('calInfo').textContent"))
+        check('보내기 기간을 고르면 안내가 바로 바뀜(시작이 뒤면 확인 안내)', r[0].startswith('11.29–1.5 · ') and r[1] == '시작과 종료 날짜 확인', str(r))
+        a.ev(f"""{shut}items.push({{id:'e9',type:'ev',title:'장보기',date:'2026-11-30',start:600,end:660,cat:cats[0].id,done:false}},...[...Array(16)].map((_,i)=>({{id:'q'+i,type:'td',title:'할 일 '+i,date:'2026-11-30',start:600,end:600,parent:'e9',cat:cats[0].id,done:false}}))),
+          openSheet(items.find(i=>i.id==='e9')),openPan('subP',true),renderSubs()""")
+        a.pg.wait_for_timeout(400)
+        a.pg.locator('[data-dpf=fD]').tap()
+        a.pg.wait_for_timeout(250)
+        r = a.pg.evaluate(AT, 'fD')
+        check('창이 길어 날짜 줄이 화면 위쪽이면 달력은 줄 밑에', r['open'] and r['in'] and not r['over'] and not r['up'], str(r))
+        a.close()
+
+
 DP = """()=>{const r=e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.right,b.bottom]},q=s=>dpD.querySelector(s);return{open:dpD.open,box:r(dpD),row:r(qcD.querySelector('.qfd')),
  bg:getComputedStyle(dpD).backgroundColor,t:q('.dpt')?.textContent,wd:[...dpD.querySelectorAll('.dpw span')].map(e=>e.textContent).join(''),n:dpD.querySelectorAll('.dpg [data-dd]').length,
  first:q('.dpg [data-dd]')&&Math.round((r(q('.dpg [data-dd]'))[0]-r(q('.dpw'))[0])/((r(q('.dpg'))[2]-r(q('.dpg'))[0])/7)),on:q('.dpg [aria-pressed]')?.dataset.dd||'',now:q('.dpg [aria-current]')?.dataset.dd||'',
@@ -2538,14 +2634,14 @@ def t_kb_steady(b, url):
             if how == '저장':  # 긴 일정을 고쳐 저장하면 창이 닫힘. 다시 열어 적기
                 a.pg.tap('.mevr')
                 a.pg.wait_for_timeout(150)
-                a.pg.fill('#mevE', '2026-11-27')
+                dpick(a, 'mevE', '2026-11-27')
                 a.ev("document.querySelector('#mevSheet .trow .pri').click()")
                 a.pg.wait_for_timeout(650)
                 if a.ev("$('mevSheet').open"):
                     bad.append('저장 뒤 안 닫힘')
                 kb_sheet(a, day)
             if how in ('날짜', '저장'):  # 날짜 고르기를 닫자마자
-                a.pg.fill('#mevE', '2026-12-02')
+                dpick(a, 'mevE', '2026-12-02')
             y0 = a.ev('scrollY')
             a.ev('__kb.n=0;__kb.rec()')
             a.pg.tap('#mevIn' if how == '칸' else '#mevSheet .trow .pri')
@@ -3792,7 +3888,7 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
-                  t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
+                  t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
                   t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_month_height, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays]:
             try:
                 t(b, url)

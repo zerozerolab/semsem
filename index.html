@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=46">
+<link rel="stylesheet" href="styles.css?v=47">
 </head>
 <body>
 <div class="app">
@@ -49,7 +49,7 @@
   <div class="seg" id="kind"><button type="button" class="chip" data-k="ev">일정</button><button type="button" class="chip" data-k="td">할 일</button></div>
   <label class="lbl" for="fT">제목</label>
   <div class="trow"><input class="fld" id="fT" autocomplete="off" placeholder="무엇을 할까요?"><button type="button" class="stb" id="fStar" aria-pressed="false" aria-label="중요 표시">★ 중요</button></div>
-  <div class="frow" id="dRow"><span class="k">날짜</span><span class="v"><span id="dTx"></span><i aria-hidden="true">›</i></span><input class="fld" id="fD" type="date" aria-label="날짜"></div>
+  <button type="button" class="frow" id="dRow" data-dpf="fD"><span class="k">날짜</span><span class="v"><span id="dTx"></span><i aria-hidden="true">›</i></span></button><input type="hidden" id="fD" aria-label="날짜">
   <button type="button" class="frow" id="tRow" aria-expanded="false" aria-controls="tmW"><span class="k">시간</span><span class="v"><span id="tTx"></span><i aria-hidden="true">›</i></span></button>
   <div class="tm2" id="tmW" hidden>
    <div><span class="lbl" id="lT">시작</span>
@@ -63,7 +63,7 @@
   <div class="fpan" id="repW" hidden>
   <div class="seg rep" id="rep"><button type="button" class="chip" data-r="">안 함</button><button type="button" class="chip" data-r="d">매일</button><button type="button" class="chip" data-r="wd">평일</button><button type="button" class="chip" data-r="we">주말</button><button type="button" class="chip" data-r="w">요일</button></div>
   <div class="wpop" id="repD" role="group" aria-label="반복할 요일" hidden></div>
-  <div class="repTo" id="repToW" hidden><span class="lbl">반복 기간</span><div class="repToR"><div class="seg" id="repEnd"><button type="button" class="chip" data-e="">계속</button><button type="button" class="chip" data-e="d">날짜까지</button></div><input class="fld" type="date" id="fRepTo" aria-label="반복 끝나는 날" hidden></div></div>
+  <div class="repTo" id="repToW" hidden><span class="lbl">반복 기간</span><div class="repToR"><div class="seg" id="repEnd"><button type="button" class="chip" data-e="">계속</button><button type="button" class="chip" data-e="d">날짜까지</button></div><span class="dpf" id="repToF" hidden><button type="button" id="fRepToB" data-dpf="fRepTo" aria-label="반복 끝나는 날"></button><input class="fld" id="fRepTo" type="date" aria-label="반복 끝나는 날" tabindex="-1" inert></span></div></div>
   <button type="button" class="lk endrep" id="endRep" hidden>이날부터 반복 끝내기</button>
   </div>
   <div class="morow" id="moW"><span class="lbl">한달에 표시</span><button type="button" class="tgl" id="fMo" role="switch" aria-checked="false" aria-label="한달에 표시"></button></div>
@@ -151,8 +151,8 @@
  <div class="sh-head"><h2 id="calT" tabindex="-1" autofocus>캘린더로 보내기</h2><button type="button" class="lk" id="calClose">닫기</button></div>
  <div class="slpMode calSeg" id="calRange"><button type="button" data-cr="w">이번 주</button><button type="button" data-cr="n">다음 주</button><button type="button" data-cr="m">이번 달</button><button type="button" data-cr="x">직접</button></div>
  <div class="tm2 calDay" id="calDay" hidden>
-  <div><label class="lbl" for="calA">시작</label><input class="fld" id="calA" type="date"></div>
-  <div><label class="lbl" for="calB">종료</label><input class="fld" id="calB" type="date"></div>
+  <div><label class="lbl" for="calAB">시작</label><span class="dpf"><button type="button" id="calAB" data-dpf="calA" aria-label="시작"></button><input class="fld" id="calA" type="date" aria-label="시작" tabindex="-1" inert></span></div>
+  <div><label class="lbl" for="calBB">종료</label><span class="dpf"><button type="button" id="calBB" data-dpf="calB" aria-label="종료"></button><input class="fld" id="calB" type="date" aria-label="종료" tabindex="-1" inert></span></div>
  </div>
  <p class="mgd" id="calInfo" aria-live="polite"></p>
  <button type="button" class="btn pri calGo" id="calMake"><span class="m">캘린더에 넣기</span></button>
@@ -177,8 +177,8 @@
  <textarea class="fld" id="cinT" rows="3" placeholder="여기에 붙여넣기" aria-label="복사한 일정" hidden></textarea>
  <div id="cinOut" hidden>
   <div class="tm2 calDay" id="cinDay">
-   <div><label class="lbl" for="cinA">시작</label><input class="fld" id="cinA" type="date"></div>
-   <div><label class="lbl" for="cinB">종료</label><input class="fld" id="cinB" type="date"></div>
+   <div><label class="lbl" for="cinAB">시작</label><span class="dpf"><button type="button" id="cinAB" data-dpf="cinA" aria-label="시작"></button><input class="fld" id="cinA" type="date" aria-label="시작" tabindex="-1" inert></span></div>
+   <div><label class="lbl" for="cinBB">종료</label><span class="dpf"><button type="button" id="cinBB" data-dpf="cinB" aria-label="종료"></button><input class="fld" id="cinB" type="date" aria-label="종료" tabindex="-1" inert></span></div>
   </div>
   <div class="cinH"><p class="mgd" id="cinInfo" aria-live="polite"></p><button type="button" class="lk" id="cinAll" hidden>모두 빼기</button></div>
   <ul class="cinL" id="cinL"></ul>
@@ -218,16 +218,16 @@
  <div class="mgsh" style="margin-bottom:16px"><div class="mgr"><label for="slpBed2" id="slpBedL">취침</label><input type="time" id="slpBed2" step="900"></div><div class="mgr" id="slpWakeR"><label for="slpWake2" id="slpWakeL">기상</label><input type="time" id="slpWake2" step="900"></div></div>
  <button type="button" class="btn pri" id="slpSave" style="width:100%;min-height:46px"><span class="m" style="font-size:15px">저장</span></button>
 </dialog>
-<script src="js/i18n.js?v=46"></script>
-<script src="js/core.js?v=46"></script>
-<script src="js/views.js?v=46"></script>
-<script src="js/datepick.js?v=46"></script>
-<script src="js/quarter.js?v=46"></script>
-<script src="js/edit.js?v=46"></script>
-<script src="js/print.js?v=46"></script>
-<script src="js/manage.js?v=46"></script>
-<script src="js/ics.js?v=46"></script>
-<script src="js/calin.js?v=46"></script>
-<script src="js/main.js?v=46"></script>
+<script src="js/i18n.js?v=47"></script>
+<script src="js/core.js?v=47"></script>
+<script src="js/views.js?v=47"></script>
+<script src="js/datepick.js?v=47"></script>
+<script src="js/quarter.js?v=47"></script>
+<script src="js/edit.js?v=47"></script>
+<script src="js/print.js?v=47"></script>
+<script src="js/manage.js?v=47"></script>
+<script src="js/ics.js?v=47"></script>
+<script src="js/calin.js?v=47"></script>
+<script src="js/main.js?v=47"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 /* semsem — 날짜 고르는 달력: 흰 바탕. 아이폰 기본 달력(input type=date)은 바탕색을 바꿀 수 없어서 직접 그림
-   지금은 쿼터 캘린더 적기 창(js/quarter.js)의 시작·마감에서만 씀
-   누른 칸 바로 위에, 그 칸 줄과 같은 폭으로 뜸. 날짜를 누르면 정해지고 닫힘. 달력 밖을 누르면 그대로 닫힘
+   앱의 날짜 칸은 모두 이 달력을 씀: 쿼터 캘린더는 dpOpen을 직접 부르고(js/quarter.js), 나머지는 버튼에 data-dpf="입력 칸 id"만 붙이면 됨(맨 밑)
+   누른 칸 바로 위에, 그 칸 줄과 같은 폭으로 뜸. 위가 모자라면 밑에 뜸. 날짜를 누르면 정해지고 닫힘. 달력 밖을 누르면 그대로 닫힘
    제목을 누르면 달 고르기(양옆 화살표는 해 넘기기). 달마다 높이가 같음: 여섯 줄인 달은 줄을 좁히고, 네 줄인 달은 밑이 빔 */
 const dpD = document.createElement('dialog');
 dpD.id = 'dpBox';
@@ -11,15 +11,20 @@ let dpO = null /* { at 누른 칸, v 고른 날, min, max, on 고르면 부를 �
   dpM = '' /* 보는 달 YYYY-MM */,
   dpMs = false; /* 달 고르기인지 */
 const dpAdd = (ym, n) => ymd(new Date(+ym.slice(0, 4), +ym.slice(5) - 1 + n, 1)).slice(0, 7);
-/* o = { v 고른 날(없으면 ''), from 비었을 때 보여 줄 날, min, max, label 이름, on(날짜) } */
+/* o = { v 고른 날(없으면 ''), from 비었을 때 보여 줄 날, min·max 고를 수 있는 끝(없으면 1900~2199년), label 이름, on(날짜) } */
 function dpOpen(at, o) {
   const dg = at.closest('dialog'),
-    ae = document.activeElement;
-  if (ae?.matches(KB_SEL)) dg?.focus({ preventScroll: true }); /* 자판 내리기. 달력을 닫은 뒤 자판이 다시 뜨지도 않음 */
-  if (dg?.classList.contains('kbup')) {
+    ae = document.activeElement,
+    kb = () => dg?.matches('.kbup, .tall'); /* 자판 때문에 옮겨진 창(.tall은 한달 그날 창) */
+  if (ae?.matches(KB_SEL)) {
+    /* 자판 내리기. 달력을 닫은 뒤 자판이 다시 뜨지도 않음 */
+    dg?.focus({ preventScroll: true });
+    if (document.activeElement === ae) ae.blur();
+  }
+  if (kb()) {
     /* 창이 자판 위에서 제자리로 내려온 뒤에 엶(최대 1초) */
     const t0 = performance.now(),
-      go = () => (dg.classList.contains('kbup') && performance.now() - t0 < 1000 ? setTimeout(go, 50) : setTimeout(() => dg.open && dpOpen2(at, o), 230));
+      go = () => (kb() && performance.now() - t0 < 1000 ? setTimeout(go, 50) : setTimeout(() => dg.open && dpOpen2(at, o), 230));
     return go();
   }
   dpOpen2(at, o);
@@ -27,6 +32,7 @@ function dpOpen(at, o) {
 function dpOpen2(at, o) {
   if (dpD.open || !at.isConnected) return;
   const d = o.v || o.from || T;
+  o = { ...o, min: o.min || '1900-01-01', max: o.max || '2199-12-31' };
   dpO = { ...o, at };
   dpM = (d < o.min ? o.min : d > o.max ? o.max : d).slice(0, 7);
   dpMs = false;
@@ -69,16 +75,20 @@ function dpDraw() {
   }
   dpD.innerHTML = `<div class="dph"><button type="button" class="dpt" aria-expanded="${dpMs}">${D_.ym(y, m - 1)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>${ar(-k, dpMs ? '이전 해' : '이전 달', 'M15 5l-7 7 7 7')}${ar(k, dpMs ? '다음 해' : '다음 달', 'M9 5l7 7-7 7')}</div>${g}`;
 }
-/* 자리: 누른 칸 줄(.qfd)과 같은 왼쪽·폭으로 그 위에. 위가 모자라면 줄을 좁힘 */
+/* 자리: 누른 칸이 있는 줄과 같은 왼쪽·폭으로 그 위에. 위가 모자라면 날짜 줄을 좁히고, 그래도 모자라면 더 넓은 쪽(밑)에 */
+const DP_ROW = '.qfd, .mevdl, .repToR, .tm2'; /* 칸이 둘이거나 옆에 다른 것이 있는 줄. 없으면 누른 칸이 곧 한 줄 */
 function dpPut() {
   if (!dpD.open) return;
-  const r = dpO.at.closest('.qfd').getBoundingClientRect(),
-    t = dpO.at.getBoundingClientRect().top - 8,
+  const r = (dpO.at.closest(DP_ROW) || dpO.at).getBoundingClientRect(),
+    a = dpO.at.getBoundingClientRect(),
+    up = a.top - 16,
+    dn = innerHeight - a.bottom - 16,
+    below = up < 270 && dn > up,
     s = dpD.style;
   s.left = `${r.left}px`;
   s.width = `${r.width}px`;
-  s.setProperty('--dh', `${Math.max(180, Math.min(240, t - 8 - 90))}px`);
-  s.top = `${Math.max(8, t - dpD.offsetHeight)}px`;
+  s.setProperty('--dh', `${Math.max(180, Math.min(240, (below ? dn : up) - 90))}px`);
+  s.top = `${below ? Math.min(a.bottom + 8, innerHeight - 8 - dpD.offsetHeight) : Math.max(8, a.top - 8 - dpD.offsetHeight)}px`;
   /* 제목 앞을 바로 밑 첫 요일 글자 앞에 맞춤(언어마다 요일 폭이 다름) */
   const w = dpD.querySelector('.dpw span'),
     q = document.createRange();
@@ -123,4 +133,22 @@ dpD.addEventListener('keydown', e => {
   const L = [...dpD.querySelectorAll('.dpg button:not([disabled])')],
     i = L.indexOf(document.activeElement);
   (i < 0 ? L.find(b => b.hasAttribute('aria-pressed')) || L.find(b => b.hasAttribute('aria-current')) || L[0] : L[i + n])?.focus();
+});
+/* 날짜 칸: data-dpf가 가리키는 입력 칸에 값이 있음(YYYY-MM-DD). 바뀌면 그 칸에 change가 남(기본 달력과 같음).
+   보이는 칸(.dpf)은 글자를 기기 표기 그대로 보여 주려고 input type=date를 두되, 위에 덮은 버튼만 눌려서 기본 달력은 안 뜸 */
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-dpf]');
+  if (!b) return;
+  const i = $(b.dataset.dpf);
+  dpOpen(b, {
+    v: i.value,
+    min: i.min,
+    max: i.max,
+    label: i.getAttribute('aria-label'),
+    on: d => {
+      if (d === i.value) return;
+      i.value = d;
+      i.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
 });

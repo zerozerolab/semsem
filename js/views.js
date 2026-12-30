@@ -2548,7 +2548,7 @@ document.addEventListener(
   true
 );
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') mevHalfClose();
+  if (e.key === 'Escape' && !dpD.open) mevHalfClose(); /* 날짜 달력이 떠 있으면 그것만 닫힘 */
 });
 /* 고친 것을 저장하면(end) 바로 닫기. 지운 뒤에는 목록에서 들어왔으면 목록으로, 아니면 닫기 */
 function mevDone(dg, end) {
@@ -2588,7 +2588,7 @@ function drawMev() {
   const row = (t, sub, edk, wr = '') =>
     `<div class="mevrw${wr}"><button type="button" class="frow mevr" data-ed="${edk}" aria-label="${esc(_t('고치기') + ' ' + t)}"><span class="mevn">${esc(t)}</span>${sub ? `<span class="v"><small>${sub}</small></span>` : ''}</button><button type="button" class="mevx" data-del="${edk}" aria-label="${esc(_t('삭제') + ' ' + t)}">×</button></div>`;
   const dfield = (id, lab, val, min) =>
-    `<label class="frow mevd"><span class="k">${lab}</span><span class="v"><b id="${id}L">${mevMd(val)}</b><i aria-hidden="true">›</i></span><input type="date" id="${id}" value="${val}"${min ? ` min="${min}"` : ''} aria-label="${lab}"></label>`;
+    `<button type="button" class="frow mevd" data-dpf="${id}"><span class="k">${lab}</span><span class="v"><b id="${id}L">${mevMd(val)}</b><i aria-hidden="true">›</i></span><input type="hidden" id="${id}" value="${val}"${min ? ` min="${min}"` : ''} aria-label="${lab}"></button>`;
   /* 목록: 긴 일정(위, 고정) · 하루 일정(둘 이상이면 꾹 눌러 순서 바꾸기) · 하루 화면에서 "한달에 표시"한 일정(누르면 원래 수정 창) */
   const IT = one ? moIts(k) : [],
     rowI = i => `<button type="button" class="frow mevr" data-it="${esc(i.id)}"><span class="mevn">${esc(i.title + mImp(i))}</span><span class="v"><small>${hm(i.start)}</small><i aria-hidden="true">›</i></span></button>`,

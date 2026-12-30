@@ -67,7 +67,7 @@ function updMore() {
   if (!ev) openPan('subP', false);
   $('sTx').textContent = n ? _t('{0}개', n) : _t('없음');
 }
-/* 날짜·시간은 한 줄씩. 날짜 줄은 누르면 기기 날짜 고르기, 시간 줄은 누르면 지금 쓰는 시작·종료 칸이 밑에 열림 */
+/* 날짜·시간은 한 줄씩. 날짜 줄은 누르면 흰 달력(js/datepick.js), 시간 줄은 누르면 지금 쓰는 시작·종료 칸이 밑에 열림 */
 function updRows() {
   const v = $('fD').value;
   $('dTx').textContent = v ? `${D_.md(+v.slice(5, 7) - 1, +v.slice(8))} ${WDS[pd(v).getDay()]}` : '—';
@@ -256,7 +256,7 @@ const setRepEnd = v => {
   $('repEnd')
     .querySelectorAll('.chip')
     .forEach(b => b.setAttribute('aria-pressed', b.dataset.e === v));
-  $('fRepTo').hidden = !v;
+  $('repToF').hidden = !v;
   if (v && !$('fRepTo').value) $('fRepTo').value = addD($('fD').value || sel, 29);
   updMore();
 };
