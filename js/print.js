@@ -42,16 +42,20 @@ function rcLines(vv, fm = 'rc') {
       tight = isSheet() && diary === 'a6'; /* A6 다이어리: 12개가 한 조각(12cm)에 들어가게 촘촘히 */
     head(String(qcY), 1);
     if (!all.length) push({ k: 't', l: _t('적어 둔 일정 없음'), c: 1, sm: 1 });
-    const on = o => (o.r ? qcSee(o).ds[0] : o.s); /* 앞 해부터 되풀이하는 것은 올해 첫 날로 */
+    const on = o => (qcMany(o) ? qcSee(o).ds[0] : o.s); /* 앞 해부터 되풀이하는 것은 올해 첫 날로 */
     all
       .sort((a, b) => (on(a) < on(b) ? -1 : +(on(a) > on(b))))
       .forEach(o => {
-        const ds = o.r ? qcSee(o).ds.map(md) : [md(o.s)];
-        push({ k: 'ev', tm: ds[0], l: o.n, r: !o.r && o.e ? '~' + md(o.e) : '', dt: 1 });
+        const many = qcMany(o),
+          ks = many ? qcSee(o).ds : [o.s],
+          ds = ks.map(md);
+        push({ k: 'ev', tm: ds[0], l: o.n, r: !many && o.e ? '~' + md(o.e) : '', dt: 1 });
         if (ds[1]) push({ k: 't', l: ds.slice(1).join(' · '), sm: 1, ind: 44, sep: ' · ' });
         /* 1년이 넘어 월·일만으로는 헷갈리면 해까지 적음 */
         if (!o.r && o.e && qcYr(o.e) - qcYr(o.s) >= (o.e.slice(5) >= o.s.slice(5) ? 1 : 2)) push({ k: 't', l: `${qcYr(o.s)}.${md(o.s)} ~ ${qcYr(o.e)}.${md(o.e)}`, sm: 1, ind: 44 });
         if (o.m) push({ k: 't', l: o.m, sm: 1, ind: 44 });
+        /* 날마다 적은 메모: 날짜는 이름 앞선에, 글은 그다음 한 줄에 */
+        if (many) ks.forEach(d => qcMemo(o, d) && push({ k: 't', l: qcMemo(o, d), sm: 1, ind: 78, dm: md(d) }));
         G(tight ? 1 : 5);
       });
   } else if (v === 'day' || v === 'clock') {
@@ -567,7 +571,7 @@ function yhLay(its, h, fit) {
       return Math.min(L - P - r, Math.max(P + r, P + k * c));
     };
   const rows = its.map((o, i) => {
-    const range = !o.r && o.e && o.e !== o.s,
+    const range = !qcMany(o) && o.e && o.e !== o.s,
       { ds: dd, pre, post } = qcSee(o) /* 앞뒤 해로 이어지면 선이 끝까지 감 */,
       ds = dd.map(d => X(d, range && d === o.e)),
       ny = P + YH.top + rh * i + f * 0.55,
@@ -617,7 +621,7 @@ function drawYearH(its, h, sc, fit) {
   }
   rows.forEach(({ o, ds, from, to, open: op, y, ny, nx, l }) => {
     x.lineWidth = 1.2;
-    x.setLineDash(o.r ? [1.4, 2.6] : []);
+    x.setLineDash(qcMany(o) ? [1.4, 2.6] : []);
     x.beginPath();
     x.moveTo(from, y);
     x.lineTo(to, y);
@@ -925,7 +929,7 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
         o.b ? 700 : 400,
         o.sm ? 11 : 12.5,
         o.sep || ' '
-      ).forEach(l => out.push({ ...o, l }));
+      ).forEach((l, i) => out.push({ ...o, l, dm: i ? '' : o.dm }));
     } else if (o.k === 'ev') {
       const lite = o.lite,
         max = W - P * 2 - TC - (lite ? BT : o.r ? (o.dt ? 46 : 38) : 0),
@@ -1084,7 +1088,10 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
         x.letterSpacing = o.sp ? '1.5px' : '0px'; /* 한 해 숫자만 자간을 벌림 */
         txt(o.l, W / 2, cy, 'center', o.b ? 800 : 400, o.big ? 16 : o.sm ? 11 : 12.5);
         x.letterSpacing = '0px';
-      } else txt(o.l, P + (o.ind || 0), cy, 'left', o.b ? 700 : 400, o.sm ? 11 : 12.5);
+      } else {
+        if (o.dm) txt(o.dm, P + TC - yhInk(o.dm, 11, 400).l + 0.6, cy, 'left', 400, 11);
+        txt(o.l, P + (o.ind || 0), cy, 'left', o.b ? 700 : 400, o.sm ? 11 : 12.5);
+      }
     } else if (o.k === 'mm') {
       txt(o.l, P, cy, 'left', 700, 11.5);
       txt(o.t, P + o.lw, cy, 'left', 400, 12);

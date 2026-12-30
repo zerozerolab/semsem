@@ -255,7 +255,24 @@ const bkApply = merge => {
     o.mrng.forEach(r => {
       if (!mrng.some(x => x.s === r.s && x.e === r.e && x.t === r.t)) mrng.push(r);
     });
-    qcal = by(qcal, o.qcal.filter(x => !qcal.some(q => q.n === x.n && q.s === x.s && q.e === x.e && q.r === x.r)), 'id');
+    /* 쿼터 캘린더는 묶음(항목 + 직접 고른 날들 + 날마다 적은 메모)끼리 견줌. 같은 묶음이 여기 있으면 날짜는 지금 기기를 따르고,
+       그날 메모가 여기 없는 것만 더함. id가 달라도 이름·날짜·반복이 다 같으면 같은 것 */
+    const mine = qcTree(),
+      days = (x, g) => [x.s, ...g.d.map(k => k.s)].sort().join(),
+      sameQ = (x, g) =>
+        [...mine].find(([, q]) => q.k === g.k) ||
+        [...mine].find(([y, q]) => y.n === x.n && y.s === x.s && y.e === x.e && y.r === x.r && days(y, q) === days(x, g));
+    qcTree(o.qcal).forEach((g, x) => {
+      const to = sameQ(x, g);
+      if (!to) return (qcal = by(qcal, [x, ...g.d, ...g.m], 'id'));
+      const has = d => [...to[1].m, ...to[1].d].some(k => k.s === d && k.m);
+      [...g.m, ...g.d].forEach(k => {
+        if (!k.m || has(k.s)) return;
+        const m = { ...k, id: `${to[1].k}.m.${k.s}`, n: to[0].n };
+        qcal.push(m);
+        to[1].m.push(m);
+      });
+    });
     qcTint(qcal);
     o.cats.forEach(c => {
       if (!cats.some(k => k.id === c.id)) cats.push(c);

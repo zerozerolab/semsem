@@ -633,6 +633,13 @@ def qform(a, n, s, e='', m=''):
     return a.ev("$('qcForm').open?document.querySelector('.qer').textContent:''")
 
 
+def qrep(a, v):
+    """적기 창의 반복 고르기: 0 안 함, 1·3·6 달마다, x 직접 고르기"""
+    a.pg.click('#qcRp')
+    a.pg.click(f'#qcMenu [data-v="{v}"]')
+    a.pg.wait_for_timeout(60)
+
+
 def t_quarter(b, url):
     print('[쿼터 캘린더: 적기·고치기·지우기]')
     a = App(b, url, OLD)
@@ -787,20 +794,24 @@ def t_datefields(b, url):
 DP = """()=>{const r=e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.right,b.bottom]},q=s=>dpD.querySelector(s);return{open:dpD.open,box:r(dpD),row:r(qcD.querySelector('.qfd')),
  bg:getComputedStyle(dpD).backgroundColor,t:q('.dpt')?.textContent,wd:[...dpD.querySelectorAll('.dpw span')].map(e=>e.textContent).join(''),n:dpD.querySelectorAll('.dpg [data-dd]').length,
  first:q('.dpg [data-dd]')&&Math.round((r(q('.dpg [data-dd]'))[0]-r(q('.dpw'))[0])/((r(q('.dpg'))[2]-r(q('.dpg'))[0])/7)),on:q('.dpg [aria-pressed]')?.dataset.dd||'',now:q('.dpg [aria-current]')?.dataset.dd||'',
- off:[...dpD.querySelectorAll('.dpa')].map(b=>b.disabled),v:[...qcD.querySelectorAll('input[type=hidden]')].map(i=>i.value),tx:[...qcD.querySelectorAll('.qfb b')].map(e=>e.textContent)}}"""
+ off:[...dpD.querySelectorAll('.dpa')].map(b=>b.disabled),v:[...qcD.querySelectorAll('.qfd input[type=hidden]')].map(i=>i.value),tx:[...qcD.querySelectorAll('.qfd .qfb b')].map(e=>e.textContent)}}"""
 
 
 def t_datepick(b, url):
-    print('[쿼터 캘린더: 날짜 고르는 달력, 반복 줄 간격]')
+    print('[쿼터 캘린더: 날짜 고르는 달력, 반복 칸]')
     for W, H in [(393, 793), (375, 647), (320, 568)]:
         ctx = b.new_context(viewport={'width': W, 'height': H}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
         a = App(b, url, {'items': []}, ctx=ctx, before=KB_SIM)
         qopen(a)
         a.pg.tap('#qcAdd')
         a.pg.wait_for_timeout(300)
-        g = a.ev("""()=>{const x=[...qcD.querySelectorAll('.qfr span,.qfr button')].map(e=>{const g=document.createRange();g.selectNodeContents(e);return g.getBoundingClientRect()}),b=qcD.querySelector('.qfr').getBoundingClientRect();
-          return [x[0].left-b.left,...x.slice(1).map((r,i)=>r.left-x[i].right),b.right-x.at(-1).right]}""")
-        check(f'{W}: 반복 줄의 글자 사이가 모두 같고 양 끝 여백도 같음', max(g[1:-1]) - min(g[1:-1]) < 0.1 and abs(g[0] - g[-1]) < 1, str([round(v, 1) for v in g]))
+        a.pg.tap('#qcRp')
+        a.pg.wait_for_timeout(300)
+        g = a.ev("""()=>{const x=e=>{const g=document.createRange();g.selectNodeContents(e);return g.getBoundingClientRect()},R=e=>e.getBoundingClientRect(),B=[...qcMn.querySelectorAll('button')],m=R(qcMn),k=R($('qcRp'));
+          return {tx:B.map(b=>b.textContent),on:B.filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.v),left:B.map(b=>x(b.firstChild).left-x($('qcRp').querySelector('b')).left),box:[m.left-k.left,k.top-m.bottom,m.top,m.width],h:B.map(b=>b.offsetHeight),lost:B.some(b=>x(b.firstChild).right>m.right-24)}}""")
+        check(f'{W}: 반복 칸을 누르면 "안 함"부터 시작하는 목록이 칸 바로 위에, 글자 앞이 칸의 글자와 한 줄', g['tx'] == ['안 함', '매달', '3달마다', '6달마다', '직접 고르기'] and g['on'] == ['0']
+              and all(abs(v) < 1 for v in g['left']) and abs(g['box'][0]) < 0.6 and 0 < g['box'][1] < 12 and g['box'][2] >= 8 and min(g['h']) >= 34 and not g['lost'], str(g))
+        a.pg.tap('#qcMenu [data-v="0"]')
         a.pg.tap('[data-dp=s]')
         a.pg.wait_for_timeout(250)
         r = a.ev(DP)
@@ -900,7 +911,7 @@ def t_quarter_cross(b, url):
     check('시작한 해: 빈 점에서 시작해 선이 밑 끝까지', r[0][:2] == ['겨울수영', '11/10빈'] and r[0][3] == 100 and r[1][:2] == ['필사', '10/5'] and r[1][3] == 100, str(r))
     check('가운데 해: 점 없이 위에서 밑까지', r[2] == ['집구하기', '', 7, 100], str(r[2]))
     check('마감 없는 반복은 시작한 해 12월까지', r[4][1] == '11/30,12/30', str(r[4]))
-    q = a.ev("[...qcW.querySelectorAll('.qpp')].slice(1).map(p=>[...p.querySelectorAll('.qr button')].map(t=>t.textContent).join())")
+    q = a.ev("[...qcW.querySelectorAll('.qpp')].slice(1).map(p=>[...p.querySelectorAll('.qr button:not(.qrh)')].map(t=>t.textContent).join())")
     check('분기: 4분기에 다 보임', q[3] == '겨울 수영,필사,집 구하기,점검,매달' and q[1] == '집 구하기,올해만', str(q))
     a.pg.click('.qnv[data-q=q3]')
     p = a.ev("[qcPop.hidden,qcPop.querySelector('span').textContent]")
@@ -1045,7 +1056,7 @@ def t_quarter_repeat(b, url):
     def add(n, s, e='', m='', r=None):
         a.pg.click('#qcAdd')
         if r is not None:
-            a.pg.click(f'#qcForm [data-r="{r}"]')
+            qrep(a, r)
         return qform(a, n, s, e, m)
     dots = "[...qcW.querySelectorAll('.qln')].map(l=>[...l.querySelectorAll('.qd')].map(d=>qcMd(d.dataset.d)+(d.classList.contains('on')?'':'빈')))"
     add('정기 점검', '2026-03-15', '', '첫 줄\n둘째 줄', 3)
@@ -1059,9 +1070,9 @@ def t_quarter_repeat(b, url):
     check('여러 줄 메모가 그대로 저장됨', q[0]['m'] == '첫 줄\n둘째 줄')
     a.pg.locator('.qln').first.locator('.qh').nth(1).click()
     check('반복 점을 누르면 그 날짜와 몇 달마다인지', a.ev("$('qcPop').querySelector('span').textContent") == '6/15 · 3달마다')
-    a.pg.click('#qcPop')
-    on = a.ev("[...qcD.querySelectorAll('[data-r][aria-pressed=true]')].map(b=>b.textContent)")
-    a.pg.click('#qcForm [data-r="0"]')
+    a.pg.click('#qcPop b')
+    on = [a.ev("$('qcRp').querySelector('b').textContent")]
+    qrep(a, 0)
     a.pg.click('#qcForm [type=submit]')
     a.pg.wait_for_timeout(80)
     check('고치는 창에 고른 반복이 보이고 "안 함"으로 바꾸면 하루짜리', on == ['3달마다'] and a.ev(dots)[0] == ['3/15'] and 'r' not in a.saved()['qcal'][0], str(on))
@@ -1120,6 +1131,204 @@ def t_quarter_repeat(b, url):
     a.close()
 
 
+def t_quarter_days(b, url):
+    print('[쿼터 캘린더: 직접 고른 날짜, 날마다 다른 메모, 해 고르기]')
+    ctx = b.new_context(viewport={'width': 393, 'height': 793}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+    a = App(b, url, {'items': [], 'qcal': [qitem(1, '필터 갈기', '2026-02-10', m='같은 메모')]}, ctx=ctx, before=KB_SIM)
+    dots = lambda n: a.ev(f"(x=>x?qcDots(x):null)(qcList().find(x=>x.n==='{n}'))")
+    memo = lambda n: a.ev(f"(x=>Object.fromEntries((qcMany(x)?qcDots(x):[]).filter(d=>qcMemo(x,d)).map(d=>[d,qcMemo(x,d)])))(qcal.find(x=>x.n==='{n}'))")
+    qopen(a)
+
+    def tap(d, n):
+        a.pg.wait_for_timeout(80)
+        a.ev('qcHide()')
+        r = a.ev(f"(r=>[(r.left+r.right)/2,(r.top+r.bottom)/2])(qcW.querySelector('.qpp .qh[data-d=\"{d}\"][aria-label^=\"{n}\"]').getBoundingClientRect())")
+        a.pg.touchscreen.tap(*r)
+        a.pg.wait_for_timeout(80)
+
+    def edit(n):
+        a.ev(f"qcHide();qcEdit(qcal.find(x=>x.n==='{n}'))")
+        a.pg.wait_for_timeout(350)
+
+    def write(t):
+        a.pg.locator('.qdm textarea').tap()
+        a.pg.wait_for_timeout(80)
+        a.ev('__kb.up(340,340)')
+        a.pg.wait_for_timeout(80)
+        a.pg.locator('.qdm textarea').fill(t)
+        r = a.ev("(p=>[p.top,p.bottom,qcUp,p.top-qcRing.getBoundingClientRect().top,qcW.getBoundingClientRect().top])(qcPop.getBoundingClientRect())")
+        a.pg.touchscreen.tap(196, 52)  # 밖을 누름
+        a.pg.wait_for_timeout(100)
+        a.ev('__kb.down()')
+        a.pg.wait_for_timeout(350)
+        return r
+    # 직접 고르기
+    a.pg.tap('#qcAdd')
+    a.pg.wait_for_timeout(350)
+    a.pg.locator('#qcForm [name=n]').fill('머리 자르기')
+    a.ev('qcD.focus()')
+    a.pg.wait_for_timeout(500)
+    qrep(a, 'x')
+    a.pg.wait_for_timeout(250)
+    a.pg.keyboard.press('Escape')
+    a.pg.wait_for_timeout(60)
+    none = a.ev("[$('qcRp').querySelector('b').textContent,qcPk]")
+    qrep(a, 'x')
+    a.pg.wait_for_timeout(250)
+    for d in ('2026-11-20', '2026-11-05', '2026-11-28', '2026-11-28'):
+        a.pg.tap(f'[data-dd="{d}"]')
+    a.pg.tap('.dpa[data-n="1"]')
+    a.pg.tap('[data-dd="2026-12-24"]')
+    r = a.ev("""()=>{const x=e=>{const g=document.createRange();g.selectNodeContents(e);return g.getBoundingClientRect()},q=s=>x(dpD.querySelector(s)),b=dpD.getBoundingClientRect(),k=$('qcRp').getBoundingClientRect();
+      return [dpD.open,dpD.querySelector('.dpe span').textContent,[...dpD.querySelectorAll('.dpg [aria-pressed]')].map(b=>b.dataset.dd),Math.abs(q('.dpe span').left-q('.dpw span').left)<1,Math.abs(q('.dpe button').right-q('.dpw span:last-child').right)<1,b.top>=8&&b.bottom<=k.top]}""")
+    a.pg.tap('[data-ok]')
+    a.pg.wait_for_timeout(80)
+    f = a.ev("[dpD.open,$('qcRp').querySelector('b').textContent,...[...qcD.querySelectorAll('.qfd b')].map(e=>e.textContent),$('qcNoE').hidden]")
+    a.pg.tap('#qcForm .qok')
+    a.pg.wait_for_timeout(100)
+    check('직접 고르기: 여러 날을 눌러 고르고 빼며 달을 넘겨도 남음, 하나도 안 고르면 안 함으로', none == ['안 함', None] and r == [True, '3개 고름', ['2026-12-24'], True, True, True]
+          and f == [False, '날짜 3개', '11월 5일', '12월 24일', True] and dots('머리 자르기') == ['2026-11-05', '2026-11-20', '2026-12-24'], f'{none} {r} {f}')
+    q = [x for x in a.saved()['qcal'] if x['n'] == '머리 자르기']
+    check('저장은 전부터 있던 칸만 쓰는 보통 항목으로(옛 버전도 버리지 않음), 화면과 개수는 한 항목으로',
+          [x['s'] for x in q] == ['2026-11-05', '2026-11-20', '2026-12-24'] and [x['id'][len(q[0]['id']):] for x in q] == ['', '.2026-11-20', '.2026-12-24'] and all(set(x) == set('idnsemc') - {'d', 'i'} | {'id'} for x in q)
+          and a.ev('qcList().length') == 2 and a.ev("qcW.querySelectorAll('.qln').length") == 2, str(q))
+    a.ev("qcPk=null;qcEdit(null)")
+    a.pg.wait_for_timeout(350)
+    a.ev("qcPk=[...Array(24)].map((_,i)=>'2026-03-'+p2(i+1));qcPick()")
+    a.pg.wait_for_timeout(250)
+    a.pg.tap('[data-dd="2026-03-30"]')
+    r = a.ev("[qcPk.length,dpD.querySelector('.dpe span').textContent]")
+    a.ev('dpD.close();qcD.close()')
+    check('한 해에 24일까지', r == [24, '24개까지'], str(r))
+    # 날마다 적는 메모
+    edit('필터 갈기')
+    qrep(a, 3)
+    a.pg.tap('#qcForm .qok')
+    a.pg.wait_for_timeout(100)
+    tap('2026-11-10', '필터 갈기')
+    p0 = a.ev("[$('qcPop').querySelector('p').textContent,qcPop.querySelector('textarea').value,qcPop.querySelector('textarea').placeholder,qcPop.getBoundingClientRect().top-qcRing.getBoundingClientRect().top]")
+    r = write('안방 것만\n작은 필터')
+    p1 = a.ev("[qcPop.hidden,qcUp,qcPop.querySelector('textarea').value]")
+    check('반복 점의 말풍선에서 바로 적음: 항목 메모는 위에 그대로, 자판이 떠도 안 가려지고 점과 말풍선 사이가 그대로, 밖을 누르면 저장되고 말풍선은 남음',
+          p0[:3] == ['같은 메모', '', '이날 메모'] and r[1] <= 793 - 340 and r[0] >= 100 and r[2] > 0 and abs(r[3] - p0[3]) < 1 and r[4] == 40 and p1 == [False, 0, '안방 것만 작은 필터'] and memo('필터 갈기') == {'2026-11-10': '안방 것만 작은 필터'}, f'{p0} {r} {p1}')
+    tap('2026-05-10', '필터 갈기')
+    write('거실 것만')
+    L = a.ev("[...qcW.querySelectorAll('.qpp .ql small')].map(e=>e.textContent)")
+    rows = a.ev("rcLines('year').filter(x=>x.k==='t'&&!x.c).map(x=>(x.dm||'')+'|'+x.l)")
+    check('분기 목록에는 그날 메모(없으면 항목 메모), 목록 영수증에는 날짜와 함께 한 줄씩', L == ['같은 메모', '거실 것만', '같은 메모', '안방 것만 작은 필터'] and '5.10|거실 것만' in rows and '11.10|안방 것만 작은 필터' in rows and '|같은 메모' in rows, f'{L} {rows}')
+    tap('2026-05-10', '필터 갈기')
+    a.pg.tap('.qdm button')
+    a.pg.wait_for_timeout(60)
+    gone = memo('필터 갈기')
+    write('다시 적음')
+    check('×를 누르면 그날 메모만 없어짐', gone == {'2026-11-10': '안방 것만 작은 필터'} and memo('필터 갈기') == {'2026-05-10': '다시 적음', '2026-11-10': '안방 것만 작은 필터'}, str(gone))
+    # 날짜·간격을 바꿀 때 메모
+    say = lambda: a.ev("$('qcSay').hidden?'':$('qcSay').textContent")
+
+    def change(s=None, r=None):
+        a.ev("$('qcSay').hidden=true")
+        edit('필터 갈기')
+        if r is not None:
+            qrep(a, r)
+        if s:
+            a.ev(f"qcD.querySelector('[name=s]').value='{s}';qcDays()")
+        a.pg.tap('#qcForm .qok')
+        a.pg.wait_for_timeout(100)
+        return [memo('필터 갈기'), say()]
+    r = change(s='2026-02-15')
+    check('시작 날을 옮기면 메모도 같은 달의 새 점으로', r == [{'2026-05-15': '다시 적음', '2026-11-15': '안방 것만 작은 필터'}, ''], str(r))
+    r = [change(r=6), len([x for x in a.saved()['qcal'] if x['m'] and '.m.' in x['id']]), change(r=3)]
+    check('간격을 바꿔 점이 없어지면 메모는 가려 두고 알리고, 되돌리면 다시 보임', r == [[{}, '메모 2개 가려짐 · 날짜를 되돌리면 보임'], 2, [{'2026-05-15': '다시 적음', '2026-11-15': '안방 것만 작은 필터'}, '']], str(r))
+    mine = sorted(a.saved()['qcal'], key=str)
+    a.pg.reload()
+    a.pg.wait_for_timeout(400)
+    check('다시 열어도 그대로', sorted(json.loads(json.dumps(a.ev('qcal'))), key=str) == mine and memo('필터 갈기') == r[2][0])
+    # 백업: 바꾸기·합치기·여러 번 합치기
+    a.pg.set_viewport_size({'width': 393, 'height': 793})
+    view = "[...qcTree()].map(([x,g])=>[x.n,(qcPicks(x)||[x.s]).join(),g.m.map(k=>k.s+k.m).sort().join()].join('|')).sort()"
+    want = a.ev(view)
+
+    def put(L, btn):
+        a.ev(f"bkData={json.dumps({'app': 'daytl', 'v': 1, 'items': [], 'qcal': L})};bkApply({'true' if btn == 'm' else 'false'})")
+        return a.ev(view)
+    a.ev('qcal=[];save()')
+    r = [put(mine, 'm') == want, put(mine, 'm') == want and len(a.saved()['qcal']) == len(mine), put(mine, 'r') == want]
+    check('백업을 합치거나 바꿔도 날짜와 메모가 그대로, 두 번 합쳐도 안 늘어남', all(r), f'{r} {a.ev(view)}')
+    a.ev("qcal=qcal.filter(x=>!x.id.endsWith('.2026-11-20')&&!x.id.endsWith('.m.2026-05-15'));save()")
+    r = put(mine, 'm')
+    check('합치기: 여기서 뺀 날짜는 안 돌아오고, 여기 없는 그날 메모는 더함', r == [x.replace('2026-11-20,', '') for x in want], str(r))
+    other = [{**x, 'id': 'z' + x['id']} for x in mine if '.m.' in x['id'] or '필터' not in x['n']] + [{**x, 'id': 'z' + x['id'], 'n': x['n']} for x in mine if '필터' in x['n'] and '.m.' not in x['id']]
+    a.ev(f"qcal={json.dumps([x for x in mine if '.m.' not in x['id']])};save()")
+    r = put(other, 'm')
+    check('다른 기기에서 똑같이 적은 것은 하나로 합치고 메모만 더함', r == want, str(r))
+    a.ev(f"qcal={json.dumps([qitem(7, '머리 자르기', '2026-11-05')])};save()")
+    r = put(mine, 'm')
+    check('첫 날만 같은 하루짜리와는 섞지 않음', len(r) == 3 and want[0] in r and want[1] in r, str(r))
+    # 짝이 안 맞게 남은 것(옛 버전에서 고친 뒤)도 안 숨음
+    head = [x for x in mine if x['n'] == '머리 자르기']
+    fm = [x for x in mine if '.m.' in x['id']]
+    r = a.ev(f"[{json.dumps(head[1:])},{json.dumps([{**head[0], 'r': 3}] + head[1:])},{json.dumps(fm)}].map(L=>(qcal=L,[...qcTree()].map(([x])=>x.s+':'+(qcPicks(x)||[]).length)))")
+    check('옛 버전에서 첫 날만 지우거나 반복을 넣어도 나머지 날짜가 다 보임', r == [['2026-11-20:2'], ['2026-11-05:0', '2026-11-20:0', '2026-12-24:0'], [f"{x['s']}:0" for x in fm]], str(r))
+    a.ev(f"qcal={json.dumps(mine)};save();qcY=2026;qcW.open||qcW.showModal();qcRender()")
+    edit('머리 자르기')
+    a.pg.tap('#qcDel')
+    a.pg.tap('#qcDel')
+    a.pg.wait_for_timeout(80)
+    edit('필터 갈기')
+    a.pg.tap('#qcDel')
+    a.pg.tap('#qcDel')
+    a.pg.wait_for_timeout(80)
+    check('지우면 딸린 날짜와 메모도 같이 지워짐', a.saved()['qcal'] == [], str(a.saved()['qcal']))
+    a.ev(f"qcal=[...Array(11)].map((_,i)=>({{id:'n'+i,n:'일'+i,s:'2026-03-0'+(1+i%9),e:'',m:'',c:0}})).concat({json.dumps(head)});save();qcRender()")
+    a.pg.tap('#qcAdd')
+    a.pg.wait_for_timeout(80)
+    check('여러 날이어도 12개에는 하나로 셈', a.ev("[qcList().length,$('qcForm').open,$('qcSay').textContent]") == [12, False, '12개까지'])
+    # 해 고르기
+    g = """()=>{const x=e=>{const g=document.createRange();g.selectNodeContents(e);return g.getBoundingClientRect()},b=[...qcMn.querySelectorAll('button')];return [b.map(e=>e.textContent),b.filter(e=>e.getAttribute('aria-pressed')==='true').map(e=>e.textContent),b.every(e=>Math.abs(x(e.firstChild).left-x($('qcYb').firstChild).left)<1&&e.offsetHeight>=34)]}"""
+    a.ev("qcal=[];save();qcRender()")
+    a.pg.tap('#qcYb')
+    a.pg.wait_for_timeout(200)
+    r = [a.ev(g)]
+    a.pg.tap('#qcMenu [data-v="2028"]')
+    a.pg.wait_for_timeout(80)
+    r += [a.ev("[qcY,document.querySelector('.qhd h2').textContent,qcMn.open]")]
+    a.ev("qcal=[{id:'o',n:'오래전',s:'2022-03-03',e:'',m:'',c:0}];qcY=2026;qcPg=2;qcRender()")
+    a.pg.tap('#qcYb')
+    a.pg.wait_for_timeout(200)
+    r += [a.ev(g)[0]]
+    a.ev("qcMn.querySelector('[data-v=\"2022\"]').click()")
+    r += [a.ev('[qcY,qcPg,qcList().length]')]
+    check('해 숫자를 누르면 다섯 해가 숫자 앞에 맞춰 뜨고, 고르면 그 해로(보던 쪽 그대로). 더 앞 해에 적은 것이 있으면 그 해도 나옴',
+          r == [[['2025', '2026', '2027', '2028', '2029'], ['2026'], True], [2028, '2028', False], [str(y) for y in range(2022, 2030)], [2022, 2, 1]], str(r))
+    u = a.ev("""()=>{const k=T,o=[];for(const [t,y,m] of [['2026-12-30',2026,11],['2026-12-30',2026,10],['2026-12-30',2025,11],['2027-01-02',2027,0],['2027-01-02',2026,11]]){T=t;o.push(qcFirst(y,m))}T=k;return o}""")
+    check('12월에 이번 달을 보다가 열면 다음 해, 그 밖에는 보던 달의 해', u == [2027, 2026, 2025, 2027, 2026], str(u))
+    # 맨 윗줄: +·영수증·닫기
+    r = a.ev("""()=>{const x=e=>e.getBoundingClientRect(),b=['#qcAdd','.qhd .rcb','#qcCl'].map(s=>qcW.querySelector(s)),t=document.createRange();t.selectNodeContents(b[2]);
+      const v=[x(b[0].querySelector('path')),x(b[1].querySelector('path')),t.getBoundingClientRect()];return [b.map(e=>x(e).width>=44&&x(e).height>=44),v[1].left-v[0].right,v[2].left-v[1].right,v[0].width]}""")
+    check('맨 윗줄은 +, 영수증, 닫기 순서로 사이가 같고 누르는 자리는 44px 이상', r[0] == [True] * 3 and abs(r[1] - r[2]) < 1.5 and 24 < r[1] < 29 and abs(r[3] - 12.5) < 0.1, str(r))
+    check('직접 고르기·메모·해 고르기 중 오류 없음', not a.errs, '; '.join(a.errs))
+    a.close()
+
+    # 두 탭
+    x, y = tabs(b, url, {'items': [], 'qcal': mine})
+    x.ev("(x=>qcPut(x,{n:x.n,s:'2026-11-05',e:'',m:''},['2026-11-05','2026-11-20','2026-12-24','2026-12-30']))(qcal.find(x=>x.n==='머리 자르기'));save()")
+    y.ev("(x=>{qcDm={x,d:'2026-11-20',el:{value:'짧게'}};qcW.showModal();qcDmSave();qcDm=null})(qcal.find(x=>x.n==='머리 자르기'))")
+    x.pg.wait_for_timeout(1000)
+    r = [t.ev("(x=>[qcPicks(x).join(),qcMemo(x,'2026-11-20')])(qcList(2026).find(x=>x.n==='머리 자르기'))") for t in (x, y)]
+    check('두 탭에서 날짜를 더하고 메모를 적으면 둘 다 남음', r[0] == r[1] == ['2026-11-05,2026-11-20,2026-12-24,2026-12-30', '짧게'] and not x.errs + y.errs, f'{r} {x.errs + y.errs}')
+    x.close()
+    for lang in ('en', 'ja'):
+        a = App(b, url, {'items': [], 'qcal': [{**q, 'n': 'Run', 'm': 'ok' if q['m'] else ''} for q in mine]}, before=f"try{{localStorage.setItem('semsem.lang','{lang}')}}catch(e){{}}")
+        qopen(a)
+        t = ''
+        for js in ("document.querySelector('.qh').click()", "$('qcYb').click()", "qcMn.close();qcEdit(qcList()[0]);$('qcRp').click()", "qcMn.querySelector('[data-v=x]').click()"):
+            a.ev(js + ';0')
+            a.pg.wait_for_timeout(80)
+            t += a.ev("[qcW,qcMn,qcD,dpD].map(e=>e.innerText+[...e.querySelectorAll('[aria-label],[placeholder]')].map(k=>k.getAttribute('aria-label')+k.getAttribute('placeholder'))).join()+qcMn.getAttribute('aria-label')+dpD.getAttribute('aria-label')")
+        check(f'{lang}: 새 말풍선과 칸에 번역 안 된 한국어가 없음', not re.search('[가-힣]', t) and not a.errs, ''.join(re.findall('[가-힣 ]+', t))[:80] + '; '.join(a.errs))
+        a.close()
+
+
 def t_quarter_color(b, url):
     print('[쿼터 캘린더: 색 번호는 항목마다 그대로(화면은 검정)]')
     cs = lambda L: {x['n']: x.get('c') for x in L}
@@ -1145,7 +1354,7 @@ def t_quarter_color(b, url):
     del got['항목 4']
     check('가운데 것을 지워도 나머지 번호는 그대로', cs(a.saved()['qcal']) == got, str(cs(a.saved()['qcal'])))
     edit('항목 6')
-    a.pg.click('#qcForm [data-r="3"]')
+    qrep(a, 3)
     qform(a, '항목 6', '2026-01-20', '2026-11-30', '고침')
     check('날짜·반복·메모를 고쳐도 번호 그대로', cs(a.saved()['qcal']) == got and shown() == 'rgb(0, 0, 0)')
     a.pg.click('#qcAdd')
@@ -3888,7 +4097,7 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
-                  t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
+                  t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
                   t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_month_height, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays]:
             try:
                 t(b, url)

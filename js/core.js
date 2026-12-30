@@ -178,11 +178,38 @@ const qcTint = L => {
   });
   return L;
 };
+/* 쿼터 캘린더에서 한 항목에 딸린 것도 qcal의 보통 항목으로 둠(저장 모양은 DEVELOP.md "쿼터 캘린더 묶음"). id의 점 앞이 머리의 id
+   abc.2027-02-27 = 직접 고른 날 하나 / abc.m.2027-04-10 = 그날에만 적은 메모
+   돌려주는 것: 머리 항목마다 { k 묶음 이름, d 직접 고른 날들, m 메모들 }. 짝이 안 맞는 것은 따로인 항목으로 봄(안 보이게 되지 않게).
+   옛 버전에서 머리만 지웠으면 남은 날 가운데 가장 이른 것이 머리 */
+const QSUB = /^(.+?)(\.m)?\.\d{4}-\d\d-\d\d$/;
+const qcTree = (L = qcal) => {
+  const by = new Map(L.map(x => [x.id, x])),
+    sub = new Map(L.map(x => [x, (!x.r && !x.e && QSUB.exec(x.id)) || null])),
+    first = new Map(),
+    G = new Map(),
+    one = k => ({ k, d: [], m: [] });
+  L.forEach(x => {
+    const q = sub.get(x);
+    if (q && !q[2] && !by.has(q[1]) && !(first.get(q[1])?.s <= x.s)) first.set(q[1], x);
+  });
+  const head = x => {
+    const q = sub.get(x),
+      h = q && (by.get(q[1]) || first.get(q[1]));
+    return h && h !== x && (q[2] || (!h.r && !h.e)) && !(sub.get(h) && first.get(sub.get(h)[1]) !== h) ? h : x;
+  };
+  L.forEach(x => {
+    const q = sub.get(x);
+    if (head(x) === x) G.set(x, one(q && first.get(q[1]) === x ? q[1] : x.id));
+  });
+  L.forEach(x => head(x) !== x && G.get(head(x))[sub.get(x)[2] ? 'm' : 'd'].push(x));
+  return G;
+};
 const MEV_MAX = 10,
   MRNG_MAX = 200; /* 한달에 적을 수 있는 개수: 하루 일정은 날짜마다, 여러 날 일정은 모두 합쳐 */
 /* 백업 합치기로 늘릴 수 있는 개수(하루 일정은 날짜마다). 넘으면 합치지 않음.
    저장된 기록을 읽을 때는 개수로 자르지 않음: 이미 있는 기록이 다시 열 때 사라지지 않게 */
-const tooMany = o => Object.values(o.mevs).some(v => v.length > 50) || o.mrng.length > 1000 || o.qcal.length > 600;
+const tooMany = o => Object.values(o.mevs).some(v => v.length > 50) || o.mrng.length > 1000 || qcTree(o.qcal).size > 600 || o.qcal.length > 6000; /* 쿼터 캘린더는 묶음을 하나로 셈 */
 const cleanAll = o => {
   o = o && typeof o === 'object' ? o : {};
   const arr = a => (Array.isArray(a) ? a : []);
@@ -214,7 +241,8 @@ const cleanAll = o => {
     mrng: arr(o.mrng)
       .filter(r => r && DRE.test(r.s) && DRE.test(r.e) && r.s < r.e && S(r.t, 40))
       .map(r => ({ s: r.s, e: r.e, t: S(r.t, 40) })),
-    /* 쿼터 캘린더(js/quarter.js): 이름(14자)·시작·마감(없으면 빈 글)·메모(80자, 여러 줄)·반복(r: 몇 달마다, 반복할 때만 있음)·색 번호(c: 0~9). 적을 때는 한 해 12개까지. 마감은 다음 해여도 됨(100년 안) */
+    /* 쿼터 캘린더(js/quarter.js): 이름(14자)·시작·마감(없으면 빈 글)·메모(80자, 여러 줄)·반복(r: 몇 달마다, 반복할 때만 있음)·색 번호(c: 0~9). 적을 때는 한 해 12개까지. 마감은 다음 해여도 됨(100년 안).
+       직접 고른 날짜와 날마다 적은 메모도 같은 모양의 항목(위 qcTree) */
     qcal: arr(o.qcal)
       .filter(x => x && S(x.id) && DRE.test(x.s) && S(x.n, 14).trim())
       .map(x => ({

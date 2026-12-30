@@ -2083,6 +2083,7 @@ function kbOff(dg) {
 }
 let kbBack = null; /* 자판이 다 내려간 뒤 뒤 화면이 원래 자리인지 한 번 더 확인 */
 function kbSet(dg, on, el) {
+  if (dg?._kbOn) return dg._kbOn(on); /* 자판 자리를 스스로 맞추는 창(쿼터 캘린더의 말풍선) */
   if (dg && dg.classList.contains('fix')) return; /* 자리 고정 그날 창은 자판이 떠도 안 움직임 */
   if (!dg) return;
   if (dg.classList.contains('kbup') === on) return kbFit(dg, el);

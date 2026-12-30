@@ -5647,6 +5647,12 @@ body.mevhalf {
   display: flex;
   flex-direction: column;
 }
+.qgb,
+.qhd {
+  position: relative; /* 자판 때문에 그래프가 올라올 때 그 위에 */
+  z-index: 2;
+  background: var(--paper);
+}
 .qhd {
   flex: none;
   display: flex;
@@ -5667,23 +5673,62 @@ body.mevhalf {
 .qhd span {
   display: flex;
   align-items: center;
-  gap: 6px;
 }
+/* 해 고르기: 해 숫자와 작은 꺾쇠 하나 */
+#qcYb {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  padding-right: 10px;
+  font: inherit;
+  letter-spacing: inherit;
+  font-variant-numeric: inherit;
+}
+#qcYb svg {
+  width: 14px;
+  height: 14px;
+  margin-top: -1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* 오른쪽 셋: +는 12.5px(영수증과 같은 높이면 더 커 보임), 영수증 16px, 보이는 사이는 모두 26px.
+   누르는 폭은 바깥쪽으로 넓혀 모두 44px 이상 */
 .qhd #qcAdd,
 .qhd .rcb {
   display: grid;
-  place-items: center;
+  align-items: center;
   width: 44px;
   height: 44px;
 }
-.qhd #qcCl {
-  min-height: 44px;
-  padding: 0 0 0 8px;
+.qhd #qcAdd {
+  justify-items: end;
+  padding: 0 9.25px 0 0;
 }
 #qcAdd path {
   fill: none;
   stroke: var(--ink);
-  stroke-width: 1.5;
+  stroke-width: 1.7;
+}
+.qhd .rcb {
+  justify-items: start;
+  padding: 0 0 0 9.9px;
+}
+.qhd .rcb svg {
+  width: 18.5px;
+  height: 18.5px;
+}
+.qhd .rcb path {
+  stroke-width: 1.135;
+}
+.qhd #qcCl {
+  min-width: 44px;
+  min-height: 44px;
+  margin-right: calc(var(--qp) * -1);
+  padding: 0 var(--qp) 0 6.9px;
 }
 .qpg {
   flex: 1;
@@ -6016,6 +6061,83 @@ body.mevhalf {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* 날마다 메모를 적는 말풍선: 위는 누르면 고치기(꺾쇠), 맨 밑이 적는 칸 */
+.qpop.dm {
+  width: 200px;
+}
+.qpop.dm > div {
+  position: relative;
+  padding-right: 30px;
+}
+.qpop.dm b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qpop.dm svg {
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin-top: -6px;
+  fill: none;
+  stroke: color-mix(in srgb, var(--ink) 45%, transparent);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.qdm {
+  position: relative;
+  display: block;
+  min-height: 40px;
+  padding: 11px 34px 11px 13px;
+  border-top: 0.5px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  overflow: hidden;
+  cursor: text;
+}
+/* 보이는 글씨는 12px. 아이폰은 16px보다 작은 칸을 누르면 화면을 키우기도 해서 16px로 두고 0.75배로 그림 */
+.qdm textarea {
+  display: block;
+  width: 133.34%;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--ink);
+  resize: none;
+  outline: none;
+  overflow: hidden;
+  transform: scale(0.75);
+  transform-origin: 0 0;
+}
+.qdm textarea::placeholder {
+  color: color-mix(in srgb, var(--ink) 40%, transparent);
+  opacity: 1;
+}
+.qdm button {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 36px;
+  height: 40px;
+  font-size: 16px;
+  line-height: 1;
+  color: color-mix(in srgb, var(--ink) 40%, transparent);
+}
+.qdm button[hidden] {
+  display: none;
+}
+/* 분기 쪽: 반복하는 점마다 누르는 자리 */
+.qr .qrh {
+  top: 16px;
+  width: 40px;
+  height: 24px;
+  margin-left: -12px;
+  padding: 0;
+}
 .qring {
   position: fixed;
   z-index: 59;
@@ -6054,37 +6176,6 @@ textarea.qfi {
   display: block;
   resize: none;
   line-height: 24px;
-}
-/* 반복 줄: 양 끝은 12px, 글자 사이는 모두 같은 틈. 남는 폭을 8로 나눠 이름 1 · 버튼 2씩 · 마지막 버튼 1이 가짐(누르는 자리는 끊기지 않음) */
-.qfr {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 0 0 12px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
-}
-.qfr span {
-  flex: 1 0 auto;
-  font-size: 12px;
-  color: color-mix(in srgb, var(--ink) 60%, transparent);
-}
-.qfr button {
-  flex: 2 1 auto;
-  height: 44px;
-  padding: 0;
-  font-size: 12.5px;
-  color: color-mix(in srgb, var(--ink) 45%, transparent);
-  white-space: nowrap;
-}
-.qfr button:last-child {
-  flex-grow: 1;
-  padding-right: 12.6px; /* 보이는 끝이 왼쪽 '반복'과 같게 */
-  text-align: right;
-}
-.qfr button[aria-pressed='true'] {
-  font-weight: 700;
-  color: var(--ink);
 }
 .qfi:focus-visible {
   outline: none; /* 적는 칸은 밑줄만. 위 공통 초점 테두리(input:focus-visible)가 더 세서 따로 끔 */
@@ -6172,6 +6263,20 @@ textarea.qfi {
 }
 #qcNoE[hidden] {
   display: none;
+}
+/* 반복 칸의 꺾쇠: 누르면 고르는 목록이 뜬다는 표시 */
+#qcRp svg {
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin-top: -9px;
+  fill: none;
+  stroke: color-mix(in srgb, var(--ink) 55%, transparent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 /* 날짜 고르는 달력 (js/datepick.js) */
 .dpk {
@@ -6307,4 +6412,84 @@ textarea.qfi {
 }
 .dpf > [aria-expanded] + .fld {
   box-shadow: inset 0 0 0 2px var(--ink);
+}
+/* 여러 날 고르기의 밑줄: 앞·끝은 요일 글자에 맞춤(js/datepick.js dpPut) */
+.dpk > .dpe {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  margin-top: 4px;
+  padding: 0 var(--fr, 24px) 0 var(--fl, 24px);
+  font-size: 13px;
+  color: color-mix(in srgb, var(--ink) 60%, transparent);
+}
+.dpe button {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: right;
+  color: var(--ink);
+}
+/* 고르는 목록 말풍선 (js/quarter.js qcMenu): 해 고르기, 적는 창의 반복 */
+.dpk.menu {
+  width: max-content;
+  padding: 2px 0;
+  border-radius: 12px;
+  overflow: visible;
+}
+.dpk.menu::before {
+  content: '';
+  position: absolute;
+  left: var(--tx);
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  rotate: 45deg;
+  border: solid color-mix(in srgb, var(--ink) 18%, transparent);
+  border-width: 0 0.5px 0.5px 0;
+  border-radius: 0 0 3px;
+  background: var(--paper);
+}
+.dpk.menu.up::before {
+  top: -7px;
+  bottom: auto;
+  border-width: 0.5px 0 0 0.5px;
+  border-radius: 3px 0 0;
+}
+.dpk.menu > div {
+  position: relative;
+  max-height: 192.5px;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.menu button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 35px;
+  padding: 0 40px 0 11.5px;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.menu button[aria-pressed='true'] {
+  font-weight: 700;
+}
+.menu .ln {
+  border-top: 0.5px solid color-mix(in srgb, var(--ink) 15%, transparent);
+}
+.dpk.menu svg {
+  position: absolute;
+  right: 9.5px;
+  top: 50%;
+  width: 15px;
+  height: 15px;
+  margin-top: -7.5px;
+  stroke-width: 2.4;
 }
