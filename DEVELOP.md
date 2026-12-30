@@ -38,12 +38,26 @@
 | 칸 | 모양 |
 | --- | --- |
 | `items` | 일정·할 일 `{ id, type: 'ev'\|'td', date: 'YYYY-MM-DD', start, end, title, cat, done, parent }`. 시각은 0시부터 몇 분인지. `parent`는 딸린 일정의 id. 있을 때만: `star` 중요, `mo` 한달에 표시, `sid` 반복 규칙, `cal` 캘린더에서 가져옴, `row` 일정 안의 줄, `ord` 그날 할 일 순서 |
-| `series` | 반복 규칙 `{ sid, type, title, start, end, cat, star, r: 'd'\|'wd'\|'we'\|'w', from, until, skip: [날짜] }`. 90일치를 `items`로 미리 만들어 둠 |
+| `series` | 반복 규칙 `{ sid, type, title, start, end, cat, star, r: 'd'\|'wd'\|'we'\|'w', from, until, skip: [날짜] }`. 90일치를 `items`로 미리 만들어 둠. 요일을 여러 개 고른 것은 아래 "요일 여러 개 반복" |
 | `inbox` | 덤프 `{ id, title, done }` |
 | `dmemos` · `memos` | 날짜별 메모 · 주간 메모(그 주 월요일 날짜) |
 | `mevs` · `mrng` | 한달에 바로 적은 하루 일정 `{ 날짜: [글] }` · 여러 날 일정 `{ s, e, t }` |
 | `qcal` | 쿼터 캘린더 `{ id, n, s, e, m, r, c }`. `e`는 다음 해여도 됨. `c`(색 번호)는 화면에 안 그리지만 저장은 그대로 |
 | `cats` · `rest` · `sample` · `view` | 분류 · 쉬는 날 `{ 날짜: true }` · 예시인지 · 옛 버전이 쓰던 보던 화면 |
+
+**요일 여러 개 반복** — 새 칸이나 새 값이 없음. 고른 요일마다 `r: 'w'` 규칙을 하나씩 두고 `sid`의 점(`.`) 앞을 같게 해서 묶음.
+
+```
+월·수·금을 2026-12-02(수)에 적으면
+{ sid: 'abc',            r: 'w', from: '2026-12-02', … }   첫 요일
+{ sid: 'abc.2026-12-04', r: 'w', from: '2026-12-04', … }   점 뒤는 그 요일이 시작한 날
+{ sid: 'abc.2026-12-07', r: 'w', from: '2026-12-07', … }
+```
+
+- 요일은 전처럼 `from`의 요일. 그래서 이 묶음을 모르는 옛 버전도 요일마다 따로인 매주 반복으로 그대로 읽고, 이어 만들고, 다시 저장함(옛 버전에서 고치면 그 요일만 바뀜). `r`에 새 값을 넣으면 옛 버전의 `cleanAll`이 규칙을 통째로 버리니 넣지 말 것.
+- 묶음에서 지금 쓰는 요일은 가장 늦게까지 이어지는 규칙들(`srLive`). 뺀 요일은 지우지 않고 `until`을 하루라도 더 일찍 끝냄: 지우면 옛 백업을 합칠 때 되살아남.
+- 고치기는 `itSeries`·`srTurn`(edit.js), 지금 값 읽기는 `repOf`(core.js), 백업 합치기는 `bkApply`의 `mates`(manage.js).
+- 다른 판(앱스토어판 등)으로 옮길 때도 같은 모양으로 저장할 것. 묶음을 모르는 판에서도 기록은 안 사라지고 요일마다 따로 고쳐질 뿐임.
 
 `daytl.slp` — 수면 시간 `{ mode: 'fold'|'off', bed, wake, days: { 날짜: { bed, wake } } }`
 
@@ -71,7 +85,7 @@ python3 tests/golden.py . --check /tmp/before.json
 
 ## 올리기
 
-1. 버전 숫자를 하나 올림. `sw.js`의 `CACHE`와 `index.html`의 `?v=` 열두 곳이 늘 같은 숫자여야 함: `sed -i 's/semsem-v45/semsem-v46/; s/?v=45/?v=46/' sw.js index.html`. 안 올리면 쓰던 기기에서 새 파일과 옛 파일이 섞여 화면이 깨질 수 있음(깃허브 페이지의 파일은 브라우저가 10분 동안 들고 있음).
+1. 버전 숫자를 하나 올림. `sw.js`의 `CACHE`와 `index.html`의 `?v=` 열두 곳이 늘 같은 숫자여야 함: `sed -i 's/semsem-v46/semsem-v47/; s/?v=46/?v=47/' sw.js index.html`. 안 올리면 쓰던 기기에서 새 파일과 옛 파일이 섞여 화면이 깨질 수 있음(깃허브 페이지의 파일은 브라우저가 10분 동안 들고 있음).
 2. 앱 파일을 더하거나 뺐으면 `sw.js`의 `FILES`와 `index.html`도 고침.
 3. 동작을 바꿨으면 FEATURES.md도 고침.
 4. 시험을 모두 통과하면 `main`에 올림. 다음에 앱을 열 때 새 버전이 됨.

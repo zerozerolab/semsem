@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=45">
+<link rel="stylesheet" href="styles.css?v=46">
 </head>
 <body>
 <div class="app">
@@ -61,7 +61,8 @@
   </div>
   <button type="button" class="frow" id="rRow" aria-expanded="false" aria-controls="repW"><span class="k">반복</span><span class="v"><span id="rTx"></span><i aria-hidden="true">›</i></span></button>
   <div class="fpan" id="repW" hidden>
-  <div class="seg rep" id="rep"><button type="button" class="chip" data-r="">안 함</button><button type="button" class="chip" data-r="d">매일</button><button type="button" class="chip" data-r="wd">평일</button><button type="button" class="chip" data-r="we">주말</button><button type="button" class="chip" data-r="w">매주</button></div>
+  <div class="seg rep" id="rep"><button type="button" class="chip" data-r="">안 함</button><button type="button" class="chip" data-r="d">매일</button><button type="button" class="chip" data-r="wd">평일</button><button type="button" class="chip" data-r="we">주말</button><button type="button" class="chip" data-r="w">요일</button></div>
+  <div class="wpop" id="repD" role="group" aria-label="반복할 요일" hidden></div>
   <div class="repTo" id="repToW" hidden><span class="lbl">반복 기간</span><div class="repToR"><div class="seg" id="repEnd"><button type="button" class="chip" data-e="">계속</button><button type="button" class="chip" data-e="d">날짜까지</button></div><input class="fld" type="date" id="fRepTo" aria-label="반복 끝나는 날" hidden></div></div>
   <button type="button" class="lk endrep" id="endRep" hidden>이날부터 반복 끝내기</button>
   </div>
@@ -217,16 +218,16 @@
  <div class="mgsh" style="margin-bottom:16px"><div class="mgr"><label for="slpBed2" id="slpBedL">취침</label><input type="time" id="slpBed2" step="900"></div><div class="mgr" id="slpWakeR"><label for="slpWake2" id="slpWakeL">기상</label><input type="time" id="slpWake2" step="900"></div></div>
  <button type="button" class="btn pri" id="slpSave" style="width:100%;min-height:46px"><span class="m" style="font-size:15px">저장</span></button>
 </dialog>
-<script src="js/i18n.js?v=45"></script>
-<script src="js/core.js?v=45"></script>
-<script src="js/views.js?v=45"></script>
-<script src="js/datepick.js?v=45"></script>
-<script src="js/quarter.js?v=45"></script>
-<script src="js/edit.js?v=45"></script>
-<script src="js/print.js?v=45"></script>
-<script src="js/manage.js?v=45"></script>
-<script src="js/ics.js?v=45"></script>
-<script src="js/calin.js?v=45"></script>
-<script src="js/main.js?v=45"></script>
+<script src="js/i18n.js?v=46"></script>
+<script src="js/core.js?v=46"></script>
+<script src="js/views.js?v=46"></script>
+<script src="js/datepick.js?v=46"></script>
+<script src="js/quarter.js?v=46"></script>
+<script src="js/edit.js?v=46"></script>
+<script src="js/print.js?v=46"></script>
+<script src="js/manage.js?v=46"></script>
+<script src="js/ics.js?v=46"></script>
+<script src="js/calin.js?v=46"></script>
+<script src="js/main.js?v=46"></script>
 </body>
 </html>

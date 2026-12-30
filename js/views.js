@@ -1329,10 +1329,9 @@ function mMovePaint() {
 }
 /* "한달에 표시"한 하루 일정: 날짜만 바꿈(시각·중요 표시·분류 그대로). 세부 할 일·반복은 고치는 창에서 날짜를 바꿔 저장할 때와 같음 */
 const mvIt = mv => (mv.startsWith('i:') ? items.find(i => i.id === mv.slice(2)) : null);
-const mvUntil = it => (it?.sid && series.find(x => x.sid === it.sid)?.until) || '';
+const mvUntil = it => repOf(it).until;
 function mMoveIt(it, date) {
-  const sr = it.sid && series.find(x => x.sid === it.sid),
-    v = { kind: it.type, title: it.title, date, s: it.start, en: it.end, cat: it.cat, parent: it.type === 'td' ? hostAt(date, it.start, it.id) : null, star: !!it.star, mo: !!it.mo, repSel: sr ? sr.r : '', until: mvUntil(it) };
+  const v = { kind: it.type, title: it.title, date, s: it.start, en: it.end, cat: it.cat, parent: it.type === 'td' ? hostAt(date, it.start, it.id) : null, star: !!it.star, mo: !!it.mo, ...repOf(it) };
   itChange(it, v);
   itSeries(it, v);
 }

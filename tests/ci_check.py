@@ -3491,6 +3491,300 @@ def t_update(b, url):
     shutil.rmtree(tmp)
 
 
+# ---------- 반복: 요일 여러 개 고르기 ----------
+def t_weekdays(b, url):
+    print('[반복: 요일 여러 개 고르기]')
+    from datetime import date, timedelta
+    END90 = '2027-02-27'  # 오늘(2026-11-29 일요일)부터 90일
+
+    def new(a, day, keys=(), title='수영', until=None, typ='td'):
+        """추가 창에서 요일을 누르고 요일(1 = 월 … 0 = 일)을 차례로 누른 뒤 저장"""
+        a.ev(f"openSheet(null,{{type:'{typ}',date:'{day}',start:600,end:660,cat:'c1',parent:null}})")
+        a.pg.fill('#fT', title)
+        a.pg.click('#rRow')
+        a.pg.click('#rep [data-r="w"]')
+        for k in keys:
+            a.pg.click(f'#repD [data-w="{k}"]')
+        if until:
+            a.ev(f"setRepEnd('d');$('fRepTo').value='{until}'")
+        save(a)
+
+    def save(a):
+        a.pg.click('#form .pri')
+        a.pg.wait_for_timeout(150)
+
+    def edit(a, day, *js, title=None):
+        """그날 것을 열어 js를 차례로 돌리고 저장"""
+        a.ev(f"openSheet(items.find(i=>i.date==='{day}'&&i.sid{f'&&i.title==={json.dumps(title)}' if title else ''}))")
+        for j in js:
+            a.ev(j)
+        save(a)
+
+    def days(a, **k):
+        return sorted(i['date'] for i in a.saved()['items'] if i.get('sid') and all(i.get(x) == v for x, v in k.items()))
+
+    def every(wd, lo, hi=END90):
+        """lo부터 hi까지 그 요일(월 = 0 … 일 = 6)인 날"""
+        n = (date.fromisoformat(hi) - date.fromisoformat(lo)).days
+        return [str(d) for d in (date.fromisoformat(lo) + timedelta(x) for x in range(n + 1)) if d.weekday() in wd]
+    tap = lambda *w: ';'.join(f"document.querySelector('#repD [data-w=\"{x}\"]').click()" for x in w)
+    on = "[...document.querySelectorAll('#repD [aria-pressed=true]')].map(b=>b.textContent).join('')"
+
+    # 화면
+    a = App(b, url)
+    a.ev(f"openSheet(null,{{type:'td',date:'2026-12-02',start:600,end:600,cat:'c1',parent:null}})")
+    a.pg.click('#rRow')
+    up = "!$('repD').hidden"
+    w = '#rep [data-r="w"]'
+    val = "getComputedStyle($('rTx')).visibility"
+    r = [a.ev(up)]
+    a.pg.click(w)
+    r += [a.ev(up), a.ev("$('repD').textContent"), a.ev(on), a.ev("$('rTx').textContent")]
+    check('요일을 누르면 말풍선이 뜨고, 처음에는 고른 날짜의 요일만 켜짐', r == [False, True, '월화수목금토일', '수', '매주 수'], str(r))
+    fd = lambda d: a.ev(f"$('fD').value='{d}';$('fD').dispatchEvent(new Event('change'));{on}")
+    r = [fd('2026-12-04')]
+    h = a.ev("$('sheet').offsetHeight")
+    a.pg.click('#repD [data-w="1"]')
+    r += [a.ev(on), a.ev("$('rTx').textContent"), fd('2026-12-05')]
+    check('요일을 직접 누르기 전에는 날짜를 따라가고, 누른 뒤에는 그대로', r == ['금', '월금', '매주 월·금', '월금'], str(r))
+    a.pg.click('#repD [data-w="1"]')
+    a.pg.click('#repD [data-w="5"]')
+    check('여러 번 눌러도 떠 있고 창 높이가 그대로, 마지막 남은 요일은 안 꺼짐', a.ev(on) == '금' and a.ev(up) and h == a.ev("$('sheet').offsetHeight"), a.ev(on))
+    r = [a.ev(val)]
+    a.pg.click('#shT')
+    r += [a.ev(up), a.ev(val), a.ev("$('rTx').textContent"), h == a.ev("$('sheet').offsetHeight")]
+    a.pg.click(w)
+    r += [a.ev(up)]
+    a.pg.click(w)
+    r += [a.ev(up)]
+    check('밖을 누르면 닫히고 반복 줄에 고른 요일이 바로 보임, 이미 요일이어도 다시 누르면 뜸', r == ['hidden', False, 'visible', '매주 금', True, True, False], str(r))
+    r = []
+    for do in (lambda: a.pg.mouse.click(200, 5), lambda: a.pg.keyboard.press('Escape'), lambda: a.pg.click('#fT')):
+        a.pg.click(w)
+        r.append(a.ev(up))
+        do()
+        a.pg.wait_for_timeout(100)
+        r += [a.ev(up), a.ev("$('sheet').open")]
+    check('창 밖·esc·적는 칸을 누르면 말풍선만 닫힘', r == [True, False, True] * 3, str(r))
+    a.pg.click(w)
+    a.pg.click('#rep [data-r="d"]')
+    r = [a.ev(up), a.ev("$('rTx').textContent")]
+    a.pg.click(w)
+    check('다른 반복을 누르면 닫히고, 돌아와도 고른 요일 그대로', r + [a.ev(up), a.ev(on)] == [False, '매일', True, '금'], str(r))
+    a.ev('closeSheet()')
+    a.pg.wait_for_timeout(150)
+    a.ev(f"openSheet(null,{{type:'td',date:'2026-12-02',start:600,end:600,cat:'c1',parent:null}})")
+    check('창을 닫았다 열면 말풍선은 닫혀 있고 처음 상태', a.ev(f"[{up},$('rTx').textContent,$('form').classList.contains('rpop')]") == [False, '안 함', False] and not a.errs, str(a.errs))
+    a.close()
+    BOX = """(()=>{const g=e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]},t=e=>{const r=document.createRange();r.selectNodeContents(e);return g(r)};
+ const D=$('repD'),w=$('rep').querySelector('[data-r=w]'),L=[...D.children];
+ return {d:g(D),w:g(w),k:t($('rRow').querySelector('.k')),v:g($('rRow')),f:g($('rep').firstElementChild),to:g($('repToW').querySelector('.lbl')),tail:D.getBoundingClientRect().left+parseFloat(getComputedStyle(D,'::before').left)+.5,
+  c:L.map(e=>[g(e.firstChild),t(e.firstChild)]),ov:$('sheet').scrollWidth-$('sheet').clientWidth,t:$('rTx').textContent}})()"""
+    for lang, W, name, t in [('ko', 393, '요일', '매주 월·수·금'), ('en', 393, 'Days', 'Weekly Mon, Wed, Fri'), ('ja', 375, '曜日', '毎週 月・水・金'), ('ko', 320, '요일', '매주 월·수·금'), ('en', 320, 'Days', 'Weekly Mon, Wed, Fri')]:
+        ctx = b.new_context(viewport={'width': W, 'height': 700}, locale='ko-KR', timezone_id='Asia/Seoul')
+        a = App(b, url, ctx=ctx, before=f"localStorage.setItem('semsem.lang','{lang}');")
+        a.ev("openSheet(null,{type:'td',date:'2026-11-30',start:600,end:600,cat:'c1',parent:null})")
+        a.pg.wait_for_timeout(300)
+        a.pg.click('#rRow')
+        a.pg.click(w)
+        a.ev(tap(3, 5))
+        a.pg.wait_for_timeout(300)
+        q = a.ev(BOX)
+        d, c = q['d'], q['c']
+        step = [c[i + 1][0][0] - c[i][0][0] for i in range(6)]
+        mid = lambda r: ((r[0] + r[2]) / 2, (r[1] + r[3]) / 2)
+        ok = {'이름': a.ev(f"document.querySelector('{w}').textContent") == name and q['t'] == t,
+              '칸 사이': max(step) - min(step) < .1 and min(step) >= c[0][0][2] - c[0][0][0] + 1.9 and c[0][0][2] - c[0][0][0] >= 31,
+              '글자 가운데': all(abs(mid(x)[0] - mid(y)[0]) < .5 for x, y in c),
+              '원 둘레': abs((c[0][0][1] - d[1]) - (d[3] - c[0][0][3])) < .6 and abs((c[0][0][0] - d[0]) - (d[2] - c[6][0][2])) < .6,
+              '오른쪽 끝': abs(d[2] - q['v'][2]) < .1, '꼬리': abs(q['tail'] - mid(q['w'])[0]) < .6 and d[0] + 14 < q['tail'] < d[2] - 14,
+              '안 가림': (d[0] >= q['k'][2] + 6 and d[3] < q['f'][1] + 8 if d[1] < q['w'][1] else d[1] >= q['w'][3] and d[0] >= 0), '안 넘침': q['ov'] <= 0 and d[2] <= W}
+        check(f'{lang} {W}: 말풍선 칸·글자·꼬리·끝이 맞고 줄 이름과 다른 반복을 안 가림', all(ok.values()) and not a.errs, f'{[k for k, v in ok.items() if not v]} {q}')
+        a.close()
+    # 자판이 떠 있을 때
+    ctx = b.new_context(viewport={'width': 393, 'height': 723}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+    a = App(b, url, ctx=ctx)
+    a.ev(f"openSheet(null,{{type:'ev',date:'2026-12-02',start:600,end:660,cat:'c1',parent:null}});openPan('repW',true)")
+    a.pg.wait_for_timeout(400)
+    a.ev("Object.defineProperty(visualViewport,'height',{get:()=>innerHeight-301});visualViewport.dispatchEvent(new Event('resize'))")
+    a.pg.tap('#fT')
+    a.pg.wait_for_timeout(600)
+    a.pg.locator(w).scroll_into_view_if_needed()
+    a.ev(f"document.querySelector('{w}').scrollIntoView({{block:'nearest'}});document.querySelector('{w}').click()")
+    a.pg.wait_for_timeout(250)
+    r = a.ev("(()=>{const d=$('repD').getBoundingClientRect(),s=$('sheet').getBoundingClientRect();return [d.top-s.top,innerHeight-301-d.bottom,$('sheet').className]})()")
+    check('자판이 떠 있어도 말풍선이 창 안, 자판 위에 보임', r[0] >= 0 and r[1] >= 0 and 'kbup' in r[2] and not a.errs, f'{r} {a.errs}')
+    a.close()
+
+    # 새로 적기
+    a = App(b, url)
+    new(a, '2026-12-02', (1, 5))  # 수요일에 월·금을 더함
+    s = a.saved()
+    want = every({0, 2, 4}, '2026-12-02')
+    check('월·수·금: 고른 요일마다 만들어짐', days(a) == want, f'{len(days(a))} {len(want)}')
+    check('저장 모양은 전과 같은 매주 반복 세 개(같은 묶음)', [(x['r'], x['from']) for x in s['series']] == [('w', '2026-12-02'), ('w', '2026-12-04'), ('w', '2026-12-07')]
+          and len({x['sid'].split('.')[0] for x in s['series']}) == 1 and all(set(x) <= {'sid', 'type', 'title', 'start', 'end', 'cat', 'star', 'r', 'from', 'skip', 'until'} for x in s['series']), str(s['series']))
+    a.pg.reload()
+    a.pg.wait_for_timeout(300)
+    check('다시 열어도 그대로(더 안 생김)', days(a) == want and a.saved()['series'] == s['series'] and not a.errs)
+    a.ev("openSheet(items.find(i=>i.date==='2026-12-11'))")
+    check('고치는 창에 고른 요일이 보임', a.ev(f"[$('rTx').textContent,{on}]") == ['매주 월·수·금', '월수금'])
+    a.ev('closeSheet()')
+    # 고치기: 이름·시각은 그날 뒤 모든 요일에
+    edit(a, '2026-12-09', "$('fT').value='저녁 수영';setT('fS',1140)")
+    r = [days(a, title='수영'), days(a, title='저녁 수영', start=1140)]
+    check('이름·시각을 고치면 그날부터 모든 요일이 바뀌고 지난 날은 그대로', r == [every({0, 2, 4}, '2026-12-02', '2026-12-08'), every({0, 2, 4}, '2026-12-09')], str([len(x) for x in r]))
+    # 하루 지우기·옮기기
+    a.ev("openSheet(items.find(i=>i.date==='2026-12-14'));$('del').click();$('del').click()")
+    edit(a, '2026-12-18', "$('fD').value='2026-12-19'")
+    a.pg.reload()
+    a.pg.wait_for_timeout(300)
+    want = sorted(set(every({0, 2, 4}, '2026-12-02')) - {'2026-12-14', '2026-12-18'} | {'2026-12-19'})
+    check('하루만 지우거나 옮기면 그날만 바뀌고 다시 안 생김', days(a) == want, str(sorted(set(days(a)) ^ set(want))))
+    # 요일 빼기·더하기
+    ids = lambda: {i['id'] for i in a.saved()['items'] if i.get('sid') and i['date'] > '2026-12-21' and date.fromisoformat(i['date']).weekday() in (0, 4)}
+    was = ids()
+    edit(a, '2026-12-21', tap(3, 4))  # 수를 빼고 목을 더함
+    want = [d for d in want if d <= '2026-12-21'] + every({0, 3, 4}, '2026-12-22')
+    a.pg.reload()
+    a.pg.wait_for_timeout(300)
+    check('요일을 빼고 더하면 그날 뒤로만 바뀌고, 그대로 둔 요일은 안 건드림', days(a) == want and ids() == was, str(sorted(set(days(a)) ^ set(want))))
+    a.ev("openSheet(items.find(i=>i.date==='2026-12-09'))")
+    check('지난 날을 열어도 지금 쓰는 요일이 보임', a.ev(on) == '월목금', a.ev(on))
+    a.ev('closeSheet()')
+    # 매일로, 다시 요일로
+    edit(a, '2026-12-28', "setRep('d')")
+    w2 = [d for d in want if d <= '2026-12-28'] + every(range(7), '2026-12-29')
+    r = days(a) == w2
+    edit(a, '2027-01-05', f"setRep('w');{tap(6)}")  # 화요일에 연 매일에서 요일을 누르면 화만 켜지고, 토를 더함
+    want = [d for d in w2 if d <= '2027-01-05'] + every({1, 5}, '2027-01-06')
+    check('요일 → 매일 → 다른 요일로 바꿔도 빈 날 없이 하나씩만', r and days(a) == want and not a.errs, f'{r} {sorted(set(days(a)) ^ set(want))}')
+    a.close()
+    # 끝나는 날과 끝내기
+    a = App(b, url)
+    new(a, '2026-11-30', (4,), until='2026-12-17')
+    r = [days(a), {x.get('until') for x in a.saved()['series']}]
+    check('반복 기간은 모든 요일에', r == [every({0, 3}, '2026-11-30', '2026-12-17'), {'2026-12-17'}], str(r))
+    edit(a, '2026-12-03', "setRepEnd('')")
+    r = [days(a) == every({0, 3}, '2026-11-30'), {x.get('until') for x in a.saved()['series']}]
+    edit(a, '2026-12-07', "setRepEnd('d');$('fRepTo').value='2026-12-10'")
+    check('기간을 늘리고 줄이는 것도 모든 요일에', r == [True, {None}] and days(a) == every({0, 3}, '2026-11-30', '2026-12-10'), str(r))
+    a.ev("openSheet(items.find(i=>i.date==='2026-12-07'));$('endRep').click();$('endRep').click()")
+    a.pg.reload()
+    a.pg.wait_for_timeout(300)
+    check('이날부터 반복 끝내기는 모든 요일을 끝냄', days(a) == ['2026-11-30', '2026-12-03'], str(days(a)))
+    a.close()
+    a = App(b, url)
+    new(a, '2026-11-30', (3,))
+    edit(a, '2026-12-02', "setRep('')")
+    a.pg.reload()
+    a.pg.wait_for_timeout(300)
+    check('반복을 안 함으로 바꾸면 모든 요일이 그날까지만', days(a) == ['2026-11-30', '2026-12-02'], str(days(a)))
+    # 규칙을 바꾼 날보다 앞날에서 끝냈다가 다시 이어 가도, 앞날에서 요일을 또 바꿔도 겹치거나 비지 않음
+    new(a, '2026-12-01', (4,), title='책')  # 화·목
+    edit(a, '2026-12-22', tap(4, 6), title='책')  # 화·토
+    a.ev("openSheet(items.find(i=>i.title==='책'&&i.date==='2026-12-15'));$('endRep').click();$('endRep').click()")
+    r = [days(a, title='책') == every({1, 3}, '2026-12-01', '2026-12-14')]
+    edit(a, '2026-12-08', "setRepEnd('')", title='책')
+    r += [days(a, title='책') == sorted(every({1, 3}, '2026-12-01', '2026-12-14') + every({1}, '2026-12-15') + every({5}, '2026-12-22'))]
+    edit(a, '2026-12-10', tap(3), title='책')
+    r += [days(a, title='책') == sorted(every({1, 3}, '2026-12-01', '2026-12-10') + every({1, 2, 5}, '2026-12-11'))]
+    check('규칙을 바꾼 날보다 앞날에서 끝내거나 또 바꿔도 겹치거나 비지 않음', all(r), f"{r} {days(a, title='책')[:9]}")
+    # 고른 날짜의 요일이 없을 때
+    new(a, '2026-12-05', (1, 3, 6), title='산책')  # 토요일을 끄고 월·수만
+    r = days(a, title='산책')
+    a.pg.reload()
+    a.pg.wait_for_timeout(300)
+    check('고른 날짜의 요일을 끄면 그날 것은 적은 대로 남고, 고른 요일로 되풀이', r == ['2026-12-05'] + every({0, 2}, '2026-12-06') and days(a, title='산책') == r and [x['from'] for x in a.saved()['series'] if x['title'] == '산책'] == ['2026-12-07', '2026-12-09'], str(r[:4]))
+    edit(a, '2026-12-05', "$('fT').value='긴 산책'", title='산책')
+    check('그날 것을 고쳐도 뒤 요일이 같이 바뀜', days(a, title='긴 산책') == r and not a.errs, f"{len(days(a, title='긴 산책'))} {a.errs}")
+    a.close()
+
+    # 전에 적은 반복
+    olds = [{'sid': f'o{r}', 'type': 'td', 'title': r, 'start': 600 + n, 'end': 600 + n, 'cat': 'c1', 'star': False, 'r': r, 'from': '2026-11-10', 'skip': ['2026-12-01']} for n, r in enumerate(['d', 'wd', 'we', 'w'])]
+    a = App(b, url, {'items': [], 'series': olds})
+    skip = lambda L: [d for d in L if d != '2026-12-01']
+    r = [days(a, title=t) == skip(every(w, '2026-11-10')) for t, w in [('d', range(7)), ('wd', range(5)), ('we', (5, 6)), ('w', (1,))]]
+    check('전에 적은 매일·평일·주말·매주는 규칙도 날짜도 그대로', all(r) and a.saved()['series'] == olds, str(r))
+    a.ev("openSheet(items.find(i=>i.title==='w'))")
+    r = [a.ev("$('rTx').textContent")]
+    a.ev("$('form').requestSubmit()")
+    a.pg.wait_for_timeout(150)
+    check('전에 적은 매주를 열어 그냥 저장하면 아무것도 안 바뀜', r == ['매주 화'] and a.saved()['series'] == olds, str(r))
+    edit(a, '2026-12-08', tap(5), title='w')
+    check('전에 적은 매주에 요일을 더함', days(a, title='w') == sorted(skip(every({1}, '2026-11-10')) + every({4}, '2026-12-09')), str(len(days(a, title='w'))))
+    # 매일 → 요일: 이미 한 날은 남고, 그날에 또 안 생김
+    a.ev("items.find(i=>i.title==='d'&&i.date==='2026-12-16').done=true;items.find(i=>i.title==='d'&&i.date==='2026-12-17').done=true;save()")
+    edit(a, '2026-12-10', f"setRep('w');{tap(3, 4)}", title='d')  # 목요일에 수를 더하고 목을 끔
+    a.pg.reload()
+    a.pg.wait_for_timeout(300)
+    want = skip(every(range(7), '2026-11-10', '2026-12-10')) + sorted(every({2}, '2026-12-11') + ['2026-12-17'])
+    check('매일을 요일로 바꾸면 이미 한 날은 하나씩 남고 겹쳐 생기지 않음', days(a, title='d') == want and not a.errs, f"{sorted(set(days(a, title='d')) ^ set(want))} {len(days(a, title='d'))} {len(want)} {a.errs}")
+    a.close()
+
+    # 백업 왕복·합치기
+    a = App(b, url)
+    new(a, '2026-11-30', (3,), typ='ev', title='요가')
+    s0 = a.saved()
+    bk = {'app': 'daytl', 'v': 1, **s0}
+    edit(a, '2026-12-02', tap(3))  # 수요일을 뺌
+    cut = days(a)
+    s1 = a.saved()
+
+    def bring(a, data, how='#bkMerge'):
+        a.open_backup()
+        a.load_file(tmpjson(data))
+        a.pg.click(how)
+        if how == '#bkReplace':
+            a.pg.click(how)
+        a.pg.wait_for_timeout(150)
+        a.pg.reload()
+        a.pg.wait_for_timeout(300)
+    bring(a, bk)
+    check('여기서 뺀 요일은 옛 백업을 합쳐도 안 돌아옴', days(a) == cut and cut == ['2026-11-30', '2026-12-02'] + every({0}, '2026-12-03') and a.saved()['series'] == s1['series'], str(sorted(set(days(a)) ^ set(cut))))
+    bring(a, bk, '#bkReplace')
+    check('바꾸기는 백업의 요일 그대로', days(a) == every({0, 2}, '2026-11-30') and a.saved()['series'] == s0['series'] and not a.errs)
+    a.close()
+    a = App(b, url)
+    bring(a, bk)
+    check('빈 기기에 합쳐도 요일 그대로', days(a) == every({0, 2}, '2026-11-30') and a.saved()['series'] == s0['series'])
+    a.close()
+    # 백업에만 요일이 더 있음: 지금 기기의 요일을 따름. 체크한 것은 가져옴
+    one = {**s0, 'series': s0['series'][:1], 'items': [{**i, 'id': 'm' + i['id']} for i in s0['items'] if i['sid'] == s0['series'][0]['sid']]}
+    done = {**bk, 'items': [{**i, 'done': i['date'] == '2026-12-09'} for i in s0['items']]}
+    for t, mine, want in [('매주 월', one, every({0}, '2026-11-30') + ['2026-12-09']),
+                          ('매일', {**one, 'series': [{**one['series'][0], 'r': 'd'}]}, every(range(7), '2026-11-30'))]:
+        a = App(b, url, mine)
+        bring(a, done)
+        check(f'지금 기기는 {t}, 백업에는 월·수: 지금 기기를 따르고 겹치지 않음', days(a) == sorted(want) and len(a.saved()['series']) == 1 and not a.errs, f'{sorted(set(days(a)) ^ set(want))} {len(days(a))} {len(want)}')
+        a.close()
+
+    # 여러 탭
+    x = App(b, url)
+    y = App(b, url, ctx=x.ctx)
+    new(x, '2026-11-30', (3, 5))
+    y.pg.wait_for_timeout(500)
+    edit(y, '2026-12-04', "$('fT').value='탭 수영'", tap(5))
+    x.pg.wait_for_timeout(700)
+    want = every({0, 2}, '2026-11-30') + ['2026-12-04']
+    x.ev('save()')
+    r = [days(x) == sorted(want), x.ev('items.filter(i=>i.sid).length') == len(want), len(days(y, title='탭 수영')) == len(every({0, 2}, '2026-12-05')) + 1]
+    check('한 탭에서 요일을 바꾸면 다른 탭도 같아지고, 저장해도 안 돌아옴', all(r) and not x.errs and not y.errs, f'{r} {x.errs} {y.errs}')
+    x.ctx.close()
+
+    # 한달·주간에서 끌어 옮기기가 쓰는 길: 그날만 옮겨지고 요일은 그대로
+    a = App(b, url)
+    new(a, '2026-11-30', (4,), typ='ev', title='요가')
+    s0 = a.saved()['series']
+    a.ev("mMoveIt(items.find(i=>i.date==='2026-12-10'),'2026-12-12');save()")
+    s1 = a.saved()['series']
+    check('끌어 옮기면 그날만 옮겨지고 고른 요일은 그대로', days(a) == sorted(set(every({0, 3}, '2026-11-30')) - {'2026-12-10'} | {'2026-12-12'}) and [{**x, 'skip': []} for x in s1] == s0 and sum((x['skip'] for x in s1), []) == ['2026-12-10'], str(s1))
+    a.views()
+    bad = a.receipts()
+    check('네 화면과 모든 영수증 오류 없음', not bad and not a.errs, f'{bad} {a.errs}')
+    a.close()
+
+
 def main():
     file_checks()
     srv, url = serve()
@@ -3499,7 +3793,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_month_height, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_month_height, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays]:
             try:
                 t(b, url)
             except Exception as e:

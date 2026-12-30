@@ -58,9 +58,9 @@ function setKind(k) {
    반복 줄을 누르면 반복 고르기가, 세부 할 일 줄을 누르면 세부 할 일 목록이 그 밑에 열림. 할 일일 때는 한달에 표시·세부 할 일 줄 없음 */
 function updMore() {
   if (!$('rTx')) return;
-  const rb = $('rep').querySelector(`.chip[data-r="${repSel}"]`),
+  const rb = repSel === 'w' ? _t('매주') + ' ' + WKO.filter(d => repDays.includes(d)).map(d => WDS[d]).join(_t('·|요일 사이')) : $('rep').querySelector(`.chip[data-r="${repSel}"]`).textContent,
     u = repSel && repEnd && $('fRepTo').value;
-  $('rTx').textContent = repSel ? (rb ? rb.textContent : '') + (u ? ' · ' + _t('{0}까지', D_.md(+u.slice(5, 7) - 1, +u.slice(8))) : '') : _t('안 함');
+  $('rTx').textContent = repSel ? rb + (u ? ' · ' + _t('{0}까지', D_.md(+u.slice(5, 7) - 1, +u.slice(8))) : '') : _t('안 함');
   const ev = kind === 'ev',
     n = (editId ? items.filter(i => i.type === 'td' && i.parent === editId) : draftSubs).length;
   $('sRow').hidden = !ev;
@@ -158,10 +158,13 @@ function openSheet(it, p) {
   $('fD').value = p.date;
   setT('fS', p.start);
   setT('fE', p.end);
-  const sr0 = it && it.sid && series.find(x => x.sid === it.sid);
-  setRep(sr0 ? sr0.r : '');
-  $('fRepTo').value = (sr0 && sr0.until) || '';
-  setRepEnd(sr0 && sr0.until ? 'd' : '');
+  const sr0 = srOf(it),
+    r0 = repOf(it);
+  repDays = r0.repDays;
+  repOwn = repDays.length > 0;
+  setRep(r0.repSel);
+  $('fRepTo').value = r0.until;
+  setRepEnd(r0.until ? 'd' : '');
   $('endRep').hidden = !sr0;
   $('endRep').dataset.a = '';
   $('endRep').textContent = _t('이날부터 반복 끝내기');
@@ -176,13 +179,75 @@ function openSheet(it, p) {
 }
 const closeSheet = () => $('sheet').close();
 let repSel = '';
+/* 되풀이할 요일(0 = 일). 요일을 직접 누르기 전에는 고른 날짜의 요일을 따라감(repOwn: 직접 골랐거나 이미 있는 반복) */
+const WKO = [1, 2, 3, 4, 5, 6, 0];
+let repDays = [],
+  repOwn = false;
+$('repD').innerHTML = WKO.map(d => `<button type="button" data-w="${d}"><b>${WDS[d]}</b></button>`).join('');
+const setDays = L => {
+  repDays = repOwn ? L : [wdOf($('fD').value || sel)];
+  [...$('repD').children].forEach(b => b.setAttribute('aria-pressed', repDays.includes(+b.dataset.w)));
+  updMore();
+};
+$('repD').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const d = +b.dataset.w,
+    L = repDays.includes(d) ? repDays.filter(x => x !== d) : [...repDays, d];
+  if (!L.length) return; /* 하나는 남김. 반복을 끄는 것은 안 함 */
+  repOwn = true;
+  setDays(L);
+});
+/* 요일 고르는 말풍선: "요일" 바로 위, 반복 줄 자리에 뜸(밑이면 반복 기간과 자판에 가림). 오른쪽 끝은 다른 줄과 같고 줄 이름은 안 가림.
+   화면이 좁아 "요일"이 둘째 줄로 내려갔으면 첫 줄을 안 가리게 밑에 뜸 */
+const repW1 = $('rep').querySelector('[data-r="w"]');
+function repPut() {
+  if ($('repD').hidden) return;
+  const p = $('repW').getBoundingClientRect(),
+    b = repW1.getBoundingClientRect(),
+    dn = b.top >= $('rep').firstElementChild.getBoundingClientRect().bottom,
+    w = dn ? p.width : Math.min(316, p.right - $('rRow').querySelector('.k').getBoundingClientRect().right - 10),
+    x = p.width - w,
+    s = $('repD').style;
+  $('repD').classList.toggle('dn', dn);
+  $('form').classList.toggle('rpop', !dn);
+  s.width = `${w}px`;
+  s.left = `${x}px`;
+  s.top = `${dn ? b.bottom - p.top + 9 : b.top - p.top - 58}px`;
+  s.setProperty('--tx', `${b.left + b.width / 2 - p.left - x}px`);
+}
+const repPop = o => {
+  $('repD').hidden = !o;
+  repW1.setAttribute('aria-expanded', o);
+  if (o) repPut();
+  else $('form').classList.remove('rpop');
+};
+addEventListener('resize', repPut);
+/* 말풍선 밖을 누르면 닫음. 누른 것은 그대로 됨(저장도 한 번에). 창 밖을 눌렀을 때만 말풍선만 닫고 창은 둠 */
+document.addEventListener(
+  'click',
+  e => {
+    if ($('repD').hidden || $('repD').contains(e.target) || e.target === repW1) return;
+    repPop(false);
+    if (e.target === $('sheet')) e.stopPropagation();
+  },
+  true
+);
+$('sheet').addEventListener('focusin', e => e.target.matches('input') && repPop(false));
+$('sheet').addEventListener('cancel', e => {
+  if ($('repD').hidden) return;
+  e.preventDefault();
+  repPop(false);
+});
+$('sheet').addEventListener('close', () => repPop(false));
+$('fD').addEventListener('change', () => setDays(repDays));
 const setRep = r => {
   repSel = r;
   $('rep')
     .querySelectorAll('.chip')
     .forEach(b => b.setAttribute('aria-pressed', b.dataset.r === r));
   $('repToW').hidden = !r;
-  updMore();
+  setDays(repDays);
 };
 /* 반복 기간: 계속 또는 고른 날짜까지 */
 let repEnd = '';
@@ -202,7 +267,9 @@ $('repEnd').addEventListener('click', e => {
 });
 $('rep').addEventListener('click', e => {
   const b = e.target.closest('.chip');
-  if (b) setRep(b.dataset.r);
+  if (!b) return;
+  setRep(b.dataset.r);
+  repPop(b === repW1 && $('repD').hidden);
 });
 $('endRep').onclick = e => {
   const b = e.currentTarget;
@@ -213,9 +280,9 @@ $('endRep').onclick = e => {
   }
   const it = items.find(i => i.id === editId);
   if (!it) return;
-  const sr = series.find(x => x.sid === it.sid);
-  if (sr) sr.until = addD(it.date, -1);
-  items = items.filter(i => !(i.sid === it.sid && i.date >= it.date));
+  const mate = x => x.sid && srKey(x.sid) === srKey(it.sid);
+  srStopAll(it.sid, addD(it.date, -1));
+  items = items.filter(i => !(mate(i) && i.date >= it.date));
   save();
   render();
   closeSheet();
@@ -270,47 +337,112 @@ function itChange(it0, { kind, title, date, s, en, cat, parent, star, mo }) {
       }
     });
 }
+/* 규칙을 그날까지로 끝냄. 이미 더 일찍 끝났으면 그대로 */
+const srStop = (x, d) => {
+  if (!x.until || x.until > d) x.until = d;
+};
+/* 묶음 전체를 d까지로 끝냄. 전에 뺀 요일은 하루 더 일찍: 지금 쓰는 요일(srLive)과 섞이지 않게 */
+const srStopAll = (sid, d) => {
+  const L = srLive(sid);
+  series.filter(x => srKey(x.sid) === srKey(sid)).forEach(x => srStop(x, L.includes(x) ? d : addD(d, -1)));
+};
+/* date부터(date 포함) 그 요일이 처음 오는 날 */
+const wdFrom = (date, w) => addD(date, (w - wdOf(date) + 7) % 7);
+/* 규칙을 date부터 바꿈: 뒤에 만들어 둔 날은 지우고(이미 한 것은 남김) 새 규칙으로 다시 만들게 함. 새로 쓰는 규칙들을 돌려줌.
+   매주의 요일만 더하고 뺄 때 그대로 둔 요일은 건드리지 않음 */
+function srTurn(sr, { kind, title, date, s, en, cat, star, repSel, repDays }) {
+  const key = srKey(sr.sid),
+    G = series.filter(x => srKey(x.sid) === key),
+    keep = repSel === 'w' ? srLive(sr.sid).filter(x => x.r === 'w' && repDays.includes(wdOf(x.from))) : [],
+    on = [...keep],
+    has = w => on.some(x => wdOf(x.from) === w),
+    fresh = [];
+  /* 그대로 두는 요일이라도 date보다 뒤에 시작했으면 date 다음부터로 당김. 그 사이에 전 규칙으로 만들어 둔 다른 요일은 지움 */
+  keep.forEach(x => {
+    const w = wdOf(x.from),
+      from = wdFrom(addD(date, 1), w);
+    if (x.from <= from) return;
+    items = items.filter(i => !(i.sid === x.sid && i.date > date && i.date < x.from && !i.done && wdOf(i.date) !== w));
+    x.from = from;
+    fresh.push(x);
+  });
+  if (repSel !== 'w' || (sr.r !== 'w' && repDays.includes(wdOf(date)) && !has(wdOf(date)))) {
+    Object.assign(sr, { r: repSel, from: date });
+    on.push(sr);
+    fresh.push(sr);
+  }
+  G.forEach(x => on.includes(x) || srStop(x, addD(date, -1)));
+  const kept = new Set(keep.map(x => x.sid));
+  items = items.filter(i => !(i.sid && srKey(i.sid) === key && !kept.has(i.sid) && i.date > date && !i.done));
+  /* 새로 시작하는 요일. date에는 고치고 있는 것이 이미 있으니 그다음부터 */
+  if (repSel === 'w')
+    repDays
+      .filter(w => !has(w))
+      .forEach(w => {
+        const from = wdFrom(addD(date, 1), w),
+          sid = key + '.' + from;
+        let x = G.find(q => q.sid === sid);
+        if (!x) series.push((x = { sid, type: kind, title, start: s, end: en, cat, star, r: 'w', from, skip: [] }));
+        Object.assign(x, { r: 'w', from }); /* 끝나 있던 것을 다시 쓸 때 */
+        on.push(x);
+        fresh.push(x);
+      });
+  /* 묶음의 다른 요일이 이미 차지했거나 지운 날에는 또 만들지 않음 */
+  fresh.forEach(x => {
+    const no = [
+      ...items.filter(i => i.sid && i.sid !== x.sid && srKey(i.sid) === key).map(i => i.date),
+      ...G.filter(q => q !== x).flatMap(q => q.skip || [])
+    ].filter(d => d > date && repOk(x.r, d, x.from));
+    if (no.length) x.skip = [...new Set([...(x.skip || []), ...no])].sort();
+  });
+  return on;
+}
 /* 바꾼(또는 새로 적은) 것의 반복 규칙을 맞추고 모자란 날을 만듦 */
-function itSeries(it0, { kind, title, date, s, en, cat, star, repSel, until }) {
-  const sr = it0.sid && series.find(x => x.sid === it0.sid);
+function itSeries(it0, v) {
+  const { kind, title, date, s, en, cat, star, repSel, repDays, until } = v,
+    sr = srOf(it0);
   if (sr) {
+    const mate = i => i.sid && srKey(i.sid) === srKey(sr.sid);
     if (!repSel) {
-      sr.until = date;
-      items = items.filter(i => !(i.sid === sr.sid && i.date > date));
+      srStopAll(sr.sid, date);
+      items = items.filter(i => !(mate(i) && i.date > date));
     } else {
-      const ruleCh = repSel !== sr.r;
-      Object.assign(sr, { type: kind, title, start: s, end: en, star, r: repSel });
-      if (ruleCh) {
-        items = items.filter(i => !(i.sid === sr.sid && i.date > date && !i.done));
-        sr.from = date;
-      }
+      const old = repOf(it0),
+        same = repSel === old.repSel && (repSel !== 'w' || eqJ([...repDays].sort(), [...old.repDays].sort())),
+        on = same ? srLive(sr.sid) : srTurn(sr, v);
+      series.filter(mate).forEach(x => {
+        if (!on.includes(x)) return until && srStop(x, addD(until, -1)); /* 전에 뺀 요일도 새 기간을 안 넘게 */
+        Object.assign(x, { type: kind, title, start: s, end: en, star });
+        if (until) x.until = until;
+        else delete x.until;
+      });
       items.forEach(i => {
-        if (i.sid === sr.sid && i.date > date) {
+        if (mate(i) && i.date > date) {
           Object.assign(i, { type: kind, title, start: s, end: kind === 'td' ? s : en, star });
         }
       });
       /* 기간이 줄면 그 뒤 것은 지움(이미 한 것은 남김) */
-      if (until) {
-        sr.until = until;
-        items = items.filter(i => !(i.sid === sr.sid && i.date > until && !i.done));
-      } else delete sr.until;
+      if (until) items = items.filter(i => !(mate(i) && i.date > until && !i.done));
     }
   } else if (repSel) {
     const sid = uid();
     it0.sid = sid;
-    series.push({
-      sid,
-      type: kind,
-      title,
-      start: s,
-      end: en,
-      cat,
-      star,
-      r: repSel,
-      from: date,
-      skip: [],
-      ...(until ? { until } : {})
-    });
+    /* 매주는 요일마다 하나씩, 고른 날짜부터 빨리 오는 순서로. 고른 날짜의 요일을 안 골랐으면 그날은 적은 것 하나만 있음 */
+    (repSel === 'w' ? repDays.map(w => wdFrom(date, w)).sort() : [date]).forEach((from, n) =>
+      series.push({
+        sid: n ? sid + '.' + from : sid,
+        type: kind,
+        title,
+        start: s,
+        end: en,
+        cat,
+        star,
+        r: repSel,
+        from,
+        skip: [],
+        ...(until ? { until } : {})
+      })
+    );
   }
   genSeries();
 }
@@ -335,7 +467,7 @@ $('form').addEventListener('submit', e => {
   const parent = kind === 'td' ? (op ? op.id : hostAt(date, s, editId)) : null;
   const star = $('fStar').getAttribute('aria-pressed') === 'true',
     mo = kind === 'ev' && $('fMo').getAttribute('aria-checked') === 'true';
-  const v = { kind, title, date, s, en, cat, parent, star, mo, repSel, until };
+  const v = { kind, title, date, s, en, cat, parent, star, mo, repSel, repDays, until };
   /* 추가를 안 누르고 적어만 둔 세부 할 일도 같이 저장 */
   const sub = kind === 'ev' ? $('subI').value.trim().slice(0, 200) : '';
   if (sub) draftSubs.push({ title: sub, done: false });

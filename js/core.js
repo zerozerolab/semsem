@@ -47,6 +47,26 @@ const repOk = (r, date, from) => {
     (r === 'w' && w === pd(from).getDay())
   );
 };
+/* 요일을 여러 개 고른 반복: 요일마다 매주 반복(r: 'w')을 하나씩 두고 sid 앞부분을 같게 해서 묶음.
+   첫 요일은 'abc', 나머지는 'abc.2026-12-04'(점 뒤는 그 요일이 시작한 날). 저장 모양이 전과 같아서 옛 버전도 그대로 읽음 */
+const srKey = sid => sid.split('.')[0];
+const wdOf = k => pd(k).getDay();
+/* 묶음에서 지금 쓰는 규칙들. 중간에 뺀 요일은 묶음의 끝보다 먼저 끝나 있음 */
+const srLive = sid => {
+  const L = series.filter(x => srKey(x.sid) === srKey(sid)),
+    end = x => x.until || '9999-12-31',
+    mx = L.reduce((a, x) => (end(x) > a ? end(x) : a), '');
+  return L.filter(x => end(x) === mx);
+};
+const srOf = it => (it?.sid && (series.find(x => x.sid === it.sid) || srLive(it.sid)[0])) || null;
+/* 고치는 창·끌어 옮기기에서 쓰는 지금 반복 값: 규칙, 고른 요일(매주일 때, 0 = 일), 끝나는 날 */
+const repOf = it => {
+  const sr = srOf(it);
+  if (!sr) return { repSel: '', repDays: [], until: '' };
+  const L = srLive(sr.sid),
+    r = (L.includes(sr) ? sr : L[0]).r;
+  return { repSel: r, repDays: r === 'w' ? [...new Set(L.filter(x => x.r === 'w').map(x => wdOf(x.from)))] : [], until: L[0].until || '' };
+};
 function genSeries() {
   if (!series.length) return false;
   const T0 = ymd(new Date()),

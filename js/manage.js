@@ -188,7 +188,18 @@ const bkApply = merge => {
       here = new Map(items.map(i => [i.id, i])),
       off = new Set() /* 안 가져온 일정 */,
       cutd = new Set() /* 그중 지금 기기에서 지우거나 옮긴 날의 것 */,
+      /* 요일을 여러 개 고른 반복에서 지금 기기에는 없는 요일: 규칙은 안 가져오고, 그 요일의 항목은 여기 규칙들과 견줌 */
+      had = new Set(series.map(x => x.sid)),
+      mates = x => (had.has(x.sid) ? [] : srLive(x.sid)),
+      same = i => mates(i).length && items.find(x => x.sid && x.date === i.date && srKey(x.sid) === srKey(i.sid)),
       gone = i => {
+        const L = mates(i);
+        if (L.length)
+          return (
+            !kept.has(i.id) &&
+            ((!!L[0].until && i.date > L[0].until) ||
+              (L.some(x => i.date > x.from) && !L.some(x => repOk(x.r, i.date, x.from))))
+          );
         const m = series.find(x => x.sid === i.sid),
           s = o.series.find(x => x.sid === i.sid);
         return (
@@ -201,15 +212,15 @@ const bkApply = merge => {
     const add = o.items
       .filter(i => {
         if (!i.sid) return true;
-        if (own.has(rk(i))) {
-          re[i.id] = own.get(rk(i));
+        if (own.has(rk(i)) || same(i)) {
+          re[i.id] = own.get(rk(i)) || same(i).id;
           return false;
         }
         if (gone(i)) {
           off.add(i.id);
           return false;
         }
-        if (cut.has(rk(i))) {
+        if (cut.has(rk(i)) || mates(i).some(x => (x.skip || []).includes(i.date))) {
           off.add(i.id);
           cutd.add(i.id);
           return false;
@@ -230,7 +241,7 @@ const bkApply = merge => {
     });
     items = by(items, add, 'id');
     inbox = by(inbox, o.inbox, 'id');
-    series = by(series, o.series, 'sid');
+    series = by(series, o.series.filter(x => !mates(x).length), 'sid');
     rest = { ...rest, ...o.rest };
     Object.entries(o.memos).forEach(([k, v]) => {
       if (!memos[k]) memos[k] = v;
