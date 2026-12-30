@@ -1,5 +1,5 @@
 /* semsem — 인쇄 출력
-   들어 있는 것: 영수증 전부(내용 rcLines · 그리기 drawReceipt), 눕힌 한 해 그림(yearH), A4 배치(packA4·a4Pages·a4Fit), 영수증 창(showReceipt)
+   들어 있는 것: 영수증 전부(내용 rcLines · 그리기 drawReceipt), 눕힌 한 해 그림(yearH), A4 배치(packA4·a4Pages·a4Days), 영수증 창(showReceipt)
    파일 지도·저장 모양·시험하는 법은 DEVELOP.md */
 /* 영수증: 지금 보는 화면(하루/주간/한달)을 영수증 이미지로 */
 /* 공통 틀: 어느 영수증이든 머리(날짜 한 줄 · 실선) → 본문 → 메모(점선 아래) → 합계(완료율 숫자, 이름 없음) → 끝 여백.
@@ -1510,22 +1510,74 @@ function packA4(pieces, M, G) {
   out._o = port ? 'portrait' : 'landscape';
   return out;
 }
-/* 며칠치: 고른 날에서 거꾸로 n일(예: 29일·이틀 → 28, 29일). 그리는 동안만 sel을 바꿨다 되돌림 */
-/* 며칠 고르기는 잠시 숨김: 늘 하루치. 되살리려면 저장값 읽기와 rdnW 표시를 되돌림 */
-let printDays = 1;
-const forDays = (n, fn) => {
+/* A4 모아 찍기: 영수증 창에서 고른 날들(하루·시계 화면, 세 모양 모두, 낱장 용지). 창을 열 때마다 보던 날 하나로 시작.
+   그리는 동안만 sel을 바꿨다 되돌림 */
+let pickDays = [sel],
+  pickMo = sel.slice(0, 8) + '01';
+const forDates = (ds, fn) => {
   const keep = sel,
     out = [];
   try {
-    for (let i = n - 1; i >= 0; i--) {
-      sel = addD(keep, -i);
+    ds.forEach(d => {
+      sel = d;
       out.push(fn());
-    }
+    });
   } finally {
     sel = keep;
   }
   return out;
 };
+/* 하루 한 줄: 날마다 세로 한 줄, 원래 크기. 낱장 세로에 들어가는 만큼(보통 3줄)씩 한 장.
+   줄은 종이 끝까지 이어지고(아래는 빈칸) 세로로만 자름. 종이 세로보다 긴 날만 그 날을 줄임. 한 장에 날이 적으면 가운데로 */
+function a4Days(cs) {
+  const DPI = 300 / 25.4,
+    colW = Math.round(DIARY[diary].w * DPI),
+    M = Math.round(10 * DPI),
+    G = Math.round(6 * DPI),
+    [PW, PH] = paper === 'letter' ? [2550, 3300] : [2480, 3508],
+    per = Math.max(1, Math.floor((PW - 2 * M + G) / (colW + G))),
+    out = [];
+  let minS = 1;
+  for (let i = 0; i < cs.length; i += per) {
+    const grp = cs.slice(i, i + per),
+      pg = document.createElement('canvas');
+    pg.width = PW;
+    pg.height = PH;
+    const x = pg.getContext('2d');
+    x.fillStyle = '#fff';
+    x.fillRect(0, 0, PW, PH);
+    const x0 = Math.round((PW - (grp.length * colW + (grp.length - 1) * G)) / 2);
+    grp.forEach((c, j) => {
+      const s = Math.min(1, (PH - 2 * M) / c.height),
+        w = Math.round(colW * s),
+        ho = Math.round(c.height * s),
+        X = x0 + j * (colW + G) + Math.round((colW - w) / 2);
+      minS = Math.min(minS, s);
+      x.drawImage(c, X, M, w, ho);
+    });
+    /* 자르는 선: 줄 사이 세로 점선만, 종이 위에서 아래 끝까지. 띠 아래는 빈칸으로 이어짐 */
+    x.save();
+    x.strokeStyle = '#000';
+    x.lineWidth = 2;
+    x.setLineDash([14, 10]);
+    for (let j = 0; j <= grp.length; j++) {
+      const L = Math.round(x0 + j * (colW + G) - G / 2);
+      x.beginPath();
+      x.moveTo(L, 0);
+      x.lineTo(L, PH);
+      x.stroke();
+    }
+    x.restore();
+    out.push(pg);
+  }
+  out._o = 'portrait';
+  out._s = minS;
+  return out;
+}
+const dayHint = cvs =>
+  cvs._s < 0.995
+    ? _t('{0}장 · {1} · 점선대로 오리기', cvs.length, _t('{0}%까지 줄임', Math.floor(cvs._s * 100)))
+    : _t('{0}장 · 점선대로 오리기', cvs.length);
 /* 영수증 띠: 다이어리 높이에 맞춰 줄 사이에서 자름 */
 function a4Pages(srcs) {
   const DPI = 300 / 25.4,
@@ -1551,45 +1603,6 @@ function a4Pages(srcs) {
   pages._n = pieces.length;
   return pages;
 }
-/* 타임라인·한 일 정리: 다이어리보다 길면 80%까지 줄이고, 더 길면 일정 경계에서 자름 */
-function a4Fit(cs, mmW) {
-  const DPI = 300 / 25.4,
-    M = Math.round(12 * DPI),
-    G = Math.round(8 * DPI),
-    TH = Math.round(DIARY[diary].h * DPI),
-    w0 = Math.round(mmW * DPI),
-    pieces = [];
-  let split = 0,
-    minS = 1;
-  cs.forEach(c => {
-    const k = w0 / c.width,
-      full = c.height * k;
-    if (full <= TH) pieces.push({ src: c, off: 0, h: c.height, w: w0, ho: Math.round(full) });
-    else if (TH / full >= 0.8) {
-      const s = TH / full;
-      minS = Math.min(minS, s);
-      pieces.push({ src: c, off: 0, h: c.height, w: Math.round(w0 * s), ho: Math.round(full * s) });
-    } else {
-      split++;
-      const bk = (c._brk || []).filter(b => b > 0 && b < c.height),
-        lim = TH / k;
-      let off = 0;
-      while (off < c.height) {
-        let end = Math.min(c.height, off + lim);
-        if (end < c.height) {
-          const cut = bk.filter(b => b > off + lim * 0.3 && b <= end).pop();
-          if (cut) end = cut;
-        }
-        pieces.push({ src: c, off, h: end - off, w: w0, ho: Math.round((end - off) * k) });
-        off = end;
-      }
-    }
-  });
-  const pages = packA4(pieces, M, G);
-  pages._split = split;
-  pages._s = minS;
-  return pages;
-}
 /* A4 방향 안내: 인쇄 창이 방향 설정을 무시하는 폰도 있어서 눈에 띄게 */
 const oriNote = () => {
   const o = $('rzOri');
@@ -1600,11 +1613,13 @@ const oriNote = () => {
 function showReceipt() {
   const dayish = view === 'day' || view === 'clock',
     fm = dayish ? printForm : 'rc',
-    n = dayish ? printDays : 1,
-    a4 = isSheet();
+    a4 = isSheet(),
+    multi = dayish && a4,
+    ds = multi ? pickDays : [sel];
   $('rfmW').hidden = !dayish;
   $('rwkW').hidden = view !== 'week';
-  $('rdnW').hidden = true;
+  $('rdpW').hidden = !multi;
+  if (multi) renderPick();
   $('rdiW').hidden = !a4;
   const plan = view === 'month' && rcPlan;
   $('rmpW').hidden = !plan && !rcYear;
@@ -1618,11 +1633,10 @@ function showReceipt() {
       .forEach(b => b.setAttribute('aria-pressed', b.dataset[k] === String(v)));
   pr('rfm', 'f', fm);
   pr('rwk', 'w', wkMode);
-  pr('rdn', 'n', n);
   pr('rsz', 'z', paper);
   pr('rdi', 'd', diary);
   $('rcT').textContent = _t(fm === 'flow' ? '타임라인' : fm === 'review' ? '한 일 정리' : '영수증');
-  const days = n > 1 ? _t('{0}일 · ', n) : '';
+  const days = ds.length > 1 ? _t('{0}일 · ', ds.length) : '';
   const wide = rcYear && yrForm === 'pic';
   let cvs;
   rcPrn = [];
@@ -1648,16 +1662,11 @@ function showReceipt() {
     const dw = DIARY[diary].w,
       PW = Math.round((a4 ? (240 * dw) / 58 : (240 * rollMM()) / 48) / PRINT_SCALE),
       OUT = a4 ? Math.round((dw * 300) / 25.4) : rollMM() * 24;
-    const cs = forDays(n, () => drawReceipt(PW, OUT / PW, null, fm));
+    const cs = forDates(ds, () => drawReceipt(PW, OUT / PW, null, fm));
     if (a4) {
-      cvs = a4Fit(cs, dw);
+      cvs = a4Days(cs);
       a4Orient = cvs._o;
-      const fit = cvs._split
-        ? _t('긴 날은 나눔')
-        : cvs._s < 0.995
-          ? _t('{0}%까지 줄임', Math.floor(cvs._s * 100))
-          : _t('그대로');
-      $('rzHint').textContent = days + _t('{0}장 · {1} · 점선대로 오리기', cvs.length, fit);
+      $('rzHint').textContent = days + dayHint(cvs);
     } else {
       cvs = cs;
       $('rzHint').textContent = days + _t('{0}mm 용지 폭에 맞춤', paper);
@@ -1666,8 +1675,12 @@ function showReceipt() {
     const dw = DIARY[diary].w,
       W = a4 ? Math.round((RW58 * dw) / 58) : Math.round((240 * rollMM()) / 48 / PRINT_SCALE),
       sc = a4 ? Math.round((dw * 300) / 25.4) / W : (rollMM() * 24) / W;
-    const cs = forDays(n, () => drawReceipt(W, sc));
-    if (a4) {
+    const cs = forDates(ds, () => drawReceipt(W, sc));
+    if (multi) {
+      cvs = a4Days(cs);
+      a4Orient = cvs._o;
+      $('rzHint').textContent = days + dayHint(cvs);
+    } else if (a4) {
       cvs = a4Pages(cs);
       a4Orient = cvs._o;
       $('rzHint').textContent =
@@ -1687,12 +1700,107 @@ function showReceipt() {
     .join('');
   oriNote();
 }
-$('rdn').addEventListener('click', e => {
-  const b = e.target.closest('button');
+/* 날짜 고르기(작은 월 달력): 누르거나 스르륵 끌어서 여러 날. 끌면 처음 닿은 날부터 지금 닿은 날까지 날짜 순서로 한꺼번에.
+   처음 닿은 날이 고르기인지 빼기인지 정함. 달력 칸 위에서는 끌기가 먼저라 창 스크롤은 달력 밖에서.
+   끄는 동안은 칸 표시만 바꾸고, 손을 떼면 미리보기를 다시 그림. 적어도 하루는 남김 */
+function renderPick() {
+  const m0 = pd(pickMo),
+    lead = (m0.getDay() + 6) % 7,
+    last = new Date(m0.getFullYear(), m0.getMonth() + 1, 0).getDate();
+  $('rdpH').textContent = D_.ym(m0.getFullYear(), m0.getMonth()); /* 흰 달력과 같은 표기 */
+  $('rdpWd').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(i => `<b>${WDS[i]}</b>`).join('');
+  let h = '<i></i>'.repeat(lead);
+  for (let d = 1; d <= last; d++) {
+    const k = pickMo.slice(0, 8) + String(d).padStart(2, '0');
+    h += `<button type="button" data-d="${k}" aria-pressed="${pickDays.includes(k)}"><span><em>${d}</em></span></button>`;
+  }
+  $('rdp').innerHTML = h;
+  pickAlign();
+}
+/* 숫자 자리 맞춤(한달 도장 달력과 같은 방법): 숫자의 그려진 모양을 재서(mInk) 가로는 그 칸 요일 글자의 가운데, 세로는 원 한가운데에.
+   원도 요일 글자 가운데로 옮김. 달 이름 앞은 첫 요일 글자 앞에(흰 달력과 같음). 창이 안 보일 때는 잴 수 없어 그냥 둠 */
+function pickAlign() {
+  const hs = [...$('rdpWd').children],
+    es = [...$('rdp').querySelectorAll('em')];
+  if (!hs.length || !es.length || !$('rdp').getClientRects().length) return;
+  const rg = document.createRange(),
+    box = e => (rg.selectNodeContents(e), rg.getBoundingClientRect()),
+    hf = getComputedStyle(hs[0]),
+    hz = parseFloat(hf.fontSize),
+    hk = e => mInk(e.textContent, hf.fontWeight, hf.fontFamily);
+  /* 요일 글자의 그려진 모양을 칸 가운데로. 숫자·원도 같은 칸 가운데로 */
+  hs.forEach(e => (e.style.translate = ''));
+  const cx = hs.map(e => {
+      const r = e.getBoundingClientRect();
+      return (r.left + r.right) / 2;
+    }),
+    tt = $('rdpH'),
+    tf = getComputedStyle(tt);
+  tt.parentNode.style.setProperty('--ti', '0px');
+  /* 달 이름의 그려진 앞을 첫 요일 글자의 그려진 앞에 */
+  const hl = box(hs[0]).left + (hk(hs[0]).l - hk(hs[0]).o) * hz,
+    tl = box(tt).left + mInk(tt.textContent, tf.fontWeight, tf.fontFamily).l * parseFloat(tf.fontSize);
+  tt.parentNode.style.setProperty('--ti', `${(hl - tl).toFixed(2)}px`);
+  hs.forEach(e => (e.style.translate = `${(-hk(e).o * hz).toFixed(2)}px 0`));
+  const f = getComputedStyle(es[0]),
+    z = parseFloat(f.fontSize),
+    lead = $('rdp').querySelectorAll('i').length;
+  es.forEach(e => ((e.style.translate = ''), (e.parentNode.style.translate = '')));
+  const t0 = box(es[0]).top,
+    up = mBase(f) - mInk('0', f.fontWeight, f.fontFamily).h * z,
+    c0 = es[0].parentNode.getBoundingClientRect(),
+    dy = (c0.top + c0.bottom) / 2 - (t0 + up); /* 숫자 가운데를 원 가운데로(모든 날 같음) */
+  es.forEach((e, i) => {
+    const s = e.parentNode,
+      c = s.getBoundingClientRect(),
+      dx = cx[(lead + i) % 7] - (c.left + c.right) / 2,
+      r = box(e),
+      o = (r.left + r.right) / 2 + mInk(e.textContent, f.fontWeight, f.fontFamily).o * z - (c.left + c.right) / 2;
+    s.style.translate = `${dx.toFixed(2)}px 0`;
+    e.style.translate = `${(-o).toFixed(2)}px ${dy.toFixed(2)}px`;
+  });
+}
+let pickDrag = null;
+const pickPaint = to => {
+  const { from, on, base } = pickDrag,
+    [lo, hi] = from < to ? [from, to] : [to, from],
+    set = new Set(base);
+  for (let k = lo; k <= hi; k = addD(k, 1)) on ? set.add(k) : set.delete(k);
+  if (!set.size) set.add(from);
+  pickDays = [...set].sort();
+  $('rdp')
+    .querySelectorAll('button[data-d]')
+    .forEach(b => b.setAttribute('aria-pressed', pickDays.includes(b.dataset.d)));
+};
+$('rdp').addEventListener('pointerdown', e => {
+  const b = e.target.closest('button[data-d]');
   if (!b) return;
-  printDays = +b.dataset.n;
-  setPref('daytl.rdn', printDays);
+  e.preventDefault();
+  pickDrag = { from: b.dataset.d, on: b.getAttribute('aria-pressed') !== 'true', base: pickDays.slice(), id: e.pointerId };
+  try {
+    $('rdp').setPointerCapture(e.pointerId);
+  } catch (_) {}
+  pickPaint(b.dataset.d);
+});
+$('rdp').addEventListener('pointermove', e => {
+  if (!pickDrag || e.pointerId !== pickDrag.id) return;
+  const b = document.elementFromPoint(e.clientX, e.clientY)?.closest('#rdp button[data-d]');
+  if (b) pickPaint(b.dataset.d);
+});
+const pickEnd = () => {
+  if (!pickDrag) return;
+  pickDrag = null;
   showReceipt();
+};
+$('rdp').addEventListener('pointerup', pickEnd);
+$('rdp').addEventListener('pointercancel', pickEnd);
+$('rdpW').addEventListener('click', e => {
+  const b = e.target.closest('.mcn');
+  if (!b) return;
+  const d = pd(pickMo);
+  d.setMonth(d.getMonth() + +b.dataset.m);
+  pickMo = ymd(d);
+  renderPick();
 });
 $('rwk').addEventListener('click', e => {
   const b = e.target.closest('button');
@@ -1745,6 +1853,8 @@ document.addEventListener('click', e => {
     const rb = e.target.closest('.rcb');
     rcPlan = view === 'month' && rb.dataset.rk === 'plan'; /* 한달 첫 쪽 단추만 중요 일정 영수증 */
     rcYear = rb.dataset.rk === 'year';
+    pickDays = [sel];
+    pickMo = sel.slice(0, 8) + '01';
     $('rcSheet').showModal();
     fontReady().then(showReceipt);
   }

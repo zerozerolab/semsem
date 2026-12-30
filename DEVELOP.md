@@ -20,7 +20,7 @@
 | `js/datepick.js` | 날짜 고르는 흰 달력(`dpOpen`). 앱의 날짜 칸은 모두 이것을 씀: 버튼에 `data-dpf="입력 칸 id"`를 붙이면 누를 때 뜨고, 고르면 그 입력 칸 값이 바뀌고 `change`가 남. 기기 기본 달력(`input type=date`)은 바탕색을 웹에서 못 바꿔서 안 씀. 쿼터 캘린더의 반복 "직접 고르기"는 여러 날(`many`)을 고름 |
 | `js/quarter.js` | 쿼터 캘린더 창(한달 큰 제목을 누르면 뜸) |
 | `js/edit.js` | 일정·할 일 적고 고치는 창, 하루 화면 끌어서 옮기기, 분류 편집, 모두 지우기 |
-| `js/print.js` | 영수증: 내용(`rcLines`) → 그리기(`drawReceipt`, 영수증 시계는 `drawClockC`), 눕힌 한 해 그림(`yearH`), A4 배치(`packA4`·`a4Pages`), 영수증 창(`showReceipt`) |
+| `js/print.js` | 영수증: 내용(`rcLines`) → 그리기(`drawReceipt`, 영수증 시계는 `drawClockC`), 눕힌 한 해 그림(`yearH`), A4 배치(`packA4`·`a4Pages`·하루 한 줄 `a4Days`), 영수증 창(`showReceipt`) |
 | `js/manage.js` | 관리 창, 백업, 처음 안내, 인쇄·이미지 저장, 쉬는 날 도장, 수면 창 |
 | `js/ics.js` · `js/calin.js` | 캘린더로 보내기(.ics) · 캘린더에서 가져오기 |
 | `js/main.js` | 처음 그리기, 1분마다 새로 고침, 오프라인 캐시 등록 |
@@ -86,7 +86,7 @@
 
 `daytl.slp` — 수면 시간 `{ mode: 'fold'|'off', bed, wake, days: { 날짜: { bed, wake } } }`
 
-작은 설정(없으면 기본값): `semsem.lang` 언어 · `semsem.imp` 중요 표시 모양 · `semsem.view` 보던 화면 · `semsem.intro` 처음 안내 봄 · `semsem.sc` 단축어 받음 · `semsem.qo` 쿼터 캘린더 선을 날짜순으로 한 번 맞춤 · `daytl.wev` 주간 일정 펴기 · 영수증: `daytl.rcz2` 용지, `daytl.rdi` 다이어리 크기, `daytl.rcf` 하루 모양, `daytl.rwk` 주간 모양, `daytl.rmp` 한달 일정 모양, `daytl.ryf` 한 해 모양, `daytl.rdn` 며칠치.
+작은 설정(없으면 기본값): `semsem.lang` 언어 · `semsem.imp` 중요 표시 모양 · `semsem.view` 보던 화면 · `semsem.intro` 처음 안내 봄 · `semsem.sc` 단축어 받음 · `semsem.qo` 쿼터 캘린더 선을 날짜순으로 한 번 맞춤 · `daytl.wev` 주간 일정 펴기 · 영수증: `daytl.rcz2` 용지, `daytl.rdi` 다이어리 크기, `daytl.rcf` 하루 모양, `daytl.rwk` 주간 모양, `daytl.rmp` 한달 일정 모양, `daytl.ryf` 한 해 모양. 옛 `daytl.rdn`(며칠치)은 지금 안 읽음(남아 있어도 그대로 둠).
 
 백업 파일은 위 기록에 `app: 'daytl'`, `v: 1`, `qo: 1`, `exported`, `slp`를 더한 JSON. 옛 백업도 계속 읽혀야 함.
 

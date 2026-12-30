@@ -2440,6 +2440,74 @@ def t_paper(b, url):
         a.close()
 
 
+# ---------- 14-2-1. A4 모아 찍기(하루·시계) ----------
+def t_a4_days(b, url):
+    print('[A4 모아 찍기: 달력으로 여러 날, 세로 A4에 하루 한 줄]')
+    L = [item(i, f'2026-11-{d:02d}', title=f'할 일 {i}') for i, d in enumerate([23, 24, 25, 26, 27, 23, 24], 1)]
+    a = App(b, url, {'items': L}, before="try{localStorage.setItem('daytl.rcz2','a4')}catch(e){}")
+    a.ev("sel='2026-11-25';render()")
+    a.pg.click('section:not([hidden]) .rcb')
+    a.pg.wait_for_timeout(400)
+    st = a.ev("[$('rdpW').hidden,pickDays.join(),$('rdpH').textContent===D_.ym(2026,10),$('rdp').querySelectorAll('button').length,$('rdp').querySelectorAll('i').length]")
+    check('A4 하루 창은 달력이 보이고 보던 날 하나로 시작', st == [False, '2026-11-25', True, 30, 6], str(st))
+
+    al = a.ev("""(()=>{const cs=[...$('rdp').querySelectorAll('span')].map(s=>{const r=s.getBoundingClientRect(),b=s.parentNode.getBoundingClientRect();return Math.abs((r.left+r.right)/2-(b.left+b.right)/2)});
+      return [Math.max(...cs)<0.5, $('rdp').querySelector('em').style.translate!=='']})()""")
+    check('날짜 숫자 자리를 재서 옮김(원은 칸 가운데)', al == [True, True], str(al))
+
+    def at(d):
+        return a.ev(f"(()=>{{const r=$('rdp').querySelector('[data-d=\"{d}\"]').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}})()")
+    x1, y1 = at('2026-11-23')
+    x2, y2 = at('2026-11-27')
+    a.pg.mouse.move(x1, y1)
+    a.pg.mouse.down()
+    for i in range(1, 9):
+        a.pg.mouse.move(x1 + (x2 - x1) * i / 8, y1 + (y2 - y1) * i / 8)
+    a.pg.mouse.up()
+    a.pg.wait_for_timeout(500)
+    got = a.ev("[pickDays.join(),$('rzHint').textContent,$('rcw').querySelectorAll('img').length,a4Orient]")
+    check('끌면 처음 닿은 날부터 날짜 순서로 고르고 한 장에 세 줄씩', got == ['2026-11-23,2026-11-24,2026-11-25,2026-11-26,2026-11-27', '5일 · 2장 · 점선대로 오리기', 2, 'portrait'], str(got))
+    x, y = at('2026-11-24')
+    a.pg.mouse.click(x, y)
+    a.pg.wait_for_timeout(400)
+    check('누르면 그날만 빠짐', a.ev("pickDays.join()") == '2026-11-23,2026-11-25,2026-11-26,2026-11-27', a.ev("pickDays.join()"))
+    a.ev("pickDrag={from:'2026-11-01',on:false,base:pickDays.slice(),id:1};pickPaint('2026-11-30');pickEnd()")
+    check('다 빼도 하루는 남음', a.ev("pickDays.join()") == '2026-11-01', a.ev("pickDays.join()"))
+    a.ev("pickDays=['2026-11-23','2026-11-24','2026-11-25'];showReceipt()")
+    a.pg.wait_for_timeout(300)
+    pages = []
+    for f in ('rc', 'flow', 'review'):
+        a.pg.click(f'#rfm [data-f="{f}"]')
+        a.pg.wait_for_timeout(300)
+        pages.append(a.ev("""(()=>{const im=$('rcw').querySelector('img');return [$('rcw').querySelectorAll('img').length,im.naturalWidth,im.naturalHeight]})()"""))
+    check('영수증·타임라인·한 일 정리 모두 세 날이 세로 A4 한 장', pages == [[1, 2480, 3508]] * 3, str(pages))
+    line = a.ev("""(()=>{const c=document.createElement('canvas'),im=$('rcw').querySelector('img');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');x.drawImage(im,0,0);
+      const DPI=300/25.4,w=Math.round(DIARY[diary].w*DPI),G=Math.round(6*DPI),x0=Math.round((2480-(3*w+2*G))/2),L=Math.round(x0-G/2),d=x.getImageData(L-1,0,3,3508).data;let top=1,bot=1,mid=0;
+      for(let y=0;y<3508;y++){const k=(y*3+1)*4;if(d[k]<128){if(y<40)top=0;if(y>3468)bot=0;mid++}}return [top,bot,mid>1500]})()""")
+    check('자르는 선은 세로 점선만, 종이 위아래 끝까지', line == [0, 0, True], str(line))
+    a.pg.click('#rfm [data-f="rc"]')
+    a.pg.click('#rsz [data-z="58"]')
+    a.pg.wait_for_timeout(300)
+    check('감열 용지는 달력이 숨고 보던 날 하나만', a.ev("[$('rdpW').hidden,$('rcw').querySelectorAll('img').length]") == [True, 1], a.ev("[$('rdpW').hidden,$('rcw').querySelectorAll('img').length]"))
+    a.pg.click('#rsz [data-z="a4"]')
+    a.pg.click('.mcn[data-m="1"]')
+    a.pg.wait_for_timeout(200)
+    check('‹ › 로 달을 넘겨도 고른 날은 그대로', a.ev("[$('rdpH').textContent===D_.ym(2026,11),pickDays.length]") == [True, 3], str(a.ev("[$('rdpH').textContent,pickDays.length]")))
+    a.pg.keyboard.press('Escape')
+    a.pg.wait_for_timeout(150)
+    a.ev("setView('week')")
+    a.pg.click('section:not([hidden]) .rcb')
+    a.pg.wait_for_timeout(300)
+    check('주간 창에는 달력이 없음', a.ev("$('rdpW').hidden") is True, '')
+    a.pg.keyboard.press('Escape')
+    a.pg.wait_for_timeout(150)
+    a.ev("setView('day')")
+    a.pg.click('section:not([hidden]) .rcb')
+    a.pg.wait_for_timeout(300)
+    check('창을 다시 열면 보던 날 하나로', a.ev("pickDays.join()") == '2026-11-25' and not a.errs, f"{a.ev('pickDays.join()')} {a.errs}")
+    a.close()
+
+
 # ---------- 14-3. 한 해 영수증 ----------
 def t_quarter_print(b, url):
     print('[한 해 영수증]')
@@ -5114,7 +5182,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_order, t_quarter_order_new, t_quarter_order_undo, t_quarter_order_tabs, t_quarter_order_merge, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_week_cols, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays, t_clock, t_clock_list]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_a4_days, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_week_cols, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays, t_clock, t_clock_list]:
             try:
                 t(b, url)
             except Exception as e:

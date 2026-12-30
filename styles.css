@@ -2218,6 +2218,82 @@ body.ibdrag .dock {
 .rcs .rrow[hidden] {
   display: none;
 }
+/* 날짜 고르기(작은 월 달력, A4 하루·시계): 날짜 칸 위에서는 끌어 고르기(touch-action: none), 창 스크롤은 달력 밖에서.
+   생김은 날짜 고르는 흰 달력(.dpk)을 줄인 것: 달 이름은 왼쪽(첫 요일 글자 앞에 맞춤), 화살표는 토·일 칸 위, 숫자는 보통 굵기.
+   숫자와 원은 js/print.js pickAlign이 재서 요일 글자 가운데·원 한가운데로 옮김 */
+.mcal {
+  flex: 1;
+  border: 1px solid var(--ink);
+  border-radius: 9px;
+  padding: 0 6px 6px;
+  background: var(--paper);
+}
+.mch {
+  display: flex;
+  align-items: center;
+  height: 30px;
+}
+.mch b {
+  margin: 0 auto 0 var(--ti, 0);
+  font-size: 12px;
+  font-weight: 700;
+}
+.mcn {
+  display: grid;
+  place-items: center;
+  width: calc(100% / 7);
+  height: 30px;
+}
+.mcn svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mcw,
+.mcg {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+}
+.mcw b {
+  font-size: 9.5px;
+  font-weight: 500;
+  padding-bottom: 2px;
+}
+.mcg {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.mcg button {
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 500;
+}
+.mcg span {
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.mcg em {
+  font-style: normal;
+  line-height: 1;
+}
+.mcg button[aria-pressed='true'] span {
+  background: var(--ink);
+  color: var(--on);
+}
 .rinfo {
   display: flex;
   align-items: center;
