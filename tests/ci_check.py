@@ -4977,6 +4977,44 @@ def t_weekdays(b, url):
     a.close()
 
 
+# 시계 목록 재기: 이름 칸과 할 일 칸의 세로줄, 줄 간격, 첫 줄 가운데, 이름 앞 세로선, 누르는 자리
+LOG_BAD = """()=>{const R=e=>e.getBoundingClientRect(),B=[],near=(a,b)=>Math.abs(a-b)<.1,N=innerWidth<351?72:100,all=[...document.querySelectorAll('.log .ln,.log .cc .t')];
+  const X=k=>[...new Set([...document.querySelectorAll(k)].map(e=>Math.round(R(e).left*10)/10))].join(),x=[X('.log .ln'),X('.log .ck'),X('.log .cc .t')];
+  [108,128+N,150+N].forEach((v,i)=>x[i]&&x[i]!==String(v)&&B.push('세로줄 '+x));
+  document.querySelectorAll('.log li').forEach((l,i)=>{const n=l.querySelector('.ln'),C=[...l.querySelectorAll('.cc')],nm=l.textContent.slice(0,16),T=R(l).top,s=getComputedStyle(l,'::before');
+    if((s.content!=='none')!==(i>0)||i&&(s.left!=='92px'||s.height!=='1px'))B.push('연한 선 '+nm);
+    if(n){const b=getComputedStyle(n,'::before');if(b.left!=='-9px'||b.width!=='2px'||!near(parseFloat(b.height),R(n).height-4)||b.backgroundColor!=='rgb(0, 0, 0)')B.push('세로선 '+nm);
+      if(C.length?!near(R(n).width,N):R(n).right>R(l).right+.1)B.push('이름 칸 '+nm);if(!near(R(n).top+8-T,12))B.push('이름 첫 줄 '+nm)}
+    let y=T+1;C.forEach(c=>{const t=R(c.querySelector('.t')),k=R(c.querySelector('.ck'));if(!near(t.top+8,y+11)||!near(k.top+7,y+11))B.push('첫 줄 '+c.textContent);y+=t.height+8;if(t.right>R(l).right+.1)B.push('칸 넘침 '+c.textContent)});
+    if(!near(R(l).height,Math.max(n?R(n).height+8:0,C.length?y-T-1:0)))B.push('줄 간격 '+nm+' '+R(l).height)});
+  all.forEach(e=>{const id=e.dataset.id,r=R(e),k=e.matches('.t')&&e.parentElement.querySelector('.ck');if(!near(r.height%16,0))B.push('줄 높이 '+e.textContent);
+    for(let v=r.top-3;v<r.bottom+2.9;v+=.8)for(const [x,w] of [[r.left+4,'id'],...(k&&v<r.top+19?[[R(k).left-9,'ck'],[R(k).left+7,'ck']]:[])]){const q=document.elementFromPoint(x,v)?.closest('[data-ck],[data-id]');if(!q||q.dataset[w]!==id)B.push('누름 '+e.textContent.slice(0,8)+' '+w+' '+(v-r.top).toFixed(1))}});
+  return B}"""
+
+
+def t_clock_list(b, url):
+    print('[시계 목록: 이름 옆 할 일 칸]')
+    D = {'ko': [('방 정리', ['책상 닦기', '안 읽는 책 골라서 중고 서점에 가져가기', '바닥 쓸기']), ('시립미술관 사진 전시 보기와 카페 들르기', ['표 확인']), ('띄어쓰기없이길게이어적은일정이름하나', ['띄어쓰기없이길게이어서적은할일하나', '짧게']), ('할 일이 없는 일정인데 이름이 아주 길어서 오른쪽 끝까지 가고도 한 줄이 넘는 것', [])],
+         'en': [('Clean up', ['Wipe the desk', 'Take the books I no longer read to the secondhand shop', 'Sweep']), ('City museum photo exhibition and a coffee', ['Tickets']), ('Supercalifragilisticexpialidocious', ['averyveryverylongwordwithoutspaces', 'Short']), ('An event without any tasks whose name is long enough to reach the right edge and wrap', [])],
+         'ja': [('かたづけ', ['机をふく', 'もう読まない本をえらんで古本屋に持っていく', '床をはく']), ('市立美術館の写真展とカフェに寄り道', ['チケット確認']), ('とてもとても長い名前をくぎりなしで書いた予定', ['くぎりなしで長く続けて書いたやること', '短い']), ('やることのない予定だけれど名前がとても長くて右の端まで行ってもまだ続くもの', [])]}
+    for lang, rows in D.items():
+        day = []
+        for i, (t, subs) in enumerate(rows):
+            day.append(item(f'e{i}', typ='ev', start=480 + i * 120, end=570 + i * 120, title=t, star=i == 1))
+            day += [item(f'e{i}s{j}', start=480 + i * 120, title=x, parent=f'cie{i}', done=j == 0, star=j == 1) for j, x in enumerate(subs)]
+        day.append(item('z', start=700, title=rows[0][1][1]))
+        a = App(b, url, {'items': day, 'view': 'clock'}, before=f"try{{localStorage.setItem('semsem.lang','{lang}')}}catch(e){{}}")
+        a.ev("setView('clock')")
+        bad, two = [], 0
+        for w in (320, 350, 360, 375, 393, 430):
+            a.pg.set_viewport_size({'width': w, 'height': 1600})
+            a.pg.wait_for_timeout(80)
+            bad += [(w, x) for x in a.ev(LOG_BAD)] + ([(w, '옆으로 넘침')] if a.ev('document.documentElement.scrollWidth>innerWidth') else [])
+            two += a.ev("[...document.querySelectorAll('.log .ln,.log .cc .t')].filter(e=>e.offsetHeight>20).length")
+        check(f'{lang}: 폭 여섯 가지에서 이름·네모·할 일이 세로줄마다 한 줄, 줄 간격 24(두 줄은 16), 세로선은 이름 높이만큼, 제자리만 눌림(두 줄 이상 {two}개)', not bad and two >= 16 and not a.errs, f'{len(bad)}: {bad[:5]} {a.errs}')
+        a.close()
+
+
 def t_clock(b, url):
     print('[시계 화면과 영수증 시계]')
     ev = lambda i, s, e, t, **k: item(i, typ='ev', start=s, end=e, title=t, **k)
@@ -5013,13 +5051,9 @@ def t_clock(b, url):
         if abs(z['w'] - 262.08) > .1 or z['over'] > 0:
             bad.append((w, z['w'], z['over']))
         bad += [(w, x) for x in a.ev(inside)]
-        L = a.ev("""()=>{const c=e=>{const r=e.getBoundingClientRect();return r.top+11},R=[...document.querySelectorAll('.log .ln,.log .cc .t')],y=R.map(c),h=R.map(e=>e.getBoundingClientRect().height),B=[];
-          y.forEach((v,i)=>{if(i&&Math.abs(v-y[i-1]-24-(h[i-1]-22))>.1)B.push('간격 '+R[i].textContent+' '+(v-y[i-1]))});
-          const X=k=>[...new Set([...document.querySelectorAll(k)].map(e=>Math.round(e.getBoundingClientRect().left*10)/10))].join();if(X('.log .ck')!=='132'||X('.log .cc .t')!=='154'||X('.log .ln')!=='108')B.push([X('.log .ck'),X('.log .cc .t'),X('.log .ln')].join('/'));
-          R.forEach((e,i)=>{const id=e.dataset.id,r=e.getBoundingClientRect(),k=e.matches('.t')&&e.parentElement.querySelector('.ck');for(let v=r.top-.2;v<r.bottom-.2;v+=.7)for(const [x,w] of [[r.left+6,'id'],...(k&&v<r.top+22?[[139,'ck']]:[])]){const q=document.elementFromPoint(x,v)?.closest('[data-ck],[data-id]');if(!q||q.dataset[w]!==id)B.push('누름 '+id+' '+w+' '+(v-r.top).toFixed(1))}});
-          document.querySelectorAll('.log li').forEach((l,i)=>{const s=getComputedStyle(l,'::before');if((s.content!=='none')!==(i>0)||i&&(s.left!=='92px'||s.height!=='1px'))B.push('선 '+i)});return B}""")
+        L = a.ev(LOG_BAD)
         bad += [(w, x) for x in L]
-    check('폭 320~430: 시계 크기가 같고 옆으로 안 넘침, 이름은 제 칸 안, 줄 간격 24, 네모 한 줄, 옆 줄이 안 눌림', not bad, str(bad[:6]))
+    check('폭 320~430: 시계 크기가 같고 옆으로 안 넘침, 이름은 제 칸 안, 목록 줄맞춤, 옆 줄이 안 눌림', not bad, str(bad[:6]))
     a.pg.set_viewport_size({'width': 390, 'height': 844})
     for m, t in ((615, '회의'), (740, '전화'), (420, '아침 운동')):
         x, y = a.ev(f"(()=>{{const r=document.querySelector('.clk').getBoundingClientRect(),k=r.width/364,[x,y]=pt(130,{m});return [r.left+(+x+2)*k,r.top+(+y+2)*k]}})()")
@@ -5040,7 +5074,7 @@ def t_clock(b, url):
     r = q()
     check('빈 날: 선은 지금 하나, 이름은 zzZ뿐, 목록 자리에 안내', r['ln'] == ['#000,1.25,'] and [e['t'] for e in r['el']] == ['zzZ'] and a.ev("!!document.querySelector('#vClock .empty')"), str(r['el']))
     a.ev("items=[{id:'q',type:'td',date:T,start:600,end:600,title:'장보기',cat:'c1',done:false,parent:null}];render()")
-    check('할 일만 있는 날: 네모 자리가 같고 연한 선이 없음', a.ev("document.querySelector('.log .ck').getBoundingClientRect().left") == 132 and a.ev("getComputedStyle(document.querySelector('.log li'),'::before').content") == 'none')
+    check('할 일만 있는 날: 네모 자리가 같고 연한 선이 없음', a.ev("document.querySelector('.log .ck').getBoundingClientRect().left") == 228 and a.ev("getComputedStyle(document.querySelector('.log li'),'::before').content") == 'none')
     a.ev("items=[{id:'s',type:'ev',date:T,start:1380,end:1440,title:'수면',cat:'c1',done:false,parent:null}];render()")
     r = q()
     a.ev("document.querySelector('.clk .el[data-slp]').dispatchEvent(new MouseEvent('click',{bubbles:true}))")
@@ -5080,7 +5114,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_order, t_quarter_order_new, t_quarter_order_undo, t_quarter_order_tabs, t_quarter_order_merge, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_week_cols, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays, t_clock]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_week_cols, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays, t_clock, t_clock_list]:
             try:
                 t(b, url)
             except Exception as e:

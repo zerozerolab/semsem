@@ -431,7 +431,7 @@ function renderClock() {
   });
   /* 시계 윗줄: 할 일 숫자·메모 칸 없이 영수증만 */
   let s = sumBar([]) + `<svg class="clk" viewBox="-2 -2 364 364" role="img" aria-label="${_t('24시간 원형 일정')}">${clockFace(order, slP)}</svg>`;
-  /* 아래 목록: 일정마다 그 할 일을 한 줄에 하나씩. 첫 줄만 가지로 이음(styles.css .log) */
+  /* 아래 목록: 왼쪽에 일정 이름, 같은 줄 오른쪽 칸에 그 할 일을 한 줄에 하나씩(styles.css .log) */
   const chip = t =>
     `<span class="cc${t.done ? ' done' : ''}"><button class="ck" data-ck="${esc(t.id)}" aria-label="${t.done ? T_UNDO : T_DONE}">${CHK}</button><button class="t" data-id="${esc(t.id)}">${esc(nm(t))}</button></span>`;
   const evIds = new Set(evs.map(e => e.id)),

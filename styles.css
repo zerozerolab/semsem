@@ -678,9 +678,16 @@ dialog:focus {
 .log {
   --row: 24px;
   --gap: calc((var(--row) - 22px) / 2);
+  --name: 100px; /* 일정 이름 칸. 할 일 칸은 그 오른쪽 */
   list-style: none;
   margin: 0;
   padding: 0;
+}
+/* 제일 좁은 폰(폭 320): 할 일이 네다섯 글자마다 줄바꿈되지 않게 이름 칸을 좁힘 */
+@media (max-width: 350px) {
+  .log {
+    --name: 72px;
+  }
 }
 .log li {
   position: relative;
@@ -707,36 +714,61 @@ dialog:focus {
   line-height: 22px;
   font-variant-numeric: tabular-nums;
 }
+/* 일정 이름은 왼쪽 칸, 딸린 할 일은 같은 줄 오른쪽 칸에서 시작. 따로 있는 할 일도 같은 칸이라 네모가 모두 한 줄 */
 .lb2,
 .log .cs {
   flex: 1;
   min-width: 0;
 }
+.lb2 {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+.log .lo .cs {
+  padding-left: calc(var(--name) + 4px);
+}
+/* 두 줄이 되면 16px로 붙임. 위아래 3px은 첫 줄 가운데를 시각·네모와 맞춤 */
 .log .ln,
 .log .cc .t {
   position: relative;
   min-width: 0;
-  min-height: 22px;
-  line-height: 22px;
+  margin: 3px 0;
+  line-height: 16px;
   text-align: left;
   overflow-wrap: anywhere;
 }
 .log .ln {
-  display: block;
-  max-width: 100%;
+  flex: none;
+  width: var(--name);
   font-size: 13px;
   font-weight: 700;
   white-space: normal;
+}
+/* 딸린 할 일이 없으면 이름이 오른쪽 끝까지 */
+.log .ln:only-child {
+  flex: 0 1 auto;
+  width: auto;
+}
+/* 일정 이름 앞의 세로선: 이름이 몇 줄이든 한 일정으로 보이게 */
+.log .ln::before {
+  content: '';
+  position: absolute;
+  inset: 2px auto 2px -9px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--ink);
+  pointer-events: none;
 }
 .log .cc {
   position: relative;
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding-left: 24px;
+  padding-left: 16px;
   font-size: 12.5px;
 }
-.lb2 .cc {
+.log .cc + .cc {
   margin-top: calc(var(--gap) * 2);
 }
 .log .cc .ck {
@@ -763,23 +795,10 @@ dialog:focus {
 .log .cc .t::after {
   content: '';
   position: absolute;
-  inset: calc(-1 * var(--gap)) 0;
+  inset: calc(-3px - var(--gap)) 0;
 }
 .log .cc .ck::after {
   inset: calc(-5px - var(--gap)) -8px calc(-5px - var(--gap)) -11px;
-}
-/* 세부 할 일의 첫 줄에만 둥근 가지 */
-.lb2 .cc:first-child::before {
-  content: '';
-  position: absolute;
-  left: 6.34px;
-  top: calc(-1 * var(--gap));
-  width: 12.66px;
-  height: calc(var(--row) / 2 + 0.34px);
-  border: 1px solid #9a9a9a;
-  border-width: 0 0 1px 1px;
-  border-bottom-left-radius: 7px;
-  pointer-events: none;
 }
 .empty {
   padding: 16px 0;
