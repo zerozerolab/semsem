@@ -1772,9 +1772,11 @@ const pickPaint = to => {
     .querySelectorAll('button[data-d]')
     .forEach(b => b.setAttribute('aria-pressed', pickDays.includes(b.dataset.d)));
 };
+let pickPtr = -1e9; /* 손가락·마우스를 뗀 때(performance.now). 곧바로 오는 click은 이미 고른 것이라 건너뜀 */
 $('rdp').addEventListener('pointerdown', e => {
   const b = e.target.closest('button[data-d]');
   if (!b) return;
+  pickPtr = performance.now();
   e.preventDefault();
   pickDrag = { from: b.dataset.d, on: b.getAttribute('aria-pressed') !== 'true', base: pickDays.slice(), id: e.pointerId };
   try {
@@ -1789,9 +1791,21 @@ $('rdp').addEventListener('pointermove', e => {
 });
 const pickEnd = () => {
   if (!pickDrag) return;
+  pickPtr = performance.now();
   pickDrag = null;
   showReceipt();
 };
+/* 키보드(Enter·Space)나 화면 낭독기의 누르기: pointer 없이 click만 옴 → 그날 하나를 고르기·빼기, 누른 칸에 초점을 되돌림 */
+$('rdp').addEventListener('click', e => {
+  const b = e.target.closest('button[data-d]');
+  if (!b || performance.now() - pickPtr < 500) return;
+  const d = b.dataset.d;
+  pickDrag = { from: d, on: b.getAttribute('aria-pressed') !== 'true', base: pickDays.slice(), id: -1 };
+  pickPaint(d);
+  pickDrag = null;
+  showReceipt();
+  $('rdp').querySelector(`[data-d="${d}"]`)?.focus();
+});
 $('rdp').addEventListener('pointerup', pickEnd);
 $('rdp').addEventListener('pointercancel', pickEnd);
 $('rdpW').addEventListener('click', e => {
