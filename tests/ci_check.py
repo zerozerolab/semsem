@@ -1510,7 +1510,7 @@ def t_quarter_order_merge(b, url):
     r = [see(y)]
     mv(y, 'A', 3)  # BCDA
     x.pg.locator('[data-qo=undo]').tap()
-    x.pg.wait_for_timeout(200)
+    x.pg.wait_for_timeout(800)  # 두 탭의 순서가 합쳐지는 데 0.1~0.3초
     r.append(see(x))
     check('날짜순을 되돌려도 다른 탭이 그사이 옮긴 것은 그대로', r[0] == 'ABCD' and r[1] == 'CDBA' and not x.errs + y.errs, str(r))
     x.close()
