@@ -4935,6 +4935,19 @@ html[lang='ja'] .calG li {
 #form.fold .fpan .ib .btn {
   margin-left: 2px;
 }
+/* 아이폰 한글 자판이 쥔 글자를 놓게 하려고 잠깐 초점만 받는 칸(edit.js subNext). 자리도 안 차지하고 안 보임 */
+.subk {
+  position: absolute;
+  width: 1px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.subk:focus-visible {
+  outline: none;
+}
 /* 두 쪽 넘기기: 기기 가로 스크롤 대신 transform. 쪽 폭 = 화면 폭(양옆 16 여백을 쪽 안으로)이라 둘째 쪽이 밀리지 않음.
    손가락을 따라 바로 움직이고(.mswp), 놓으면 가까운 쪽으로. 가로는 직접 처리, 위아래 스크롤은 기기 그대로 */
 .mpg {

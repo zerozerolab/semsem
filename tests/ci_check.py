@@ -3088,6 +3088,137 @@ def t_new_subs(b, url):
     a.close()
 
 
+# 아이폰 한글 자판 흉내: 조합 알림 없이 한 글자를 지우고 새로 넣음. 초점이 같은 칸에 있는 동안 마지막 글자를 쥐고 있다가 다음 글자와 같이 다시 넣음
+HAN_IOS = """window.__han=(()=>{let el=null,held='';addEventListener('focusin',()=>{el=null;held=''});
+ const on=(t,d)=>el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:t,data:d}));
+ return s=>{const a=document.activeElement;if(el!==a){el=a;held=''}s.forEach((step,i)=>{const t=i?step:held+step;if(held){a.value=a.value.slice(0,-1);on('deleteContentBackward',null)}a.value+=t;on('insertText',t);held=t.slice(-1)})}})();"""
+
+
+def t_sub_enter(b, url):
+    print('[세부 할 일: 엔터와 저장]')
+    one = {'items': [{**item(1, typ='ev', start=600, end=660, title='장보기'), 'id': 'z'}, {**item(2, title='우유', parent='z'), 'id': 'y'}]}
+    subs = "items.filter(i=>i.parent===(items.find(e=>e.title==='장보기')||{}).id).map(i=>[i.title,i.date,i.start,i.done].join())"
+    row = lambda *L, d=TODAY, m=600: [f'{t},{d},{m},false' for t in L]
+    new = "openSheet(null,{type:'ev',date:sel,start:600,end:660,cat:cats[0].id})"
+
+    def opened(js, stored=None, before='', touch=False):
+        ctx = b.new_context(viewport={'width': 393, 'height': 659}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True) if touch else None
+        a = App(b, url, stored, ctx=ctx, before=before)
+        a.ev(js + ';0')
+        a.pg.wait_for_timeout(250)
+        a.ev("$('subP').hidden&&$('sRow').click()")
+        return a
+
+    # 적어만 두고 저장
+    for name, js, stored, had in (('새 일정', new, None, []), ('고치는 일정', "openSheet(items.find(i=>i.id==='z'))", one, ['우유'])):
+        a = opened(js, stored)
+        a.pg.fill('#fT', '장보기')
+        a.pg.fill('#subI', '달걀')
+        a.pg.press('#subI', 'Enter')
+        a.pg.fill('#subI', '  두부 한 모 ')
+        a.pg.click('#sheet button[type=submit]')
+        a.pg.wait_for_timeout(200)
+        r = a.ev(f"[$('sheet').open,$('subI').value,{subs}]")
+        kept = [i['title'] for i in a.saved()['items'] if i.get('parent')]
+        check(f'{name}: 추가를 안 누르고 저장해도 적은 글이 한 번만 같이 저장됨', r == [False, '', row(*had, '달걀', '두부 한 모')] and kept == [*had, '달걀', '두부 한 모'], f'{r} {kept}')
+        a.ev("openSheet(items.find(i=>i.title==='장보기'));$('sRow').click()")
+        a.pg.click('#sheet button[type=submit]')
+        a.ev("openSheet(items.find(i=>i.title==='장보기'));$('subP').hidden&&$('sRow').click()")
+        a.pg.fill('#subI', '   ')
+        a.pg.click('#sheet button[type=submit]')
+        r = a.ev(subs)
+        check(f'{name}: 다시 저장하거나 빈칸만 있으면 더 안 들어감', r == row(*had, '달걀', '두부 한 모') and not a.errs, f'{r} {a.errs}')
+        a.close()
+
+    # 제목이 비어 저장이 막히면 적은 글이 남고, 제목을 적고 저장하면 한 번만
+    a = opened(new)
+    a.pg.fill('#subI', '달걀')
+    a.pg.click('#sheet button[type=submit]')
+    a.pg.click('#sheet button[type=submit]')
+    r = a.ev("[$('sheet').open,$('subI').value,items.length,document.querySelectorAll('#subs li').length]")
+    a.pg.fill('#fT', '장보기')
+    a.pg.click('#sheet button[type=submit]')
+    a.pg.wait_for_timeout(100)
+    r2 = a.ev(subs)
+    check('제목이 없어 저장이 막히면 적은 글이 그대로 있고, 제목을 적고 저장하면 한 번만', r == [True, '달걀', 0, 0] and r2 == row('달걀') and not a.errs, f'{r} {r2} {a.errs}')
+    a.close()
+
+    # 날짜·시각을 바꾸며 저장: 적어 둔 글도 바뀐 날짜·시각으로
+    a = opened("openSheet(items.find(i=>i.id==='z'))", one)
+    a.pg.fill('#subI', '달걀')
+    a.ev("$('fD').value='2026-12-01';setT('fS',720);setT('fE',780)")
+    a.pg.click('#sheet button[type=submit]')
+    a.pg.wait_for_timeout(100)
+    r = a.ev(subs)
+    check('날짜·시각을 바꾸며 저장하면 적어 둔 글도 그 날짜·시각으로', r == row('우유', '달걀', d='2026-12-01', m=720) and not a.errs, f'{r} {a.errs}')
+    a.close()
+
+    # 할 일에는 세부 할 일 칸이 안 보이니 안 넣음. 저장 안 하고 닫으면 버림
+    a = opened("openSheet(items.find(i=>i.id==='y'))", one)
+    a.ev("$('subI').value='달걀'")
+    a.pg.click('#sheet button[type=submit]')
+    a.pg.wait_for_timeout(100)
+    r = a.ev('items.map(i=>i.title)')
+    a.ev("openSheet(items.find(i=>i.id==='z'));$('subI').value='달걀';closeSheet();openSheet(items.find(i=>i.id==='z'))")
+    r2 = a.ev("[$('subI').value,items.length]")
+    check('할 일에는 안 들어가고, 저장 안 하고 닫으면 다음 창에 안 남음', r == ['장보기', '우유'] and r2 == ['', 2] and not a.errs, f'{r} {r2} {a.errs}')
+    a.close()
+
+    # 아이폰 한글: 엔터·추가 뒤 초점과 자판은 그대로, 다음 글 앞에 앞 글자가 안 붙음
+    for how in ('엔터', '추가'):
+        a = opened(new, before=HAN_IOS + ";addEventListener('focusout',e=>e.relatedTarget||(window.__lost=(window.__lost||0)+1))", touch=True)
+        a.pg.fill('#fT', '장보기')
+        a.pg.tap('#subI')
+        a.pg.wait_for_timeout(200)
+        a.ev('window.__lost=0')
+        at = "(r=>[r.x,r.y,r.width])($('subI').getBoundingClientRect())"
+        x0 = a.ev(at)
+        for w in (['ㄷ', '다', '달', '달ㄱ', '갸', '걀'], ['ㅇ', '우', '우ㅇ', '유']):
+            a.ev(f'__han({json.dumps(w)})')
+            if how == '엔터':
+                a.pg.keyboard.press('Enter')
+            else:
+                a.ev("$('subB').click()")
+            a.pg.wait_for_timeout(300)
+        r = a.ev("[draftSubs.map(d=>d.title),$('subI').value,document.activeElement.id,$('sheet').classList.contains('kbup'),$('sheet').open,__lost,$('subK').value]")
+        x1 = a.ev(at)
+        check(f'아이폰 한글, {how}: 이어 적어도 앞 글자가 안 붙고 칸과 자판이 그대로', r == [['달걀', '우유'], '', 'subI', True, True, 0, ''] and x0[0] == x1[0] and x0[2] == x1[2] and not a.errs, f'{r} {x0} {x1} {a.errs}')
+        a.close()
+
+    # 조합 알림이 오는 자판(맥 크롬 등): 조합 중 엔터에도 마지막 글자까지 한 번만. 뒤에 엔터가 한 번 더 오든 안 오든 같음
+    for name, again in (('엔터가 한 번', False), ('엔터가 두 번', True)):
+        a = opened(new)
+        a.pg.fill('#fT', '장보기')
+        a.pg.focus('#subI')
+        c = a.pg.context.new_cdp_session(a.pg)
+        enter = {'key': 'Enter', 'code': 'Enter'}
+        for w in ('달걀', '우유'):
+            c.send('Input.insertText', {'text': w[0]})
+            c.send('Input.imeSetComposition', {'text': w[1], 'selectionStart': 1, 'selectionEnd': 1})
+            c.send('Input.dispatchKeyEvent', {'type': 'rawKeyDown', 'windowsVirtualKeyCode': 229, **enter})
+            c.send('Input.insertText', {'text': w[1]})
+            if again:
+                c.send('Input.dispatchKeyEvent', {'type': 'keyDown', 'windowsVirtualKeyCode': 13, 'text': '\r', **enter})
+            c.send('Input.dispatchKeyEvent', {'type': 'keyUp', 'windowsVirtualKeyCode': 13, **enter})
+            a.pg.wait_for_timeout(120)
+        r = a.ev("[draftSubs.map(d=>d.title),$('subI').value,$('sheet').open]")
+        check(f'한글 조합 중 엔터({name} 옴): 마지막 글자까지 한 번만', r == [['달걀', '우유'], '', True] and not a.errs, f'{r} {a.errs}')
+        a.close()
+    # 일본어: 바꿀 글자를 고르는 엔터로는 추가되지 않고, 한 번 더 누르면 추가
+    a = opened(new)
+    a.pg.focus('#subI')
+    c = a.pg.context.new_cdp_session(a.pg)
+    c.send('Input.imeSetComposition', {'text': '牛乳', 'selectionStart': 2, 'selectionEnd': 2})
+    c.send('Input.dispatchKeyEvent', {'type': 'rawKeyDown', 'windowsVirtualKeyCode': 229, 'key': 'Enter', 'code': 'Enter'})
+    c.send('Input.insertText', {'text': '牛乳'})
+    a.pg.wait_for_timeout(120)
+    r = a.ev("[draftSubs.length,$('subI').value]")
+    a.pg.keyboard.press('Enter')
+    r2 = a.ev("[draftSubs.map(d=>d.title),$('subI').value]")
+    check('일본어: 고르는 엔터로는 안 들어가고 다음 엔터에 들어감', r == [0, '牛乳'] and r2 == [['牛乳'], ''] and not a.errs, f'{r} {r2} {a.errs}')
+    a.close()
+
+
 def t_dump_drag(b, url):
     print('[덤프에서 끌어 넣기]')
     a = App(b, url, {'items': [item(1, typ='ev', start=600, end=660)], 'inbox': [{'id': 'd1', 'title': '덤프 시험', 'done': False}, {'id': 'd2', 'title': '남는 것', 'done': False}]})
@@ -3114,7 +3245,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_month_height, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_dump_drag]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_month_height, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag]:
             try:
                 t(b, url)
             except Exception as e:

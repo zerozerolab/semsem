@@ -336,6 +336,10 @@ $('form').addEventListener('submit', e => {
   const star = $('fStar').getAttribute('aria-pressed') === 'true',
     mo = kind === 'ev' && $('fMo').getAttribute('aria-checked') === 'true';
   const v = { kind, title, date, s, en, cat, parent, star, mo, repSel, until };
+  /* 추가를 안 누르고 적어만 둔 세부 할 일도 같이 저장 */
+  const sub = kind === 'ev' ? $('subI').value.trim().slice(0, 200) : '';
+  if (sub) draftSubs.push({ title: sub, done: false });
+  $('subI').value = '';
   let it0 = null;
   if (editId) {
     it0 = items.find(i => i.id === editId);
@@ -343,21 +347,21 @@ $('form').addEventListener('submit', e => {
   } else {
     it0 = { id: uid(), type: kind, title, date, start: s, end: en, cat, done: false, parent, star, ...(mo ? { mo } : {}) };
     items.push(it0);
-    if (kind === 'ev')
-      draftSubs.forEach(d =>
-        items.push({
-          id: uid(),
-          type: 'td',
-          title: d.title,
-          date,
-          start: s,
-          end: s,
-          cat,
-          done: d.done,
-          parent: it0.id
-        })
-      );
   }
+  if (kind === 'ev')
+    draftSubs.forEach(d =>
+      items.push({
+        id: uid(),
+        type: 'td',
+        title: d.title,
+        date,
+        start: s,
+        end: s,
+        cat,
+        done: d.done,
+        parent: it0.id
+      })
+    );
   draftSubs = [];
   itSeries(it0, v);
   sel = date;
@@ -412,6 +416,12 @@ $('subs').addEventListener('click', e => {
   renderSubs();
   render();
 });
+/* 아이폰 한글 자판은 마지막 글자를 쥐고 있어서, 칸을 비워도 다음에 적는 글 앞에 그 글자가 다시 붙음.
+   보이지 않는 옆 칸(#subK)에 초점을 줬다가 바로 돌아오면 놓음. 자판은 떠 있는 채로 */
+const subNext = () => {
+  if (document.activeElement === $('subI')) $('subK').focus({ preventScroll: true });
+  kbGo($('subI'));
+};
 const addSub = () => {
   const v = $('subI').value.trim();
   if (!v) return;
@@ -419,7 +429,7 @@ const addSub = () => {
     draftSubs.push({ id: uid(), title: v.slice(0, 200), done: false });
     $('subI').value = '';
     renderSubs();
-    kbGo($('subI'));
+    subNext();
     return;
   }
   const ev = items.find(i => i.id === editId);
@@ -438,14 +448,24 @@ const addSub = () => {
   save();
   renderSubs();
   render();
-  kbGo($('subI'));
+  subNext();
 };
 $('subB').onclick = addSub;
+/* 엔터 = 추가. 글자를 만드는 중에 누른 엔터는 글자가 다 들어간 뒤에 추가(마지막 글자가 빠지거나 한 번 더 들어가지 않게).
+   일본어처럼 바꿀 글자를 고르는 엔터는 고르기만 하고, 한 번 더 누르면 추가 */
+let subEnt = false,
+  subCe = -1e6;
 $('subI').addEventListener('keydown', e => {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    addSub();
-  }
+  subEnt = e.key === 'Enter' && e.isComposing;
+  if (e.key !== 'Enter' || e.isComposing) return;
+  if (e.keyCode === 229 && performance.now() - subCe < 100) return; /* 사파리는 고르는 엔터를 다 고른 뒤에 알림 */
+  e.preventDefault();
+  addSub();
+});
+$('subI').addEventListener('compositionend', e => {
+  if (subEnt && /[ㄱ-ㆎ가-힣]$/.test(e.data)) setTimeout(addSub);
+  subEnt = false;
+  subCe = performance.now();
 });
 $('sheet').addEventListener('click', e => {
   if (e.target === $('sheet') && Date.now() - ($('sheet')._kbAt || 0) > 500) closeSheet(); /* 자판 때문에 창이 막 위로 옮겨진 직후의 창 밖 누름은 무시 */
