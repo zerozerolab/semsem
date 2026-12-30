@@ -2218,7 +2218,7 @@ body.ibdrag .dock {
 .rcs .rrow[hidden] {
   display: none;
 }
-/* 날짜 고르기(작은 월 달력, A4 하루·시계): 날짜 칸 위에서는 끌어 고르기(touch-action: none), 창 스크롤은 달력 밖에서.
+/* 날짜 고르기(작은 월 달력, A4 하루·시계): 날짜를 누르면 켜고 끔. 달력 위에서도 창이 스크롤됨.
    생김은 날짜 고르는 흰 달력(.dpk)을 줄인 것: 달 이름은 왼쪽(첫 요일 글자 앞에 맞춤), 화살표는 토·일 칸 위, 숫자는 보통 굵기.
    숫자와 원은 js/print.js pickAlign이 재서 요일 글자 가운데·원 한가운데로 옮김 */
 .mcal {
@@ -2265,7 +2265,6 @@ body.ibdrag .dock {
   padding-bottom: 2px;
 }
 .mcg {
-  touch-action: none;
   -webkit-user-select: none;
   user-select: none;
 }

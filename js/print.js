@@ -1528,22 +1528,25 @@ const forDates = (ds, fn) => {
   return out;
 };
 /* 하루 한 줄: 날마다 세로 한 줄, 원래 크기. 낱장 세로에 들어가는 만큼(보통 3줄)씩 한 장.
-   줄은 종이 끝까지 이어지고(아래는 빈칸) 세로로만 자름. 종이 세로보다 긴 날만 그 날을 줄임. 한 장에 날이 적으면 가운데로 */
-function a4Days(cs) {
+   줄은 종이 끝까지 이어지고(아래는 빈칸) 세로로만 자름. 종이 세로보다 긴 날만 그 날을 줄임. 한 장에 날이 적으면 가운데로.
+   날이 많아도 메모리가 넘치지 않게 한 장씩: 그 장의 날만 그리고(draw), 장을 PNG 글(data URL)로 바꾼 뒤 캔버스를 바로 놓아 줌.
+   돌려주는 것은 장마다의 data URL(캔버스 아님) */
+function a4Days(ds, draw) {
   const DPI = 300 / 25.4,
     colW = Math.round(DIARY[diary].w * DPI),
     M = Math.round(10 * DPI),
     G = Math.round(6 * DPI),
     [PW, PH] = paper === 'letter' ? [2550, 3300] : [2480, 3508],
     per = Math.max(1, Math.floor((PW - 2 * M + G) / (colW + G))),
-    out = [];
+    out = [],
+    free = c => ((c.width = 0), (c.height = 0)); /* 아이폰 사파리는 크기를 0으로 해야 캔버스 메모리를 바로 돌려받음 */
   let minS = 1;
-  for (let i = 0; i < cs.length; i += per) {
-    const grp = cs.slice(i, i + per),
-      pg = document.createElement('canvas');
-    pg.width = PW;
-    pg.height = PH;
-    const x = pg.getContext('2d');
+  const pg = document.createElement('canvas');
+  pg.width = PW;
+  pg.height = PH;
+  const x = pg.getContext('2d');
+  for (let i = 0; i < ds.length; i += per) {
+    const grp = forDates(ds.slice(i, i + per), draw);
     x.fillStyle = '#fff';
     x.fillRect(0, 0, PW, PH);
     const x0 = Math.round((PW - (grp.length * colW + (grp.length - 1) * G)) / 2);
@@ -1554,6 +1557,7 @@ function a4Days(cs) {
         X = x0 + j * (colW + G) + Math.round((colW - w) / 2);
       minS = Math.min(minS, s);
       x.drawImage(c, X, M, w, ho);
+      free(c);
     });
     /* 자르는 선: 줄 사이 세로 점선만, 종이 위에서 아래 끝까지. 띠 아래는 빈칸으로 이어짐 */
     x.save();
@@ -1568,8 +1572,9 @@ function a4Days(cs) {
       x.stroke();
     }
     x.restore();
-    out.push(pg);
+    out.push(pg.toDataURL('image/png'));
   }
+  free(pg);
   out._o = 'portrait';
   out._s = minS;
   return out;
@@ -1638,6 +1643,7 @@ function showReceipt() {
   $('rcT').textContent = _t(fm === 'flow' ? '타임라인' : fm === 'review' ? '한 일 정리' : '영수증');
   const days = ds.length > 1 ? _t('{0}일 · ', ds.length) : '';
   const wide = rcYear && yrForm === 'pic';
+  $('rcw').innerHTML = ''; /* 그리다 멈추면(메모리 부족 등) 앞의 그림이 인쇄·저장되지 않게 먼저 비움 */
   let cvs;
   rcPrn = [];
   if (wide && a4) {
@@ -1662,31 +1668,31 @@ function showReceipt() {
     const dw = DIARY[diary].w,
       PW = Math.round((a4 ? (240 * dw) / 58 : (240 * rollMM()) / 48) / PRINT_SCALE),
       OUT = a4 ? Math.round((dw * 300) / 25.4) : rollMM() * 24;
-    const cs = forDates(ds, () => drawReceipt(PW, OUT / PW, null, fm));
+    const draw = () => drawReceipt(PW, OUT / PW, null, fm);
     if (a4) {
-      cvs = a4Days(cs);
+      cvs = a4Days(ds, draw);
       a4Orient = cvs._o;
       $('rzHint').textContent = days + dayHint(cvs);
     } else {
-      cvs = cs;
+      cvs = forDates(ds, draw);
       $('rzHint').textContent = days + _t('{0}mm 용지 폭에 맞춤', paper);
     }
   } else {
     const dw = DIARY[diary].w,
       W = a4 ? Math.round((RW58 * dw) / 58) : Math.round((240 * rollMM()) / 48 / PRINT_SCALE),
       sc = a4 ? Math.round((dw * 300) / 25.4) / W : (rollMM() * 24) / W;
-    const cs = forDates(ds, () => drawReceipt(W, sc));
+    const draw = () => drawReceipt(W, sc);
     if (multi) {
-      cvs = a4Days(cs);
+      cvs = a4Days(ds, draw);
       a4Orient = cvs._o;
       $('rzHint').textContent = days + dayHint(cvs);
     } else if (a4) {
-      cvs = a4Pages(cs);
+      cvs = a4Pages(forDates(ds, draw));
       a4Orient = cvs._o;
       $('rzHint').textContent =
         days + _t('{0}장 · {1}cm씩 나눔 · 점선대로 오리기', cvs.length, DIARY[diary].h / 10);
     } else {
-      cvs = cs;
+      cvs = forDates(ds, draw);
       $('rzHint').textContent = days + _t('{0}mm 용지 폭에 맞춤', paper);
     }
   }
@@ -1695,14 +1701,13 @@ function showReceipt() {
   $('rcw').innerHTML = cvs
     .map(
       (c, i) =>
-        `<img src="${c.toDataURL('image/png')}" alt="${_t('{0} 이미지 {1}', $('rcT').textContent, i + 1)}">`
+        `<img src="${typeof c === 'string' ? c : c.toDataURL('image/png')}" alt="${_t('{0} 이미지 {1}', $('rcT').textContent, i + 1)}">`
     )
     .join('');
   oriNote();
 }
-/* 날짜 고르기(작은 월 달력): 누르거나 스르륵 끌어서 여러 날. 끌면 처음 닿은 날부터 지금 닿은 날까지 날짜 순서로 한꺼번에.
-   처음 닿은 날이 고르기인지 빼기인지 정함. 달력 칸 위에서는 끌기가 먼저라 창 스크롤은 달력 밖에서.
-   끄는 동안은 칸 표시만 바꾸고, 손을 떼면 미리보기를 다시 그림. 적어도 하루는 남김 */
+/* 날짜 고르기(작은 월 달력): 한 번 누르면 그날이 켜지고 다시 누르면 꺼짐(보통 버튼 click이라 키보드·화면 낭독기도 같음). 적어도 하루는 남김.
+   끌어서 고르기는 뺌(아이폰에서 창을 스크롤하려다 날이 골라져서). 달력 위에서도 창이 그대로 스크롤됨 */
 function renderPick() {
   const m0 = pd(pickMo),
     lead = (m0.getDay() + 6) % 7,
@@ -1760,54 +1765,16 @@ function pickAlign() {
     e.style.translate = `${(-o).toFixed(2)}px ${dy.toFixed(2)}px`;
   });
 }
-let pickDrag = null;
-const pickPaint = to => {
-  const { from, on, base } = pickDrag,
-    [lo, hi] = from < to ? [from, to] : [to, from],
-    set = new Set(base);
-  for (let k = lo; k <= hi; k = addD(k, 1)) on ? set.add(k) : set.delete(k);
-  if (!set.size) set.add(from);
-  pickDays = [...set].sort();
-  $('rdp')
-    .querySelectorAll('button[data-d]')
-    .forEach(b => b.setAttribute('aria-pressed', pickDays.includes(b.dataset.d)));
-};
-let pickPtr = -1e9; /* 손가락·마우스를 뗀 때(performance.now). 곧바로 오는 click은 이미 고른 것이라 건너뜀 */
-$('rdp').addEventListener('pointerdown', e => {
-  const b = e.target.closest('button[data-d]');
-  if (!b) return;
-  pickPtr = performance.now();
-  e.preventDefault();
-  pickDrag = { from: b.dataset.d, on: b.getAttribute('aria-pressed') !== 'true', base: pickDays.slice(), id: e.pointerId };
-  try {
-    $('rdp').setPointerCapture(e.pointerId);
-  } catch (_) {}
-  pickPaint(b.dataset.d);
-});
-$('rdp').addEventListener('pointermove', e => {
-  if (!pickDrag || e.pointerId !== pickDrag.id) return;
-  const b = document.elementFromPoint(e.clientX, e.clientY)?.closest('#rdp button[data-d]');
-  if (b) pickPaint(b.dataset.d);
-});
-const pickEnd = () => {
-  if (!pickDrag) return;
-  pickPtr = performance.now();
-  pickDrag = null;
-  showReceipt();
-};
-/* 키보드(Enter·Space)나 화면 낭독기의 누르기: pointer 없이 click만 옴 → 그날 하나를 고르기·빼기, 누른 칸에 초점을 되돌림 */
 $('rdp').addEventListener('click', e => {
   const b = e.target.closest('button[data-d]');
-  if (!b || performance.now() - pickPtr < 500) return;
+  if (!b) return;
   const d = b.dataset.d;
-  pickDrag = { from: d, on: b.getAttribute('aria-pressed') !== 'true', base: pickDays.slice(), id: -1 };
-  pickPaint(d);
-  pickDrag = null;
+  if (pickDays.includes(d)) {
+    if (pickDays.length > 1) pickDays = pickDays.filter(k => k !== d);
+  } else pickDays = [...pickDays, d].sort();
   showReceipt();
-  $('rdp').querySelector(`[data-d="${d}"]`)?.focus();
+  $('rdp').querySelector(`[data-d="${d}"]`)?.focus(); /* 다시 그려도 누른 칸에 초점 */
 });
-$('rdp').addEventListener('pointerup', pickEnd);
-$('rdp').addEventListener('pointercancel', pickEnd);
 $('rdpW').addEventListener('click', e => {
   const b = e.target.closest('.mcn');
   if (!b) return;
