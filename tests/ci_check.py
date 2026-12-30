@@ -3006,6 +3006,81 @@ def t_kb_first(b, url):
         a.close()
 
 
+def t_kb_dump(b, url):
+    print('[덤프에 적기·이번 주 메모: 자판이 떠도 위쪽은 안 움직이고 적는 줄만 자판 바로 위로]')
+    DATA = {'items': [item(1, typ='ev', start=540, end=600)], 'inbox': [{'id': f'd{i}', 'title': f'덤프 {i}', 'done': False} for i in range(9)]}
+    LOG = """()=>{const K=__kb,L=window.__up=[],f=()=>{L.push([K.at('.hd').t,K.at(view=='week'?'.hd':'#tl').t,Math.round(scrollY),K.vt,K.at(view=='week'?'#memo':'#dpi').b,K.kb,performance.now()]);window.__upr=requestAnimationFrame(f)};f()}"""
+    for name, w, h, kb in KB_PHONES:
+        ctx = b.new_context(viewport={'width': w, 'height': h}, screen={'width': w, 'height': 667 if h == 647 else 956 if h == 897 else 852}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+        a = App(b, url, DATA, ctx=ctx, before=KB_SIM + f"__kb.live({kb});")
+        bad = []
+
+        def go(tag, act, end):
+            """act 하는 동안 프레임마다 적음: 위쪽·스크롤·밀림이 그대로인지, 적는 줄이 한 방향으로만 움직이는지, 끝 자리(자판 윗선까지의 틈 또는 원래 자리)"""
+            a.pg.evaluate(LOG)
+            act()
+            a.pg.wait_for_timeout(800)
+            L = a.pg.evaluate('()=>{cancelAnimationFrame(__upr);return __up}')
+            top = {tuple(v[:4]) for v in L}
+            y = [v[4] for v in L]
+            back = [i for i in range(1, len(y)) if (y[i] - y[i - 1]) * (y[-1] - y[0]) < 0]
+            if len(top) != 1 or L[-1][3] or back or abs(y[-1] - end) > 1:
+                bad.append(f'{tag} 위쪽 {sorted(top)[:3]} 되돌아감 {len(back)} 끝 {y[-1]}≠{end}')
+
+        up, rest0 = h - kb - 10, a.ev("__kb.at('#dpi').b")
+        tap = lambda s: lambda: a.pg.locator(s).first.tap()
+        blur = lambda: a.ev('document.activeElement.blur()')
+        for n in range(2):  # 첫 번째는 자판 높이를 모를 때, 두 번째는 알 때
+            go(f'{n} 누름', tap('#dpi'), up)
+            a.pg.keyboard.type(f'새로 {n}')
+            go(f'{n} 적기', tap('#dpf button'), up)
+            a.pg.keyboard.type(f'또 {n}')
+            go(f'{n} 엔터', lambda: a.pg.keyboard.press('Enter'), up)
+            see = a.ev("[document.activeElement.id,__kb.see('#dpi','#dpf button','#chips','#dmore'),getComputedStyle($('add')).visibility,[2,30,200].every(d=>document.elementFromPoint(150,$('dpf').getBoundingClientRect().bottom+d)?.closest('.dock'))]")
+            if see != ['dpi', [], 'hidden', True]:  # 마지막 것: 줄 밑으로 시간표가 비치지 않음
+                bad.append(f'{n} {see}')
+            go(f'{n} 내림', blur, rest0)
+        if [i['title'] for i in a.saved()['inbox'][-4:]] != ['새로 0', '또 0', '새로 1', '또 1']:
+            bad.append(str(a.saved()['inbox'][-4:]))
+        # 모두 보기를 편 채로 적어도 위 제목 줄을 안 덮음. 적는 중에 칩을 지우면 자판이 내려가고 제자리
+        a.pg.tap('#dmore')
+        go('펴고 누름', tap('#dpi'), up)
+        r = a.ev("[__kb.at('.dock').t>=__kb.at('.hd').b,inbox.length]")
+        go('칩 지움', tap('.cx'), rest0)
+        r += a.ev("[inbox.length,getComputedStyle($('add')).visibility,document.querySelector('.dock').style.transform,document.querySelector('.dock').className]")
+        if r != [True, 13, 12, 'visible', '', 'dock']:
+            bad.append(f'모두 보기 {r}')
+        # 창을 열면 그 창의 자판 처리 그대로
+        a.pg.tap('#add')
+        a.pg.wait_for_timeout(300)
+        a.pg.tap('#fT')
+        a.pg.wait_for_timeout(700)
+        r = a.ev("[$('sheet').classList.contains('kbup'),__kb.see('#fT'),document.querySelector('.dock').style.transform]")
+        if r != [True, [], '']:
+            bad.append(f'추가 창 {r}')
+        a.ev("document.activeElement.blur();$('sheet').close()")
+        a.pg.wait_for_timeout(400)
+        a.pg.tap('[data-v=week]')
+        a.pg.wait_for_timeout(200)
+        a.ev("$('memo').scrollIntoView({block:'end'});scrollBy(0,innerHeight)")
+        a.pg.wait_for_timeout(200)
+        m0 = a.ev("__kb.at('#memo').b")
+        go('주간 메모', tap('#memo'), min(m0, up))
+        go('주간 메모 내림', blur, m0)
+        check(f'{name}: 위쪽·스크롤 그대로, 적는 줄은 한 번에 자판 위로, 이어서 적기, 내리면 제자리', not bad and not a.errs, f'{len(bad)}가지: ' + '; '.join(bad[:4]) + str(a.errs))
+        a.close()
+    # 화면 자판이 안 뜨는 자판(붙여 쓰는 자판)이면 제자리로 돌아옴. 마우스로 누르면 안 움직임
+    _, w, h, kb = KB_PHONES[0]
+    for touch in (True, False):
+        a = App(b, url, DATA, ctx=b.new_context(viewport={'width': w, 'height': h}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=touch, is_mobile=touch))
+        y0 = a.ev("$('dpi').getBoundingClientRect().top")
+        a.pg.locator('#dpi').tap() if touch else a.pg.click('#dpi')
+        a.pg.wait_for_timeout(1700 if touch else 400)
+        r = a.ev("[$('dpi').getBoundingClientRect().top,document.activeElement.id]")
+        check('화면 자판이 안 뜨면 제자리' if touch else '마우스로 누르면 그대로', r == [y0, 'dpi'] and not a.errs, f'{y0} {r} {a.errs}')
+        a.close()
+
+
 def t_kb_steady(b, url):
     print('[한달 그날 창: 자판이 뜰 때 한 번만 움직임]')
     MR = [{'s': '2026-11-23', 'e': '2026-11-26', 't': '여행'}]
@@ -4284,7 +4359,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays]:
             try:
                 t(b, url)
             except Exception as e:

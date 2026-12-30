@@ -5343,6 +5343,22 @@ html[lang='en'] .wpop b {
 #cinSheet.kbup {
   padding-bottom: 48px;
 }
+/* 덤프에 적는 동안 맨 아래 줄이 자판 위로 올라옴. 오르내리는 사이 밑이 비지 않게 종이색을 덧대고, "추가하기"는 숨김 */
+:is(.dock.up, .dock.dn)::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 60vh;
+  background: var(--paper);
+}
+.dock.up #add {
+  visibility: hidden;
+}
+.dock.up .chips.open {
+  max-height: var(--upc, 173px);
+}
 /* 저장 줄은 자판 위에 늘 보임 */
 .sheet.kbup :is(.acts, .qok) {
   position: sticky;

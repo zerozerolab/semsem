@@ -602,6 +602,7 @@ function renderDump() {
       mo.textContent = dumpOpen ? _t('접기') : _t('모두 보기');
     }
   });
+  if (upE) upChk(); /* 적던 칸이 새로 그려지며 초점이 없어졌으면 내림 */
 }
 function render() {
   renderDump();
@@ -2171,8 +2172,104 @@ function kbSet(dg, on, el) {
     sh = `0 ${Math.abs(d) / 2}px 0 var(--paper), 0 ${Math.abs(d)}px 0 var(--paper)`;
   if (!mCalm() && dg.open) dg.animate?.([{ translate: `0 ${d.toFixed(1)}px`, boxShadow: sh }, { translate: '0 0', boxShadow: sh }], { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)' });
 }
+/* 창이 아닌 화면의 적는 칸: 자판이 뜨면 칸이 든 것만 자판 바로 위로 올라오고 나머지 화면은 안 움직임.
+   덤프에 적기 = 맨 아래 줄(.dock, "추가하기"는 숨김), 이번 주 메모 = 주간 표(위 제목 줄 밑으로 들어감). 이날 메모는 위에 있어 자판에 안 가림.
+   아이폰은 초점이 간 순간 칸이 자판에 가릴 자리면 화면을 통째로 밂. 그래서 끝 자리에 두고 초점을 준 다음, 화면에 그려지기 전에 제자리로 되돌려 둠.
+   그 뒤 자판 높이가 잡히면(자판이 움직이기 시작할 때) 그 높이까지 자판과 같은 빠르기로 한 번에 올림. 내릴 때도 같음 */
+const upBox = el => (el?.id === 'dpi' ? document.querySelector('.dock') : el?.id === 'memo' ? $('vWeek') : null);
+/* 아이폰 자판이 뜨고 내려가는 움직임(녹화에서 한 장씩 잰 값): 남은 거리의 비율, 1/60초마다 */
+const UP_K = Array.from({ length: 25 }, (_, i) => (1 + (22 * i) / 60) * Math.exp((-22 * i) / 60));
+let upE = null /* 올라와 있는 것 */,
+  upY = 0,
+  upAt = 0,
+  upT = 0;
+const upNow = b => -new DOMMatrixReadOnly(getComputedStyle(b).transform).m42,
+  upIn = () => upE && upBox(document.activeElement) === upE;
+/* 칸 밑이 자판보다 10 위에 오려면 얼마나 올려야 하는지 */
+function upNeed(el) {
+  const H = layH(),
+    vh = Math.min(H, vvH() || H);
+  let c = 0;
+  if (H - vh > 40) {
+    kbLast = H - vh;
+    c = H - vvTop() - vh;
+  } else if (window.top !== window || performance.now() - upAt < 1000) c = Math.min(kbGuess(), H - 236);
+  /* 자리는 화면에 붙박은 빈 칸(layP)에서부터 잼: 자판이 뜬 채 화면을 밀면 아이폰은 보이는 자리부터, 크롬은 화면 맨 위부터 셈 */
+  return Math.max(0, Math.round(el.getBoundingClientRect().bottom - layP.getBoundingClientRect().top + upNow(upE) - (H - c) + 10));
+}
+/* 지금 자리에서 y만큼 올린 자리로. 작은 화면에서 덤프를 편 채 적으면 위 제목 줄을 덮지 않게 목록을 줄임(그 안에서 스크롤) */
+function upTo(y, jump) {
+  const b = upE,
+    d = upNow(b) - y;
+  b.style.removeProperty('--upc');
+  if (y && dumpOpen && $('chips')) {
+    const over = document.querySelector('.hd').getBoundingClientRect().bottom - layP.getBoundingClientRect().top - (layH() - b.offsetHeight - y);
+    if (over > 0) b.style.setProperty('--upc', `${Math.max(34, $('chips').offsetHeight - over)}px`);
+  }
+  b.getAnimations().forEach(a => a.id === 'up' && a.cancel());
+  upY = y;
+  b.style.transform = y ? `translateY(${-y}px)` : '';
+  if (jump || mCalm() || Math.abs(d) < 1) return;
+  b.animate(
+    UP_K.map(k => ({ transform: `translateY(${(-y - d * k).toFixed(2)}px)` })),
+    { duration: 400, delay: -16, id: 'up' }
+  );
+}
+/* go: 초점을 주는 함수. 끝 자리에 있는 동안 부름 */
+function upOn(el, go) {
+  const b = upBox(el);
+  if (upE && upE !== b) upOff();
+  const y0 = upNow(b);
+  upE = b;
+  kbBack = null; /* 방금 닫은 창이 뒤 화면을 되돌리려고 적어 둔 자리는 버림 */
+  upAt = performance.now();
+  b._un = true;
+  b.classList.add('up');
+  upTo(upNeed(el) + 60, true); /* 자판에 바짝 붙은 자리도 밂. 화면에는 안 보이는 순간이라 넉넉히 */
+  go?.();
+  upTo(y0, true);
+  clearTimeout(upT);
+  upT = setTimeout(upFit, 250); /* 자판 높이가 안 잡히는 곳(다른 앱의 틀 안)이면 어림한 높이로 */
+  setTimeout(upFit, 1050); /* 그때까지 자판이 안 뜨면(붙여 쓰는 자판) 제자리로 */
+}
+function upOff() {
+  const b = upE;
+  if (!b) return;
+  clearTimeout(b._unT);
+  b._un = false;
+  b.classList.remove('up');
+  upTo(0);
+  upE = null;
+  const a = b.getAnimations().find(a => a.id === 'up');
+  b.classList.toggle('dn', !!a); /* 내려가는 동안만 */
+  a?.finished.then(
+    () => b.classList.remove('dn'),
+    () => {}
+  );
+}
+/* 자판 높이가 잡히거나 바뀔 때, 화면이 밀릴 때 */
+function upFit(e) {
+  if (!upE) return;
+  clearTimeout(upT);
+  if (!upIn()) return upOff();
+  if (vvTop() > 0.5 && performance.now() - upAt < 700) vvBack(upE); /* 그 뒤에 밀린 것은 손으로 민 것이라 둠 */
+  const y = upNeed(document.activeElement);
+  if (Math.abs(y - upY) > 0.5) upTo(y, e?.type === 'scroll');
+}
+/* 초점이 없어지면 자판이 내려가기 시작할 때 같이 내림. 바로 다시 적는 칸으로 오면 그대로 */
+function upChk() {
+  clearTimeout(upT);
+  upT = setTimeout(() => upE && !upIn() && upOff(), 120);
+}
+document.addEventListener('focusin', e => upBox(e.target) && upBox(e.target) !== upE && matchMedia('(pointer: coarse)').matches && upOn(e.target));
+document.addEventListener('focusout', e => upE && upBox(e.target) === upE && upChk());
+if (window.visualViewport) {
+  visualViewport.addEventListener('resize', upFit);
+  visualViewport.addEventListener('scroll', upFit);
+}
 /* 창 안 적는 칸에 초점: 창을 자판에 안 가릴 자리로 먼저 옮긴 뒤 초점을 줌 */
 function kbGo(el) {
+  if (upBox(el) && matchMedia('(pointer: coarse)').matches) return upOn(el, () => el.focus({ preventScroll: true }));
   const dg = el?.closest('dialog.sheet[open]');
   if (dg && matchMedia('(pointer: coarse)').matches) {
     if (dg.classList.contains('half')) {
@@ -2193,7 +2290,7 @@ document.addEventListener(
     const el = e.target.closest?.(KB_SEL),
       dg = el?.closest('dialog.sheet[open]'),
       t = e.touches[0];
-    kbTap = dg && e.touches.length === 1 && !el.readOnly && el !== document.activeElement && !dg.matches('.kbup, .tall') ? { el, x: t.clientX, y: t.clientY, at: performance.now() } : null;
+    kbTap = (dg ? !dg.matches('.kbup, .tall') : upBox(el)) && e.touches.length === 1 && !el.readOnly && el !== document.activeElement ? { el, x: t.clientX, y: t.clientY, at: performance.now() } : null;
   },
   { capture: true, passive: true }
 );

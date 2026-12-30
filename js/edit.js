@@ -948,8 +948,10 @@ $('dump').addEventListener('submit', e => {
   save();
   render();
   if (dumpOpen) $('chips').scrollTop = 1e5;
-  $('dpi').focus();
+  $('dpi').focus({ preventScroll: true });
 });
+/* 적기를 눌러도 적는 칸의 초점이 그대로: 자판이 내려갔다 다시 뜨지 않게 */
+$('dump').addEventListener('mousedown', e => e.target.closest('[type=submit]') && document.activeElement === $('dpi') && e.preventDefault());
 window.addEventListener('pointermove', e => {
   if (!drag) return;
   const dx = e.clientX - drag.x0,

@@ -16,7 +16,7 @@
 | --- | --- |
 | `js/i18n.js` | 한·영·일 번역표(`TR`)와 `_t()`, 날짜 글씨(`D_`), 기기 설정 읽고 쓰기(`getPref`·`setPref`) |
 | `js/core.js` | 날짜 도구, 반복 만들기, 읽은 값 정리(`cleanAll`), 저장(`save`·`saveSlp`), 여러 탭 합치기, 되돌리기 |
-| `js/views.js` | 네 화면 그리기: 하루(`renderTL`), 시계(`renderClock`), 주간(`renderWeekView`), 한달(`renderMonth`). 한달 그날 창과 주간·한달 끌기, 자판이 뜰 때 창 자리(`kb…`) |
+| `js/views.js` | 네 화면 그리기: 하루(`renderTL`), 시계(`renderClock`), 주간(`renderWeekView`), 한달(`renderMonth`). 한달 그날 창과 주간·한달 끌기, 자판이 뜰 때 창 자리(`kb…`)와 덤프·주간 메모 줄 자리(`up…`) |
 | `js/datepick.js` | 날짜 고르는 흰 달력(`dpOpen`). 앱의 날짜 칸은 모두 이것을 씀: 버튼에 `data-dpf="입력 칸 id"`를 붙이면 누를 때 뜨고, 고르면 그 입력 칸 값이 바뀌고 `change`가 남. 기기 기본 달력(`input type=date`)은 바탕색을 웹에서 못 바꿔서 안 씀. 쿼터 캘린더의 반복 "직접 고르기"는 여러 날(`many`)을 고름 |
 | `js/quarter.js` | 쿼터 캘린더 창(한달 큰 제목을 누르면 뜸) |
 | `js/edit.js` | 일정·할 일 적고 고치는 창, 하루 화면 끌어서 옮기기, 분류 편집, 모두 지우기 |
@@ -101,7 +101,7 @@ python3 tests/golden.py . --check /tmp/before.json
 
 ## 올리기
 
-1. 버전 숫자를 하나 올림. `sw.js`의 `CACHE`와 `index.html`의 `?v=` 열두 곳이 늘 같은 숫자여야 함: `sed -i 's/semsem-v48/semsem-v49/; s/?v=48/?v=49/' sw.js index.html`. 안 올리면 쓰던 기기에서 새 파일과 옛 파일이 섞여 화면이 깨질 수 있음(깃허브 페이지의 파일은 브라우저가 10분 동안 들고 있음).
+1. 버전 숫자를 하나 올림. `sw.js`의 `CACHE`와 `index.html`의 `?v=` 열두 곳이 늘 같은 숫자여야 함: `sed -i 's/semsem-v50/semsem-v51/; s/?v=50/?v=51/' sw.js index.html`. 안 올리면 쓰던 기기에서 새 파일과 옛 파일이 섞여 화면이 깨질 수 있음(깃허브 페이지의 파일은 브라우저가 10분 동안 들고 있음).
 2. 앱 파일을 더하거나 뺐으면 `sw.js`의 `FILES`와 `index.html`도 고침.
 3. 동작을 바꿨으면 FEATURES.md도 고침.
 4. 시험을 모두 통과하면 `main`에 올림. 다음에 앱을 열 때 새 버전이 됨.
@@ -112,5 +112,6 @@ python3 tests/golden.py . --check /tmp/before.json
 - 화면에 나오는 한국어는 `_t('…')`로 쓰고 `TR`에 영어·일본어를 넣음. 한국어 문장이 곧 열쇠.
 - 영수증은 검정과 흰색만(감열지에는 회색이 안 찍힘). 이름은 자르지 않고 줄을 바꿈.
 - 화면은 아이폰 사파리와 홈 화면 앱이 기준. 자판·끌기를 고치면 실제 기기로도 볼 것(시험은 크롬으로 돌아감).
+- 화면 아래쪽에 적는 칸을 새로 두면 `upBox`(views.js)에 넣을 것. 아이폰은 초점이 간 순간 칸이 자판에 가릴 자리면 화면을 통째로 밀어 올림(`visualViewport.offsetTop`). 밀린 동안 `getBoundingClientRect`를 아이폰은 보이는 자리부터, 크롬은 화면 맨 위부터 셈.
 - 한달 달력의 클래스(`fr-r2`, `gr-pp`, `bd-u2`, `lg-n` …)는 모양을 정한 꼬리표이고 늘 같이 붙음. 규칙끼리 순서와 세기에 기대고 있어서 한 묶음으로 다룰 것.
 - 공휴일(`HOL`, views.js)은 해마다 새로 넣어야 함.
