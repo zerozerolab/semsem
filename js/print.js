@@ -112,7 +112,7 @@ function rcLines(vv, fm = 'rc') {
       const N = dd.evs.map(e => ({ tm: hm(e.start), l: nm(e), on: 1, its: dd.tds.filter(t => t.parent === e.id) }));
       if (dd.loose.length) N.push({ tm: _t('할 일'), l: '', its: dd.loose });
       N.forEach((n, i) =>
-        push({ k: 'fl', ...n, its: n.its.map(t => ({ l: nm(t), done: t.done })), nx: !!(N[i + 1] && N[i + 1].on) })
+        push({ k: 'fl', ...n, its: n.its.map(t => ({ l: nm(t), done: t.done })), nx: !!(N[i + 1] && N[i + 1].on), up: i > 0 })
       );
       if (!dd.evs.length && !dd.loose.length) push({ k: 't', l: _t('기록 없음'), c: 1, sm: 1 });
     } else if (fm === 'review') {
@@ -127,15 +127,17 @@ function rcLines(vv, fm = 'rc') {
       if (!rs.length) return;
       push({ k: 'sec', l: sn });
       G(4);
-      rs.forEach(r => {
+      /* 하루 영수증: 할 일은 일정 이름보다 조금 뒤로(in), 구역 첫 줄이 아닌 줄은 앞을 벌림(up) */
+      const day1 = v === 'day';
+      rs.forEach((r, i) => {
         if (r.e) {
           const ch = tds.filter(t => t.parent === r.e.id),
             cd = ch.filter(t => t.done).length;
-          push({ k: 'ev', tm: hm(r.e.start), l: nm(r.e), r: ch.length ? `${cd}/${ch.length}` : '' });
-          ch.forEach(t => push({ k: 'td', l: nm(t), done: t.done }));
-        } else push({ k: 'ev', tm: hm(r.t.start), l: nm(r.t), box: r.t.done, lite: 1 });
+          push({ k: 'ev', tm: hm(r.e.start), l: nm(r.e), r: ch.length ? `${cd}/${ch.length}` : '', up: day1 && i > 0 });
+          ch.forEach(t => push({ k: 'td', l: nm(t), done: t.done, in: day1, up: day1 }));
+        } else push({ k: 'ev', tm: hm(r.t.start), l: nm(r.t), box: r.t.done, lite: 1, in: day1, up: day1 && i > 0 });
       });
-      G(9); /* 구역 안은 어느 줄이든 같은 간격(LN), 구역 사이만 띄움 */
+      G(9); /* 구역 안의 줄 간격은 LN(하루 영수증은 upOf만큼 더), 구역 사이만 띄움 */
     });
     if (fm === 'rc' && !rows.length) {
       push({ k: 't', l: _t('기록 없음'), c: 1, sm: 1 });
@@ -736,12 +738,26 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     F = PF,
     TC = 44,
     NX = P + 50 /* 타임라인 이름 자리 */,
-    LN = 18 /* 하루 목록 줄 간격: 일정·딸린 할 일·일정 없는 할 일·줄바꿈한 이름까지 모두 같게 */,
+    LN = 18 /* 하루 목록 줄 간격: 일정·딸린 할 일·일정 없는 할 일·줄바꿈한 이름까지 모두 같게. 하루 영수증만 줄 앞에 upOf를 더함 */,
     LF = 17 /* 타임라인·한 일 정리 줄 간격 */,
     NW = W < RW58 * 0.85,
     TZ = NW ? 10 : 11,
     BX = 10,
     BT = 15 /* 체크칸 크기와, 칸 왼쪽 끝에서 이름까지. 모든 영수증·용지에서 같게 */,
+    IN = 4.9 /* 하루 영수증·타임라인: 할 일 칸이 일정 이름 앞에서 물러나는 만큼 */,
+    GR = 2.17 /* 하루 영수증·타임라인: 줄마다 앞에 더 벌리는 만큼(구역 첫 줄 말고). 두 줄로 바뀐 이름의 둘째 줄은 안 벌려 한 이름으로 보이게 */,
+    UP = 0.9 /* 거기에 더해 일정 줄 앞에만 더 벌리는 만큼 */,
+    upOf = o => (o.up ? GR + (o.k === 'td' || o.lite || (o.k === 'fl' && !o.on) ? 0 : UP) : 0),
+    flY = o => {
+      /* 타임라인 한 묶음: 할 일 줄마다의 자리(첫 줄 가운데에서부터)와 전체 높이. 맨 밑 "할 일"은 첫 할 일 줄이 곧 첫 줄 */
+      let q = o.ln.length * LF;
+      const at = o.sub.map((c, i) => {
+        if ((i || o.ln.length) && !c[0].no) q += GR;
+        q += LF;
+        return q - LF;
+      });
+      return { at, h: Math.max(q, LF) };
+    },
     BN = 0.4 /* 주간 목록: 할 일 이름의 보이는 왼쪽 끝은 BT에서 이만큼 */,
     EZ = TZ,
     EL = NW
@@ -758,9 +774,9 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     t: o => (o.big ? 24 : o.sm ? 15 : 17),
     big: () => 26,
     sec: () => 19,
-    ev: () => LN,
+    ev: o => LN + upOf(o),
     evc: () => LN,
-    td: () => LN,
+    td: o => LN + upOf(o),
     tdc: () => LN,
     wb: o => o.lines.length * EL + 9,
     wr: () => (NW ? 14 : 16),
@@ -771,7 +787,7 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     cnt: () => 17,
     nl: () => 14.5,
     dl: () => 16,
-    fl: o => Math.max(o.ln.length + o.sub.length, 1) * LF,
+    fl: o => flY(o).h + upOf(o),
     rv2: o => o.h,
     rth: () => 17,
     rtr: () => LF,
@@ -895,6 +911,7 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     if (o.k === 'fl') {
       /* 딸린 할 일: 체크 칸과 이름을 옆으로 이어 적음. 한 줄보다 긴 것은 다음 줄로 */
       const mx = W - P - NX,
+        sx = mx - IN,
         sub = [];
       let c = null,
         X = 0;
@@ -902,10 +919,10 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
       o.its.forEach(t => {
         x.font = fnt(400, 11);
         const w = BT + x.measureText(t.l).width;
-        if (c && X + w <= mx) c.push({ ...t, x: X });
-        else if (w <= mx) sub.push((c = [{ ...t, x: (X = 0) }]));
+        if (c && X + w <= sx) c.push({ ...t, x: X });
+        else if (w <= sx) sub.push((c = [{ ...t, x: (X = 0) }]));
         else {
-          wrapW(t.l, mx - BT, 400, 11).forEach((l, i) => sub.push([{ l, done: t.done, x: 0, no: i > 0 }]));
+          wrapW(t.l, sx - BT, 400, 11).forEach((l, i) => sub.push([{ l, done: t.done, x: 0, no: i > 0 }]));
           c = null;
           return;
         }
@@ -1002,14 +1019,14 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
       ).forEach((l, i) => out.push({ ...o, l, dm: i ? '' : o.dm }));
     } else if (o.k === 'ev') {
       const lite = o.lite,
-        max = W - P * 2 - TC - (lite ? BT : o.r ? (o.dt ? 46 : 38) : 0),
+        max = W - P * 2 - TC - (lite ? BT + (o.in ? IN : 0) : o.r ? (o.dt ? 46 : 38) : 0),
         ln = wrapW(o.l, max, lite ? 400 : 700, lite ? 12 : 13.5);
       out.push({ ...o, l: ln[0] });
-      ln.slice(1).forEach(l => out.push({ k: 'evc', l, lite }));
+      ln.slice(1).forEach(l => out.push({ k: 'evc', l, lite, in: o.in }));
     } else if (o.k === 'td') {
-      const ln = wrapW(o.l, W - P * 2 - TC - BT, 400, 12);
+      const ln = wrapW(o.l, W - P * 2 - TC - BT - (o.in ? IN : 0), 400, 12);
       out.push({ ...o, l: ln[0] });
-      ln.slice(1).forEach(l => out.push({ k: 'tdc', l }));
+      ln.slice(1).forEach(l => out.push({ k: 'tdc', l, in: o.in }));
     } else out.push(o);
   });
   let Hh = P;
@@ -1095,7 +1112,7 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     x.strokeRect(X, Y, w, h);
     x.fillRect(X, Y, (w * p) / 100, h);
   };
-  /* 타임라인 한 줄: 점(꽉 참 = 일정, 빔 = 안 붙은 할 일)과 다음 점까지 세로선 */
+  /* 타임라인 한 줄: 점(꽉 참 = 일정, 빔 = 안 붙은 할 일)과 다음 점까지 세로선(h = 다음 점까지) */
   const flow = (o, X, Y, h) => {
     const LX = X + 5,
       TX = X + NX - P;
@@ -1108,11 +1125,12 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     while (tz > 8 && ((x.font = fnt(500, tz)), x.measureText(o.tm).width > NX - P - 18)) tz -= 0.5;
     txt(o.tm, X + 15, Y + LF / 2, 'left', 500, tz);
     o.ln.forEach((l, i) => txt(l, TX, Y + LF / 2 + i * LF, 'left', 700, 12.5));
+    const at = flY(o).at;
     o.sub.forEach((c, i) =>
       c.forEach(t => {
-        const cy = Y + LF / 2 + (o.ln.length + i) * LF;
-        if (!t.no) box(TX + t.x, cy, t.done);
-        txt(t.l, TX + t.x + BT, cy, 'left', 400, 11);
+        const cy = Y + LF / 2 + at[i];
+        if (!t.no) box(TX + IN + t.x, cy, t.done);
+        txt(t.l, TX + IN + t.x + BT, cy, 'left', 400, 11);
       })
     );
   };
@@ -1140,7 +1158,9 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
   /* sec: 구역 제목 바로 다음에서는 자르지 않음(제목만 앞 조각에 남지 않게) */ const brk = [];
   out.forEach(o => {
     const h = H[o.k](o),
-      cy = y + h / 2;
+      up = upOf(o),
+      sh = o.in ? IN : 0,
+      cy = y + (h + up) / 2;
     /* 요일 줄 바로 다음에서는 자르지 않음(요일만 따로 남지 않게) */ const cut =
       (['ev', 'sec', 'hr', 'big', 'clk', 'cal', 'wb', 'wr', 'fl', 'rth', 'rtr', 'dl'].includes(o.k) ||
         (o.k === 'pb' && !o.wide) ||
@@ -1179,7 +1199,7 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
       dayLab(o.lab, cy, o.now ? 800 : 500, 11.5);
       txt(o.l, P + TC, cy, 'left', o.off ? 700 : 400, 11);
     } else if (o.k === 'fl') {
-      flow(o, P, y, h);
+      flow(o, P, y + up, h - up + (o.up === undefined ? 0 : GR + UP)); /* 한 일 정리의 일정(up 없음)은 벌리지 않음 */
     } else if (o.k === 'rv2') {
       o.cols.forEach((c, j) => {
         let yy = y;
@@ -1226,8 +1246,8 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
       if (o.keep) dayLab(o.tm, cy, o.now ? 800 : 600, 11);
       else txt(o.tm, P, cy, 'left', o.now ? 800 : 600, 11);
       if (o.lite) {
-        box(P + TC, cy, o.box);
-        txt(o.l, P + TC + BT, cy, 'left', 400, 12);
+        box(P + TC + sh, cy, o.box);
+        txt(o.l, P + TC + sh + BT, cy, 'left', 400, 12);
       } else {
         txt(o.l, P + TC, cy, 'left', 700, o.z || 13.5);
         if (o.r) {
@@ -1239,12 +1259,12 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
         }
       }
     } else if (o.k === 'evc') {
-      txt(o.l, P + TC + (o.lite ? BT : 0), cy, 'left', o.lite ? 400 : 700, o.lite ? 12 : 13.5);
+      txt(o.l, P + TC + (o.lite ? sh + BT : 0), cy, 'left', o.lite ? 400 : 700, o.lite ? 12 : 13.5);
     } else if (o.k === 'td') {
-      box(P + TC, cy, o.done);
-      txt(o.l, P + TC + BT, cy, 'left', 400, 12);
+      box(P + TC + sh, cy, o.done);
+      txt(o.l, P + TC + sh + BT, cy, 'left', 400, 12);
     } else if (o.k === 'tdc') {
-      txt(o.l, P + TC + BT, cy, 'left', 400, 12);
+      txt(o.l, P + TC + sh + BT, cy, 'left', 400, 12);
     } else if (o.k === 'wb') {
       x.save();
       x.lineWidth = 0.6;

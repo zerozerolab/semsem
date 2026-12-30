@@ -2127,7 +2127,7 @@ def t_receipt_frame(b, url):
     y = a.ev("""()=>{const P=CanvasRenderingContext2D.prototype,f=P.fillText,o={};for(const [n,v,fm] of [['하루','day','rc'],['시계','clock','rc'],['타임라인','day','flow'],['한 일 정리','day','review']]){
       const Y=new Set();P.fillText=function(t,x,y){if(y!==0&&!this.getTransform().b&&x>40&&this.textAlign==='left')Y.add(Math.round(y*2)/2);return f.apply(this,arguments)};drawReceipt(276,2,v,fm);P.fillText=f;
       const a=[...Y].sort((p,q)=>p-q),g=a.slice(1).map((v,i)=>v-a[i]).filter(v=>v>1.5&&v<40);o[n]=[Math.min(...g),g.filter(v=>v>g.reduce((p,q)=>Math.min(p,q))+1.5&&v<24).length]}return o}""")
-    check('하루·시계·타임라인·한 일 정리: 구역 안의 줄 간격이 모두 같음', all(v[0] >= 15.5 and v[1] <= 1 for v in y.values()), str(y))
+    check('시계·한 일 정리: 구역 안의 줄 간격이 모두 같음(하루·타임라인은 따로 잼)', all(v[0] >= 15.5 and (v[1] <= 1 or n in ('하루', '타임라인')) for n, v in y.items()), str(y))
     h = a.ev("(()=>{rcPlan=true;mPlanForm='cal';const o=rcLines('month').find(x=>x.k==='pcal');mevs={};mrng=[];const W=276,h0=drawReceipt(W,1,'month').height;mevs={'2026-11-03':['가','나']};const h1=drawReceipt(W,1,'month').height;mevs={'2026-11-03':['가','나','다','라']};const h2=drawReceipt(W,1,'month').height;rcPlan=false;return [h0<h1,h2>h1,h1]})()")
     a.ev("(()=>{mevs={'2026-11-03':['가']};rcPlan=true})()")
     h.append(a.ev("drawReceipt(276,1,'month').height"))
@@ -2159,6 +2159,75 @@ def t_receipt_frame(b, url):
         ko = [n for n, x in t.items() if re.search('[가-힣]', x)]
         check(f'{lang}: 영수증 9가지에 번역 안 된 한국어가 없음', not ko and not a.errs, str(ko))
         a.close()
+
+
+def t_day_indent(b, url):
+    print('[하루 영수증·타임라인: 할 일은 조금 뒤, 줄 사이를 넓게]')
+    L = '가나다라마바사아자차카타파하' * 3
+    I = [item(1, typ='ev', start=420, end=480, title='아침 운동'), item(2, typ='ev', start=600, end=660, title='방 정리'), item(3, start=600, title='책상 닦기', parent='ci2'), item(4, start=600, title=L, parent='ci2', done=True),
+         item(5, typ='ev', start=720, end=780, title='점심 약속'), item(6, start=780, title='택배 보내기'), item(7, start=840, title='장보기 ' + L), item(8, typ='ev', start=900, end=960, title='낱말 여러 개로 된 아주 긴 이름을 여기에 다 적어 두기 ' + L),
+         item(9, typ='ev', start=1020, end=1080, title='산책'), item(10, typ='ev', start=1200, end=1260, title='취침 준비')]
+    a = App(b, url, {'items': I})
+    a.ev('fontReady()')
+    # 그리는 자리를 적음: 글자 [글, x, 기준선, 굵기, 오른쪽 끝], 네모 [x, 가운데], 점 [가운데], 세로선 [위, 아래]
+    js = """([v,f,W])=>{const P=CanvasRenderingContext2D.prototype,k={t:P.fillText,r:P.roundRect,a:P.arc,l:P.fillRect},o={t:[],b:[],a:[],l:[]};
+      P.fillText=function(t,x,y){if(this.getTransform().a>.5)o.t.push([t,x,y,/^bold/.test(this.font)?700:+(this.font.match(/^[1-9]00/)||[400])[0],x+this.measureText(t).width]);return k.t.apply(this,arguments)};
+      P.roundRect=function(x,y,w,h,r){if(r===1.5)o.b.push([x,y+h/2]);return k.r.apply(this,arguments)};P.arc=function(x,y){o.a.push(y);return k.a.apply(this,arguments)};
+      P.fillRect=function(x,y,w,h){if(w===1.2)o.l.push([y,y+h]);return k.l.apply(this,arguments)};
+      try{drawReceipt(W,2,v,f)}finally{P.fillText=k.t;P.roundRect=k.r;P.arc=k.a;P.fillRect=k.l}
+      return{...o,P:rollPad(),e:W-rollPad()}}"""
+    bad = []
+    for pp, W in [('53', 276), ('58', None), ('80', None), ('a4', 'a5'), ('a4', 'b6'), ('a4', 'a6')]:
+        a.ev(f"paper='{pp}'")
+        if pp == 'a4':
+            a.ev(f"diary='{W}'")
+            w, wf = a.ev('Math.round(RW58*DIARY[diary].w/58)'), a.ev('Math.round(240*DIARY[diary].w/58/PRINT_SCALE)')
+        else:
+            w = wf = a.ev('Math.round(240*rollMM()/48/PRINT_SCALE)')
+        for v, f, n0, ln in [('day', 'rc', 44, 18), ('day', 'flow', 50, 17)]:
+            g = a.pg.evaluate(js, [v, f, w if f == 'rc' else wf])
+            nx = g['P'] + n0
+            ev = [t for t in g['t'] if t[3] == 700 and abs(t[1] - nx) < .01]
+            # 할 일 네모와 이름은 모두 같은 세로줄(타임라인은 옆으로 이어 적은 것이 있어 줄마다 첫 칸)
+            first = {}
+            for x, y in g['b']:
+                first[round(y, 2)] = min(x, first.get(round(y, 2), 999))
+            nm = [t for t in g['t'] if t[3] == 400 and abs(t[1] - nx - 4.9 - 15) < .01]
+            over = [t[0] for t in ev + nm if t[4] > g['e'] + .5]
+            if len(g['b']) != 4 or any(abs(x - nx - 4.9) > .01 for x in first.values()) or len(nm) < 6 or over:
+                bad.append(f"{pp} {W} {f} 자리 {g['b']} {len(nm)} {over}")
+            # 줄 간격: 할 일 앞은 ln+2.17, 일정 앞은 거기에 0.9 더, 두 줄로 바뀐 이름의 둘째 줄은 ln
+            z = {}
+            for t in ev + nm:
+                z.setdefault(round(t[2], 1), t)
+            Y = sorted((t[2], t[3], t[0]) for t in z.values())
+            kind = lambda t: 'ev' if t.startswith(('방 정리', '점심', '산책', '취침', '낱말')) else 'td' if t.startswith(('책상', '가나다라', '택배', '장보기')) else ''
+            seen = set()
+            for p, q in zip(Y, Y[1:]):
+                d = q[0] - p[0]
+                if d > 26:
+                    continue  # 구역 사이
+                k = kind(q[2]) if not (q[2].startswith('가') and (q[1] == 700 or p[2].startswith((*L[:14], '장보기')))) else ''
+                seen.add(k)
+                want = ln + {'ev': 3.07, 'td': 2.17, '': 0}[k]
+                if abs(d - want) > .75:  # 굵기가 바뀌면 기준선이 반 픽셀쯤 다름
+                    bad.append(f'{pp} {W} {f} 간격 {p[2][:6]}→{q[2][:6]} {d:.2f}')
+            if seen != {'ev', 'td', ''}:
+                bad.append(f'{pp} {W} {f} 못 잰 것 {seen}')
+            if f == 'flow':
+                # 점은 그 줄 가운데, 세로선은 첫 점에서 마지막 일정 점까지 끊기지 않음
+                D, S = g['a'], g['l']
+                tm = {t[0]: t[2] for t in g['t'] if t[3] == 500}
+                gap = [round(q - p, 2) for p, q in zip(D, list(tm.values()))]
+                if len(D) != 7 or max(gap) - min(gap) > .5 or [round(s[0], 2) for s in S] != [round(d, 2) for d in D[:5]] or [round(s[1], 2) for s in S] != [round(d, 2) for d in D[1:6]]:
+                    bad.append(f'{pp} {W} 점과 선 {D} {S} {gap}')
+    check('할 일 네모와 이름이 모두 한 세로줄, 줄 사이가 정한 만큼(두 줄 이름은 붙여서), 긴 이름도 종이 안(용지 여섯 가지)', not bad and not a.errs, f'{len(bad)}: {bad[:4]} {a.errs}')
+    # 시계와 한 일 정리는 그대로
+    a.ev("paper='53'")
+    g = a.pg.evaluate(js, ['clock', 'rc', 276])
+    h = a.pg.evaluate(js, ['day', 'review', 276])
+    check('시계 목록과 한 일 정리는 그대로', all(abs(x - 48) < .01 for x, _ in g['b']) and [round(q - p, 2) for p, q in zip(h['a'], h['a'][1:])].count(17) >= 4 and all(abs(p[1] - q) < .01 for p, q in zip(h['l'], h['a'][1:])), f"{g['b']} {h['a']} {h['l']}")
+    a.close()
 
 
 # ---------- 14-3. 줄맞춤: 그려진 점으로 잼 ----------
@@ -4456,7 +4525,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays, t_clock]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays, t_clock]:
             try:
                 t(b, url)
             except Exception as e:
