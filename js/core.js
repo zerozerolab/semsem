@@ -194,14 +194,14 @@ const cleanAll = o => {
     mrng: arr(o.mrng)
       .filter(r => r && DRE.test(r.s) && DRE.test(r.e) && r.s < r.e && S(r.t, 40))
       .map(r => ({ s: r.s, e: r.e, t: S(r.t, 40) })),
-    /* 쿼터 캘린더(js/quarter.js): 이름(14자)·시작·마감(없으면 빈 글)·메모(80자, 여러 줄)·반복(r: 몇 달마다, 반복할 때만 있음)·색 번호(c: 0~9). 적을 때는 한 해 12개까지 */
+    /* 쿼터 캘린더(js/quarter.js): 이름(14자)·시작·마감(없으면 빈 글)·메모(80자, 여러 줄)·반복(r: 몇 달마다, 반복할 때만 있음)·색 번호(c: 0~9). 적을 때는 한 해 12개까지. 마감은 다음 해여도 됨(100년 안) */
     qcal: arr(o.qcal)
       .filter(x => x && S(x.id) && DRE.test(x.s) && S(x.n, 14).trim())
       .map(x => ({
         id: S(x.id, 40),
         n: S(x.n, 14),
         s: x.s,
-        e: DRE.test(x.e) && x.e > x.s && x.e.slice(0, 4) === x.s.slice(0, 4) ? x.e : '',
+        e: DRE.test(x.e) && x.e > x.s && x.e.slice(0, 4) - x.s.slice(0, 4) < 100 ? x.e : '',
         m: S(x.m, 80),
         ...(Number.isInteger(x.r) && x.r > 0 && x.r < 12 ? { r: x.r } : {}),
         ...(tintOk(x.c) ? { c: x.c } : {}) /* 없거나 이상하면 뺐다가 qcTint가 정함 */

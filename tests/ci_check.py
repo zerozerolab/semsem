@@ -642,9 +642,9 @@ def t_quarter(b, url):
     check('제목 "2026년 11월"을 누르면 2026 창이 뜸', a.ev("$('qcMid').textContent") == '2026년 11월' and a.ev("[$('qcSheet').open,document.querySelector('.qhd h2').textContent]") == [True, '2026'])
     a.pg.click('#qcAdd')
     errs = [qform(a, '', '2026-03-02'), qform(a, '이름', ''), qform(a, '이름', '2026-03-02', '2026-03-01'),
-            qform(a, '이름', '2027-03-02'), qform(a, '이름', '2026-12-30', '2027-01-02')]
-    check('이름·시작이 없거나 마감이 앞이거나 다른 해 날짜면 저장 안 하고 알림',
-          errs == ['이름 없음', '시작 없음', '마감이 시작보다 앞', '2026년 날짜만', '2026년 날짜만'], str(errs))
+            qform(a, '이름', '2027-03-02', '2026-12-30')]
+    check('이름·시작이 없거나 마감이 앞이면 저장 안 하고 알림',
+          errs == ['이름 없음', '시작 없음', '마감이 시작보다 앞', '마감이 시작보다 앞'], str(errs))
     ok = qform(a, '가' * 20, '2026-03-02', '2026-05-10', '나' * 90)
     q = (a.saved().get('qcal') or [{}])[0]
     check('적으면 저장됨(이름 14자, 메모 80자까지)',
@@ -713,12 +713,18 @@ def t_datepick(b, url):
         check('월요일부터, 11월 1일은 일요일 자리, 30일까지', [r['t'], r['wd'], r['first'], r['n']] == ['2026년 11월', '월화수목금토일', 6, 30], str(r))
         a.pg.tap('.dpa[data-n="1"]')
         r1 = a.ev(DP)
-        check('그 해 12월에서 다음 달은 안 눌림, 달력 높이·자리는 그대로', r1['t'] == '2026년 12월' and r1['off'] == [False, True] and r1['box'] == r['box'], str(r1))
+        a.pg.tap('.dpa[data-n="1"]')
+        r2 = a.ev(DP)
+        check('12월에서 다음 달은 다음 해 1월, 달력 높이·자리는 그대로', [r1['t'], r2['t']] == ['2026년 12월', '2027년 1월'] and r1['off'] == [False, False] and r1['box'] == r2['box'] == r['box'], f'{r1} {r2}')
         a.pg.tap('.dpt')
-        hid = a.ev("[...dpD.querySelectorAll('.dpa')].map(b=>b.disabled)")
+        a.pg.tap('.dpa[data-n="12"]')
+        hid = [a.ev(DP)['t']]
+        a.pg.tap('.dpa[data-n="-12"]')
+        a.pg.tap('.dpa[data-n="-12"]')
+        hid.append(a.ev(DP)['t'])
         a.pg.tap('[data-m="2026-08"]')
         r2 = a.ev(DP)
-        check('제목을 누르면 달 고르기, 고른 달이 뜸(여섯 줄이어도 높이 같음)', hid == [True, True] and r2['t'] == '2026년 8월' and r2['n'] == 31 and r2['box'] == r['box'], f'{hid} {r2}')
+        check('제목을 누르면 달 고르기(화살표는 해 넘기기), 고른 달이 뜸(여섯 줄이어도 높이 같음)', hid == ['2028년 1월', '2026년 1월'] and r2['t'] == '2026년 8월' and r2['n'] == 31 and r2['box'] == r['box'], f'{hid} {r2}')
         a.pg.tap('[data-dd="2026-08-07"]')
         a.pg.wait_for_timeout(60)
         r = a.ev(DP)
@@ -780,6 +786,85 @@ def t_datepick(b, url):
         ko = ko or a.ev("/[가-힣]/.test(dpD.innerHTML)")
         check(f'{lang}: 달력 글자가 그 나라 말, 창이 올라오는 중에 눌러도 제자리', [r['t'], r['wd'], ko] == [t, wd, False] and 0 <= r['row'][1] - r['box'][3] <= 1 and not a.errs, str(r))
         a.close()
+
+
+def t_quarter_cross(b, url):
+    print('[쿼터 캘린더: 해를 넘기는 항목]')
+    L = [qitem(1, '겨울 수영', '2026-11-10', '2027-02-20', '메모'), {**qitem(2, '필사', '2026-10-05', '2027-04-05'), 'r': 3}, qitem(3, '집 구하기', '2025-12-20', '2028-06-10'),
+         {**qitem(4, '점검', '2026-10-05', '2027-02-01'), 'r': 6}, {**qitem(5, '매달', '2026-11-30'), 'r': 1}, qitem(6, '올해만', '2026-03-01', '2026-04-01')]
+    a = App(b, url, {'items': [], 'qcal': L})
+    check('저장해 둔 마감이 다음 해여도 읽을 때 안 버림', [x['e'] for x in a.ev('qcal')] == [x['e'] for x in L])
+    see = """()=>[...qcW.querySelectorAll('.qln')].map(l=>{const p=l.parentNode.getBoundingClientRect(),q=l.querySelector('.qb')?.getBoundingClientRect(),h=p.height;
+      return [l.querySelector('.qnv').textContent.replace(/ /g,''),[...l.querySelectorAll('.qd')].map(d=>qcMd(d.dataset.d)+(d.classList.contains('on')?'':'빈')).join(),q?Math.round((q.top-p.top)/h*100):'',q?Math.round((q.bottom-p.top)/h*100):'']})"""
+    qopen(a, '2026-06-01')
+    r = a.ev(see)
+    check('시작한 해: 빈 점에서 시작해 선이 밑 끝까지', r[0][:2] == ['겨울수영', '11/10빈'] and r[0][3] == 100 and r[1][:2] == ['필사', '10/5'] and r[1][3] == 100, str(r))
+    check('가운데 해: 점 없이 위에서 밑까지', r[2] == ['집구하기', '', 7, 100], str(r[2]))
+    check('마감 없는 반복은 시작한 해 12월까지', r[4][1] == '11/30,12/30', str(r[4]))
+    q = a.ev("[...qcW.querySelectorAll('.qpp')].slice(1).map(p=>[...p.querySelectorAll('.qr button')].map(t=>t.textContent).join())")
+    check('분기: 4분기에 다 보임', q[3] == '겨울 수영,필사,집 구하기,점검,매달' and q[1] == '집 구하기,올해만', str(q))
+    a.pg.click('.qnv[data-q=q3]')
+    p = a.ev("[qcPop.hidden,qcPop.querySelector('span').textContent]")
+    check('점이 없는 해에도 이름을 누르면 말풍선, 다른 해 날짜에는 해가 붙음', p[0] is False and p[1].startswith('2025/12/20 시작'), str(p))
+    a.pg.click('#qcPop')
+    a.pg.wait_for_timeout(300)
+    t = a.ev(DP)['tx']
+    check('적는 창의 날짜 칸도 다른 해면 해가 붙음', t == ['2025년 12월 20일', '2028년 6월 10일'], str(t))
+    a.pg.click('#qcX')
+    a.pg.click('#qcCl')
+    qopen(a, '2027-06-01')
+    r = a.ev(see)
+    o = a.ev("""()=>{const p=qcW.querySelector('.qpl').getBoundingClientRect(),g=getComputedStyle(qcW.querySelector('.qdv'),'::before'),v={top:p.top+parseFloat(g.top),bottom:p.bottom-parseFloat(g.bottom)},l=[...qcW.querySelectorAll('.qln .qb')][2].getBoundingClientRect();return [v.top-l.top,l.bottom-v.bottom]}""")
+    check('이어지는 선이 축 위로 넘는 길이와 밑으로 넘는 길이가 같음', abs(o[0] - o[1]) < 0.3 and 3 < o[0] < 12, str(o))
+    check('다음 해: 위 끝에서 이어져 마감 점까지, 그 해에 날이 없는 반복과 올해만인 것은 안 보임',
+          [x[0] for x in r] == ['겨울수영', '필사', '집구하기'] and r[0][1:3] == ['2/20', 7] and r[1][1:3] == ['1/5,4/5', 7], str(r))
+    d = a.ev("[...qcW.querySelectorAll('.qpp')].slice(1).map(p=>[...p.querySelectorAll('.ql time')].map(t=>t.textContent).join())")
+    check('다음 해 마감 목록에 나옴', d == ['1/5,2/20', '4/5', '', ''], str(d))
+    # 영수증
+    a.ev("rcYear=true")
+    ls = a.ev("rcLines('year').filter(o=>o.k==='ev'||/~/.test(o.l||'')).map(o=>o.k==='ev'?[o.tm,o.l,o.r]:o.l)")
+    y = a.ev("yhLay(qcList(),300,1).rows.map(r=>[r.o.n,r.from===YH.P,r.to===YH.L-YH.P,r.open,r.ds.length])")
+    check('다음 해 영수증 목록: 1년이 넘어 헷갈리는 것만 해까지', ls == [['12.20', '집 구하기', '~6.10'], '2025.12.20 ~ 2028.6.10', ['11.10', '겨울 수영', '~2.20'], ['1.5', '필사', '']], str(ls))
+    check('다음 해 영수증 그림: 앞 해에서 이어진 선은 왼쪽 끝부터', y == [['겨울 수영', True, False, False, 1], ['필사', True, False, False, 2], ['집 구하기', True, True, False, 0]], str(y))
+    a.ev("rcYear=false;$('qcSheet').close()")
+    # 다른 해로만 적으면 그 해를 보여 줌, 걸치면 보던 해 그대로
+    qopen(a, '2026-12-01')
+    a.pg.click('#qcAdd')
+    e = qform(a, '내년', '2027-03-02')
+    h = [e, a.ev("[qcY,qcW.querySelector('h2').textContent,qcList().some(x=>x.n==='내년')]")]
+    a.pg.click('#qcCl')
+    h.append(a.ev('[view,sel]'))
+    qopen(a, '2026-12-01')
+    a.pg.click('#qcAdd')
+    h += [qform(a, '걸침', '2026-12-30', '2027-01-02'), a.ev('qcY')]
+    check('다른 해로만 적으면 저장한 뒤 그 해, 걸치면 보던 해 그대로', h == ['', [2027, '2027', True], ['month', '2026-12-01'], '', 2026], str(h))
+    # 12개: 걸친 해마다 하나로 셈
+    a.ev("qcal=[...Array(12)].map((_,i)=>({id:'n'+i,n:'내년'+i,s:'2027-03-0'+(1+i%9),e:'',m:'',c:0}));save();qcRender()")
+    a.pg.click('#qcAdd')
+    n = [qform(a, '걸침', '2026-12-30', '2027-01-02'), qform(a, '걸침', '2026-12-30', '2026-12-31')]
+    a.ev("qcY=2027;qcRender();qcEdit(qcal.find(x=>x.id==='n0'))")
+    n.append(qform(a, '내년0', '2026-12-30', '2027-03-01'))
+    check('다음 해가 12개면 걸치게는 못 적고, 이미 있던 것은 고칠 수 있음', n == ['2027년은 12개까지', '', ''], str(n))
+    # 백업
+    a.ev(f"qcal={json.dumps(L)};save();$('qcSheet').close()")
+    a.ev('navigator.canShare=undefined')
+    a.open_backup()
+    with a.pg.expect_download() as dl:
+        a.pg.click('#bkOut')
+    path = tmpjson(None, raw='')
+    dl.value.save_as(path)
+    a.load_file(path)
+    a.pg.click('#bkMerge')
+    a.pg.wait_for_timeout(200)
+    m = a.saved()['qcal']
+    a.ev('qcal=[];save()')
+    a.load_file(path)
+    a.pg.click('#bkReplace')
+    a.pg.click('#bkReplace')
+    a.pg.wait_for_timeout(200)
+    check('백업에 들어가고, 합치거나 바꿔도 마감이 그대로', m == L == a.saved()['qcal'], str(m))
+    check('해를 넘기는 항목 시험 중 오류 없음', not a.errs, '; '.join(a.errs))
+    a.close()
 
 
 def t_quarter_year(b, url):
@@ -3340,7 +3425,7 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
-                  t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
+                  t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
                   t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_month_height, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag]:
             try:
                 t(b, url)

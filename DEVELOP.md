@@ -42,7 +42,7 @@
 | `inbox` | 덤프 `{ id, title, done }` |
 | `dmemos` · `memos` | 날짜별 메모 · 주간 메모(그 주 월요일 날짜) |
 | `mevs` · `mrng` | 한달에 바로 적은 하루 일정 `{ 날짜: [글] }` · 여러 날 일정 `{ s, e, t }` |
-| `qcal` | 쿼터 캘린더 `{ id, n, s, e, m, r, c }`. `c`(색 번호)는 화면에 안 그리지만 저장은 그대로 |
+| `qcal` | 쿼터 캘린더 `{ id, n, s, e, m, r, c }`. `e`는 다음 해여도 됨. `c`(색 번호)는 화면에 안 그리지만 저장은 그대로 |
 | `cats` · `rest` · `sample` · `view` | 분류 · 쉬는 날 `{ 날짜: true }` · 예시인지 · 옛 버전이 쓰던 보던 화면 |
 
 `daytl.slp` — 수면 시간 `{ mode: 'fold'|'off', bed, wake, days: { 날짜: { bed, wake } } }`

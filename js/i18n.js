@@ -450,7 +450,7 @@ const TR = {
   '{0}개까지': ['Up to {0}', '{0}件まで'],
   '이름 없음|알림': ['No name', '名前なし'],
   '시작 없음': ['No start date', '開始日なし'],
-  '{0}년 날짜만': ['Dates in {0} only', '{0}年の日付のみ'],
+  '{0}년은 {1}개까지': ['Up to {1} in {0}', '{0}年は{1}件まで'],
   '마감이 시작보다 앞': ['Due is before start', '締切が開始より前']
 };
 const _t = (s, ...a) => {
@@ -492,6 +492,10 @@ const D_ = {
       : LANG === 'ja'
         ? `${m + 1}月${dd}日`
         : `${m + 1}월 ${dd}일` /* 11월 28일 */,
+  ymd: d =>
+    LANG === 'en'
+      ? `${MON_EN[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`
+      : `${D_.ym(d.getFullYear(), d.getMonth())}${LANG === 'ja' ? '' : ' '}${D_.day(d.getDate())}` /* 2027년 1월 15일 */,
   full: d =>
     LANG === 'en'
       ? `${WDS[d.getDay()]}, ${MON_EN[d.getMonth()]} ${d.getDate()}`

@@ -42,12 +42,15 @@ function rcLines(vv, fm = 'rc') {
       tight = isSheet() && diary === 'a6'; /* A6 다이어리: 12개가 한 조각(12cm)에 들어가게 촘촘히 */
     head(String(qcY), 1);
     if (!all.length) push({ k: 't', l: _t('적어 둔 일정 없음'), c: 1, sm: 1 });
+    const on = o => (o.r ? qcSee(o).ds[0] : o.s); /* 앞 해부터 되풀이하는 것은 올해 첫 날로 */
     all
-      .sort((a, b) => (a.s < b.s ? -1 : +(a.s > b.s)))
+      .sort((a, b) => (on(a) < on(b) ? -1 : +(on(a) > on(b))))
       .forEach(o => {
-        const ds = o.r ? qcDots(o).map(md) : [md(o.s)];
+        const ds = o.r ? qcSee(o).ds.map(md) : [md(o.s)];
         push({ k: 'ev', tm: ds[0], l: o.n, r: !o.r && o.e ? '~' + md(o.e) : '', dt: 1 });
         if (ds[1]) push({ k: 't', l: ds.slice(1).join(' · '), sm: 1, ind: 44, sep: ' · ' });
+        /* 1년이 넘어 월·일만으로는 헷갈리면 해까지 적음 */
+        if (!o.r && o.e && qcYr(o.e) - qcYr(o.s) >= (o.e.slice(5) >= o.s.slice(5) ? 1 : 2)) push({ k: 't', l: `${qcYr(o.s)}.${md(o.s)} ~ ${qcYr(o.e)}.${md(o.e)}`, sm: 1, ind: 44 });
         if (o.m) push({ k: 't', l: o.m, sm: 1, ind: 44 });
         G(tight ? 1 : 5);
       });
@@ -565,19 +568,21 @@ function yhLay(its, h, fit) {
     };
   const rows = its.map((o, i) => {
     const range = !o.r && o.e && o.e !== o.s,
-      ds = o.r ? qcDots(o).map(d => X(d)) : range ? [X(o.s), X(o.e, 1)] : [X(o.s)],
+      { ds: dd, pre, post } = qcSee(o) /* 앞뒤 해로 이어지면 선이 끝까지 감 */,
+      ds = dd.map(d => X(d, range && d === o.e)),
       ny = P + YH.top + rh * i + f * 0.55,
       y = ny + f * 0.5 + rh * 0.115 + r,
       ink = yhInk(o.n, f, 600, 1);
     /* 짧은 기간도 두 점이 안 겹치게 */
-    if (range && ds[1] - ds[0] < r * 2 + 3.4) {
+    if (range && ds.length > 1 && ds[1] - ds[0] < r * 2 + 3.4) {
       ds[1] = Math.min(L - P - r, ds[0] + r * 2 + 3.4);
       ds[0] = ds[1] - r * 2 - 3.4;
     }
     /* 이름이 오른쪽으로 넘치면 끝점에 오른쪽을 맞춤 */
-    const a = ds[0] - r,
-      nx = a + ink.w > L - P ? Math.max(P, ds[ds.length - 1] + r - ink.w) : a;
-    return { o, ds, range, y, ny, nx, l: ink.l, w: ink.w };
+    const a = pre ? P : ds[0] - r,
+      b = post ? L - P : ds[ds.length - 1] + r,
+      nx = a + ink.w > L - P ? Math.max(P, b - ink.w) : a;
+    return { o, ds, from: pre ? P : ds[0], to: post ? L - P : ds[ds.length - 1], open: range && !pre, y, ny, nx, l: ink.l, w: ink.w };
   });
   return { rows, rh, f, r, c, tx, H: fit ? YH.top + P * 2 + 4 + rh * n : h };
 }
@@ -610,16 +615,16 @@ function drawYearH(its, h, sc, fit) {
     const t = _t('적어 둔 일정 없음');
     txt(t, L / 2 - yhInk(t, 11, 400, 1).w / 2, P + YH.top + YH.max / 2, 400, 11);
   }
-  rows.forEach(({ o, ds, range, y, ny, nx, l }) => {
+  rows.forEach(({ o, ds, from, to, open: op, y, ny, nx, l }) => {
     x.lineWidth = 1.2;
     x.setLineDash(o.r ? [1.4, 2.6] : []);
     x.beginPath();
-    x.moveTo(ds[0], y);
-    x.lineTo(ds[ds.length - 1], y);
+    x.moveTo(from, y);
+    x.lineTo(to, y);
     x.stroke();
     x.setLineDash([]);
     ds.forEach((X, j) => {
-      const open = range && !j;
+      const open = op && !j;
       x.beginPath();
       x.arc(X, y, open ? r - 0.6 : r, 0, Math.PI * 2);
       x.fillStyle = open ? '#fff' : '#000';

@@ -2,29 +2,44 @@
    여는 곳: 한달 화면의 큰 제목 "○년 ○월"(#qcMid). 한달 위로 뜨고, 닫으면 보던 달 그대로
    첫 쪽 = 1~12월 세로 축에 항목마다 세로선(빈 점 = 시작, 꽉 찬 점 = 마감), 옆으로 넘기면 분기 네 쪽
    반복하는 항목은 선 대신 점선에 꽉 찬 점 여러 개. 점·선·글씨 모두 검정
-   데이터: qcal(js/core.js) = [{ id, n 이름, s 시작, e 마감(없으면 ''), m 메모, r 몇 달마다(반복할 때만), c 색 번호(지금은 안 그림) }]. 시작한 날의 해에 속함.
+   데이터: qcal(js/core.js) = [{ id, n 이름, s 시작, e 마감(없으면 ''), m 메모, r 몇 달마다(반복할 때만), c 색 번호(지금은 안 그림) }]. 해를 넘기면 걸친 해마다 다 보임.
      일정·할 일과 따로 저장되고, 하루·주간·한달 달력이나 그 영수증에는 안 나옴. 이 창의 영수증은 js/print.js(rcYear) */
-const QC_MAX = 12 /* 한 해에 적을 수 있는 개수. 백업을 합쳐 넘친 것은 그대로 보여 주고 더 적기만 막음 */,
+const QC_MAX = 12 /* 한 해에 적을 수 있는 개수(그 해 화면에 보이는 것을 셈. 해를 넘기는 것은 걸친 해마다 하나). 백업을 합쳐 넘친 것은 그대로 보여 주고 더 적기만 막음 */,
   QC_N = 14 /* 이름 글자 수 */,
   QC_TOP = 7.6 /* 세로 축: 1월 1일 자리(%) */,
-  QC_LEN = 91.4; /* 1월 1일~12월 31일 길이(%) */
+  QC_LEN = 91.4 /* 1월 1일~12월 31일 길이(%) */,
+  QC_OUT = 1; /* 앞뒤 해로 이어지는 선이 축 끝을 넘는 길이(%). 위아래 같게 */
 let qcY = 0 /* 보는 해 */,
   qcPg = 0 /* 보는 쪽: 0 한 해, 1~4 분기 */,
   qcSel = '' /* 말풍선이 떠 있는 점: 항목|날짜 */,
   qcEd = null; /* 고치는 항목(null이면 새 항목) */
-const qcList = () => qcal.filter(x => x.s.slice(0, 4) === String(qcY)),
-  qcMd = d => `${+d.slice(5, 7)}/${+d.slice(8)}`,
-  /* 반복하는 날들: 시작한 날부터 r달마다 마감(없으면 12월 31일)까지. 없는 날짜(2월 31일)는 그달 마지막 날 */
+const qcMd = d => `${+d.slice(5, 7)}/${+d.slice(8)}`,
+  qcYr = d => +d.slice(0, 4),
+  /* 반복하는 날들: 시작한 날부터 r달마다 마감(없으면 그 해 12월 31일)까지. 없는 날짜(2월 31일)는 그달 마지막 날 */
   qcDots = x => {
     const [y, m, d] = x.s.split('-').map(Number),
       to = x.e || `${y}-12-31`,
       out = [];
-    for (let k = m; k <= 12; k += x.r) {
-      const t = `${y}-${p2(k)}-${p2(Math.min(d, new Date(y, k, 0).getDate()))}`;
-      if (t <= to) out.push(t);
+    for (let k = m - 1; ; k += x.r) {
+      const Y = y + Math.floor(k / 12),
+        M = (k % 12) + 1,
+        t = `${Y}-${p2(M)}-${p2(Math.min(d, new Date(Y, M, 0).getDate()))}`;
+      if (t > to) return out;
+      out.push(t);
     }
-    return out;
   },
+  /* 그 해에 보일 점들. pre·post = 앞 해에서 이어짐·다음 해로 이어짐(점 없이 선이 축 끝을 조금 넘음) */
+  qcSee = (x, y = qcY) => {
+    const all = x.r ? qcDots(x) : x.e ? [x.s, x.e] : [x.s];
+    return { ds: all.filter(d => qcYr(d) === y), pre: qcYr(all[0]) < y, post: qcYr(all[all.length - 1]) > y };
+  },
+  qcList = (y = qcY) =>
+    qcal.filter(x => {
+      const v = qcSee(x, y);
+      return v.ds.length || (!x.r && v.pre && v.post);
+    }),
+  /* 보는 해가 아닌 날짜에는 해를 붙임 */
+  qcMdY = d => (qcYr(d) === qcY ? '' : `${qcYr(d)}/`) + qcMd(d),
   qcEvery = n => (n === 1 ? _t('매달') : _t('{0}달마다', n)),
   /* 말풍선 둘째 줄: 하고 있는 것은 며칠째, 시작 전이거나 끝난 것은 시작 – 마감 */
   qcWhen = (x, d) =>
@@ -33,8 +48,8 @@ const qcList = () => qcal.filter(x => x.s.slice(0, 4) === String(qcY)),
       : !x.e
         ? qcMd(x.s)
         : T >= x.s && T <= x.e
-          ? _t('{0} 시작 · {1}일째', qcMd(x.s), Math.round((pd(T) - pd(x.s)) / 864e5) + 1)
-          : `${qcMd(x.s)} – ${qcMd(x.e)}`,
+          ? _t('{0} 시작 · {1}일째', qcMdY(x.s), Math.round((pd(T) - pd(x.s)) / 864e5) + 1)
+          : `${qcMdY(x.s)} – ${qcMdY(x.e)}`,
   /* 그해 안에서 날짜의 세로 자리(%). 윤년이면 366일로 나눔 */
   qcPos = d => {
     const a = new Date(qcY, 0, 1),
@@ -79,12 +94,13 @@ function qcYear(L) {
       `<button type="button" class="qh" data-q="${esc(x.id)}" data-d="${d}" style="top:${qcPos(d)}%" aria-label="${esc(x.n)} ${mevMd(d)}"></button>`,
     dot = (d, c) => `<i class="qd${c}" data-d="${d}" style="top:${qcPos(d)}%"></i>`,
     ln = x => {
-      const ds = x.r ? qcDots(x) : x.e ? [x.s, x.e] : [x.s],
-        a = qcPos(ds[0]),
-        b = qcPos(ds[ds.length - 1]);
+      const { ds, pre, post } = qcSee(x),
+        a = pre ? QC_TOP - QC_OUT : qcPos(ds[0]),
+        b = post ? QC_TOP + QC_LEN + QC_OUT : qcPos(ds[ds.length - 1]),
+        s = ds[0] || x.s /* 이름을 누르면 말풍선이 뜰 점 */;
       return `<div class="qln">${
         b > a ? `<i class="qb${x.r ? ' rp' : ''}" style="top:${a}%;height:${(b - a).toFixed(2)}%"></i>` : ''
-      }${ds.map((d, i) => dot(d, x.r ? ' on rp' : i || !x.e ? ' on' : '')).join('')}<span class="qnv" data-q="${esc(x.id)}" data-d="${x.s}" aria-hidden="true" style="top:calc(${a}% + 3px)">${qcTall(x.n)}</span>${ds.map(d => hit(x, d)).join('')}</div>`;
+      }${ds.map(d => dot(d, x.r ? ' on rp' : x.e && d === x.s ? '' : ' on')).join('')}<span class="qnv" data-q="${esc(x.id)}" data-d="${s}" aria-hidden="true" style="top:calc(${pre ? QC_TOP : a}% + 3px)">${qcTall(x.n)}</span>${ds.map(d => hit(x, d)).join('')}</div>`;
     };
   return `<div class="qpl" style="--n:${Math.max(L.length, 1)}"><div class="qax" aria-hidden="true">${ax}</div><div class="qdv"></div>${
     T.slice(0, 4) === String(qcY) ? `<div class="qtd" style="top:${qcPos(T)}%"></div>` : ''
@@ -286,7 +302,7 @@ function qcTap(x, el) {
   qcPop.style.left = qcPop.style.top = 0; /* 먼저 있던 자리에 눌려 폭이 좁게 재어지지 않게 */
   const row = el.dataset.w === 'r',
     ln = el.closest('.qln'),
-    r = (row ? el : ln.querySelector(`.qd[data-d="${d}"]`)).getBoundingClientRect(),
+    r = (row ? el : ln.querySelector(`.qd[data-d="${d}"]`) || ln.querySelector('.qnv')).getBoundingClientRect(),
     cx = row ? r.left : r.left + r.width / 2,
     cy = r.top + r.height / 2,
     w = qcPop.offsetWidth,
@@ -386,15 +402,21 @@ function qcDays() {
   const F = qcD.querySelector('form').elements;
   [F.s, F.e].forEach(i => {
     const b = i.previousElementSibling.querySelector('b');
-    b.textContent = i.value ? mevMd(i.value) : _t('없음');
+    b.textContent = !i.value ? _t('없음') : qcYr(i.value) === qcY ? mevMd(i.value) : D_.ymd(pd(i.value)); /* 다른 해면 해도 보임 */
     b.classList.toggle('no', !i.value);
+    b.classList.toggle('yr', !!i.value && qcYr(i.value) !== qcY);
   });
   $('qcNoE').hidden = !F.e.value;
 }
 /* 저장하면 다른 탭에서 바뀐 것까지 합쳐진 뒤 다시 그림. 저장이 안 되면 창 안에서도 알림 */
-function qcDone() {
+function qcDone(x) {
   const ok = save();
   qcD.close();
+  /* 다른 해로만 적었으면 그 해를 보여 줌 */
+  if (x && !qcList().some(q => q.id === x.id)) {
+    qcY = qcYr(x.s);
+    qcPg = 0;
+  }
   qcRender();
   if (!ok) qcSay(_t('저장 안 됨'));
 }
@@ -411,9 +433,9 @@ qcD.addEventListener('click', e => {
       i = F[dp.dataset.dp];
     return dpOpen(dp, {
       v: i.value,
-      from: F.s.value /* 마감이 비어 있으면 시작한 달부터 보임 */,
-      min: `${qcY}-01-01`,
-      max: `${qcY}-12-31`,
+      from: F.s.value || (qcYr(T) === qcY ? T : `${qcY}-01-01`) /* 마감이 비어 있으면 시작한 달부터 보임 */,
+      min: '2000-01-01',
+      max: '2099-12-31',
       label: dp.querySelector('span').textContent,
       on: d => {
         i.value = d;
@@ -439,15 +461,24 @@ qcD.addEventListener('submit', e => {
     n = F.n.value.trim(),
     s = F.s.value,
     end = F.e.value === s ? '' : F.e.value /* 시작과 같은 날이면 하루짜리 */,
-    inY = d => d.slice(0, 4) === String(qcY),
+    rp = +qcD.querySelector('[data-r][aria-pressed=true]').dataset.r,
+    x = qcal.find(q => q.id === qcEd),
+    v = { n, s, e: end, m: F.m.value.trim(), ...(rp && F.e.value !== s ? { r: rp } : {}) } /* 시작과 마감이 같은 날이면 하루짜리라 반복 없음 */,
+    full = () => {
+      /* 새로 보이게 될 해 가운데 12개가 찬 해 */
+      for (let y = qcYr(s); y <= qcYr(end || s); y++) {
+        const L = qcList(y);
+        if (!L.includes(x) && L.length >= QC_MAX) return y;
+      }
+    },
     bad = !n
       ? _t('이름 없음|알림')
       : !s
         ? _t('시작 없음')
-        : !inY(s) || (end && !inY(end))
-          ? _t('{0}년 날짜만', qcY)
-          : end && end < s
-            ? _t('마감이 시작보다 앞')
+        : end && end < s
+          ? _t('마감이 시작보다 앞')
+          : full()
+            ? _t('{0}년은 {1}개까지', full(), QC_MAX)
             : '';
   if (bad) {
     const p = qcD.querySelector('.qer');
@@ -456,15 +487,12 @@ qcD.addEventListener('submit', e => {
     kbShow(p);
     return;
   }
-  const v = { n, s, e: end, m: F.m.value.trim() },
-    rp = +qcD.querySelector('[data-r][aria-pressed=true]').dataset.r,
-    x = qcal.find(q => q.id === qcEd);
-  if (x) delete x.r;
-  if (rp && F.e.value !== s) v.r = rp; /* 시작과 마감이 같은 날이면 하루짜리라 반복 없음 */
-  if (x) Object.assign(x, v);
-  else {
-    qcal.push({ id: uid(), ...v });
+  const it = x || { id: uid() };
+  delete it.r;
+  Object.assign(it, v);
+  if (!x) {
+    qcal.push(it);
     qcTint(qcal);
   }
-  qcDone();
+  qcDone(it);
 });

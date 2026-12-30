@@ -6077,6 +6077,15 @@ textarea.qfi {
   font-weight: 500;
   line-height: 1.4;
 }
+.qfc b.yr {
+  white-space: nowrap; /* 해가 붙은 날짜 */
+}
+@media (max-width: 350px) {
+  .qfc b.yr {
+    font-size: 12.5px;
+    line-height: 21px;
+  }
+}
 .qfc b.no {
   color: color-mix(in srgb, var(--ink) 40%, transparent);
 }
