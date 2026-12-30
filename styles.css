@@ -4088,27 +4088,10 @@ html[lang='ja'] .calG li {
   font-size: 12px;
   color: #c0392b;
 }
-/* 한달 두 쪽: 달력만 옆으로 넘김, 밑 점 두 개. 두 쪽 높이는 큰 쪽에 맞춰서 밑 그날이 안 출렁임 */
-.mpg {
-  display: flex;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-}
-.mpg::-webkit-scrollbar {
-  display: none;
-}
-.mpp {
-  flex: 0 0 100%;
-  min-width: 0;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
-}
 .gw .mc {
   touch-action: manipulation;
 }
+/* 쪽 점(쿼터 캘린더) */
 .mdots {
   display: flex;
   justify-content: center;
@@ -4214,11 +4197,6 @@ html[lang='ja'] .calG li {
 /* 두 겹 밑줄 사이는 1px 돌림: 띠 줄 12px, 글자는 줄 아래쪽에 붙여 위 밑줄과 띄움 */
 .fr-r2.gr-pp.bd-u2 .mbar.sp {
   align-self: end !important;
-}
-/* 두 쪽: 높이는 보는 쪽에 맞춤 */
-.mpg {
-  align-items: flex-start;
-  transition: height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); /* 쪽 넘기기와 같은 시간·곡선 */
 }
 .mdots {
   margin-top: -4px;
@@ -4344,10 +4322,7 @@ html[lang='ja'] .calG li {
 .pg2 .fr-r2.mk-n2.gr-pp .mc .md.rest {
   opacity: 0.45;
 }
-/* 두 쪽 전체 넘기기: 점은 달력과 아래 내용 사이. 완료 기록 원은 줄 위아래 한가운데 */
-.mpp .mdots {
-  margin: 0 0 8px;
-}
+/* 완료 기록 원은 줄 위아래 한가운데 */
 .pg2 .fr-r2.gr-pp .mwk {
   margin-bottom: 0 !important;
   padding: 0 !important;
@@ -4864,26 +4839,6 @@ html[lang='ja'] .calG li {
   font-weight: 500;
   color: color-mix(in srgb, var(--ink) 60%, transparent);
 }
-/* 쪽 표시 점 두 개 가깝게·조금 작게: 점 5px, 점 사이 6px. 누르는 곳은 점마다 24×30으로 넓게, 서로 겹치지 않게 맞붙임 */
-.mpp .mdots {
-  gap: 0;
-}
-.mpp .mdots button {
-  width: 24px;
-  height: 30px;
-}
-.mpp .mdots button:first-child:not(:last-child) {
-  justify-items: end;
-  padding-right: 3px;
-}
-.mpp .mdots button:last-child:not(:first-child) {
-  justify-items: start;
-  padding-left: 3px;
-}
-.mpp .mdots button::before {
-  width: 5px;
-  height: 5px;
-}
 /* 줄 목록: 반복·세부 할 일 줄 밑에 열리는 칸. 줄 이름이 있으니 칸 안 제목은 숨김 */
 #form.fold #subW > .lbl {
   display: none;
@@ -5026,25 +4981,31 @@ html[lang='en'] .wpop b {
 .subk:focus-visible {
   outline: none;
 }
-/* 두 쪽 넘기기: 기기 가로 스크롤 대신 transform. 쪽 폭 = 화면 폭(양옆 16 여백을 쪽 안으로)이라 둘째 쪽이 밀리지 않음.
-   손가락을 따라 바로 움직이고(.mswp), 놓으면 가까운 쪽으로. 가로는 직접 처리, 위아래 스크롤은 기기 그대로 */
+/* 달 넘기기(.mpg): 가로는 직접 처리, 위아래 스크롤은 기기 그대로. 보는 달(.mpp)은 그냥 놓여 있어 높이가 내용만큼이고,
+   옆 달(.mpp[data-n])은 넘기는 동안에만 옆에 얹힘. 한 장의 폭 = 화면 폭(양옆 16 여백을 장 안으로).
+   손가락을 따라 바로 움직이고, 놓으면 제자리로 미끄러지며 높이도 같은 시간·곡선으로 바뀜(.mslg) */
 .mpg {
-  overflow: hidden !important;
-  scroll-snap-type: none !important;
+  position: relative;
+  overflow: hidden;
   margin: 0 -16px;
   touch-action: pan-y;
-  --pg: 0;
-  --dx: 0px;
 }
 .mpp {
   box-sizing: border-box;
+  width: 100%;
   padding: 0 16px;
-  transform: translate3d(calc(var(--pg) * -100% + var(--dx)), 0, 0);
-  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform: translate3d(calc(var(--n, 0) * 100% + var(--dx, 0px)), 0, 0); /* 멈춰 있을 때도 그대로 둠(움직임이 끝날 때 글씨가 한 번 더 움직여 보이지 않게) */
   will-change: transform;
 }
-.mpg.mswp .mpp {
-  transition: none;
+.mpp[data-n] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.mslg,
+.mslg .mpp {
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .mpg .gw .mc {
   touch-action: pan-y;
@@ -5174,36 +5135,47 @@ html[lang='en'] .wpop b {
 #mevSheet .mevf2 #mevDel.armed {
   font-weight: 700;
 }
-/* 한달 첫 쪽 영수증 단추: 범례 줄 오른쪽 끝, 둘째 쪽 단추(일정 줄 끝)와 같은 세로줄. 누르는 자리 44px, 줄 높이는 그대로 */
-.mpp .mlg .rcp {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  margin: 0 -15px 0 2px; /* 그림 가운데를 둘째 쪽 단추(32px, -9px)와 같은 x에. 누르는 자리는 달력 밑에서 시작 */
-  display: grid;
-  place-items: center;
-  padding: 0 0 14px; /* 그림은 쪽 점과 같은 높이에 */
-  border: 0;
-  background: none;
-  color: var(--ink);
-}
-/* 달력 바로 밑 한 줄: 쪽 점은 가운데, 오른쪽 끝에 영수증 단추(첫 쪽)·"다 함" 표시(둘째 쪽). 두 쪽 모두 점이 달력에서 같은 거리(15px) */
+/* 달력 바로 밑 한 줄(높이 30): 오른쪽 끝에 도장·영수증, 도장 달력은 왼쪽 끝에 "다 함" 표시.
+   두 그림의 가운데는 36px 떨어지고, 영수증 그림의 오른쪽 끝이 달력 오른쪽 끝과 한 줄. 누르는 자리는 하나에 40×44, 서로 맞닿고 안 겹침. 줄 밑으로 14 내려옴 */
 .mpp .mdr {
   position: relative;
+  height: 30px;
+  margin-bottom: 8px;
+}
+.mpp:not(.pg2) .mdr {
+  margin: -2px 0 0;
 }
 .mpp .mdr .mlg {
   position: absolute;
   top: 0;
-  right: 0;
+  left: 0;
   min-height: 30px;
   margin: 0 !important;
   align-items: center;
 }
-.mpp:not(.pg2) .mdr {
-  margin-top: -2px;
+.mpp .mtl {
+  position: absolute;
+  top: 0;
+  right: -15px;
+  display: flex;
 }
-.mpp:not(.pg2) .mdr .mdots {
-  margin-bottom: 0;
+.mpp .mtl button {
+  width: 40px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0 4px 14px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+.mpp .mtl .mstp {
+  padding: 0 0 14px 4px;
+}
+.mstp svg {
+  width: 22px;
+  height: 22px;
 }
 .mpp:not(.pg2) .mdr + .mday {
   margin-top: 0;
@@ -5390,8 +5362,9 @@ html[lang='en'] .wpop b {
 .mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mc .md.all { background: var(--ink) !important; color: var(--paper) !important; }
 .mpp.pg2 .mg.fr-r2.gr-pp .mwk .mc.on { background: color-mix(in srgb, var(--ink) 6%, transparent) !important; border-radius: 8px; }
 .mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mc.today .md { font-weight: 800 !important; }
-/* 숫자가 원 가운데보다 0.9px 위에 있던 것: 줄 전체 숫자를 같이 내림 */
-.mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mc .md { padding-top: 1.8px !important; }
+/* 숫자를 위아래로도 칸(원) 가운데에. 값은 브라우저마다 다르게 재서 넣음(views.js mMidY) */
+.mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mc .md { padding: max(0px, var(--my, 1px)) 0 max(0px, calc(-1 * var(--my, 1px))) !important; }
+.mpp.pg2 .tkd .q { padding: max(0px, var(--ky, 0px)) 0 max(0px, calc(-1 * var(--ky, 0px))); }
 .mpp.pg2 .mg.fr-r2.gr-pp .mc.today .mtop::after { bottom: -4px !important; }
 .mpp.pg2 .pg2l { justify-content: flex-end; }
 .mpp.pg2 .tkd .q { border: 0 !important; outline: 0 !important; background: none !important; color: color-mix(in srgb, var(--ink) 32%, transparent) !important; opacity: 1 !important; font-weight: 400 !important; border-radius: 50% !important; position: relative; }

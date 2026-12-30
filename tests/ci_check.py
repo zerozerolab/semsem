@@ -2185,74 +2185,250 @@ def t_percent_only(b, url):
         a.close()
 
 
-def t_month_height(b, url):
-    print('[한달: 쪽 높이는 보는 쪽만큼, 밑에 빈 자리가 안 남음]')
-    # 둘째 쪽이 첫 쪽보다 길게: 많이 한 것 여섯 가지
-    L = [item(100 * i + d, date=f'2026-11-{d:02d}', title=t, done=True) for i, t in enumerate(['산책', '빨래', '독서', '청소', '요리', '운동']) for d in range(1, 9)]
-    ctx = b.new_context(viewport={'width': 393, 'height': 793}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
-    a = App(b, url, {'items': L}, ctx=ctx)
-    a.pg.tap('[data-v=month]')
-    a.pg.wait_for_timeout(500)
-    cd = ctx.new_cdp_session(a.pg)
+def touch(a):
+    """손가락 하나로 누르고 끎. path = [(x, y, 다음까지 기다릴 ms), …]"""
+    cd = a.ctx.new_cdp_session(a.pg)
 
     def T(kind, x=0, y=0):
         cd.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [] if kind in ('touchEnd', 'touchCancel') else [{'x': x, 'y': y}]})
+    return T
 
-    hs = "[$('mpg').offsetHeight,...[...$('mpg').children].map(c=>c.offsetHeight)]"
-    one, two = a.ev(hs)[1:]
-    end = "document.documentElement.scrollHeight-document.documentElement.clientHeight"
-    m0 = a.ev(end)
-    # 화면이 다시 그려지는 순간에 손가락이 닿아 있고, 그대로 위로 밂
-    r = []
-    for how in ('render()', "mPgRO.disconnect();[...$('mpg').children].forEach(c=>mPgRO.observe(c))"):
-        a.ev('scrollTo(0,0)')
-        T('touchStart', 200, 500)
-        a.ev(how + ';0')
-        a.pg.wait_for_timeout(60)
-        for i in range(1, 11):
-            T('touchMove', 200, 500 - 30 * i)
-            a.pg.wait_for_timeout(16)
-        T('touchEnd')
-        a.pg.wait_for_timeout(450)
-        r.append([a.ev(hs)[0], a.ev(end), a.ev('scrollY<=' + end)])
-    check('손가락이 닿은 채 다시 그려져도 첫 쪽은 첫 쪽만큼만 내려감', two > one + 100 and r == [[one, m0, True]] * 2 and not a.errs, f'첫 {one} 둘째 {two} 끝 {m0}: {r} {a.errs}')
-    a.ev('scrollTo(0,0)')
-    # 옆으로 넘기기: 넘기는 동안은 두 쪽 다 안 잘리고, 놓으면 보는 쪽 높이로 한 방향으로만 바뀜
-    rec = "window.HH=[];(function f(){if(!window.HH)return;HH.push($('mpg').offsetHeight);requestAnimationFrame(f)})();0"
 
-    def swipe(x0, x1, n, back=None, end='touchEnd'):
-        T('touchStart', x0, 330)
+def turn_open(b, url, w=393, h=793, lang='ko', extra=None):
+    """12월(도장이 많아 밑이 긺)과 1월은 짧게, 11월은 6주. 지어낸 기록"""
+    L = [item(100 * i + d, date=f'2026-11-{d:02d}', title=t, done=True) for i, t in enumerate(['산책', '빨래', '독서', '청소', '요리', '운동']) for d in range(1, 9)]
+    st = {'items': [*L, item(1, title='물 주기'), {**item(2, date='2026-11-10', typ='ev', end=660, title='점심'), 'mo': True}],
+          'mevs': {'2026-11-11': ['전시 보기'], '2026-12-03': ['영화']}, 'mrng': [{'s': '2026-11-24', 'e': '2026-12-08', 't': '방 꾸미기'}], **(extra or {})}
+    ctx = b.new_context(viewport={'width': w, 'height': h}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+    a = App(b, url, st, ctx=ctx, before=f"try{{localStorage.setItem('semsem.lang','{lang}')}}catch(e){{}}")
+    a.pg.tap('[data-v=month]')
+    a.pg.wait_for_timeout(500)
+    return a
+
+
+# [보는 달, 장 수, #mpg에 정해 둔 높이, #mpg 높이 - 보는 장 높이, 화면 전체에서 밑에 남는 자리(다시 그렸을 때와 견줌)]
+TURN = """(()=>{const g=$('mpg'),D=document.documentElement,h=D.scrollHeight,o=[sel.slice(0,7),mPg,g.children.length,g.style.height,g.offsetHeight-g.firstElementChild.offsetHeight];renderMonth();return[...o,h-D.scrollHeight]})()"""
+
+
+def t_month_turn(b, url):
+    print('[한달: 옆으로 밀어 달 넘기기]')
+    a = turn_open(b, url)
+    T = touch(a)
+    N, D_, O = '2026-11', '2026-12', '2026-10'
+
+    def swipe(x0, x1, n, back=None, end='touchEnd', y=330, rest=0):
+        T('touchStart', x0, y)
         for i in range(1, n + 1):
-            T('touchMove', x0 + (x1 - x0) * i / n, 330)
+            T('touchMove', x0 + (x1 - x0) * i / n, y)
             a.pg.wait_for_timeout(16)
-        mid = a.ev(hs)[0]
+        # 미는 동안: 두 달이 나란히(사이 틈 없음), 둘 다 안 잘림
+        mid = a.ev("(()=>{const g=$('mpg'),R=[...g.children].map(e=>e.getBoundingClientRect()).sort((p,q)=>p.left-q.left);return[R.length,R.slice(1).every((r,i)=>Math.abs(r.left-R[i].right)<.6),g.offsetHeight>=Math.max(...[...g.children].map(c=>c.offsetHeight))]})()")
         for i in range(1, 9 if back is not None else 0):
-            T('touchMove', x1 + (back - x1) * i / 8, 330)
+            T('touchMove', x1 + (back - x1) * i / 8, y)
             a.pg.wait_for_timeout(16)
-        a.ev(rec)
+        a.pg.wait_for_timeout(rest)
+        a.ev("window.HH=[];(function f(){if(!window.HH)return;const g=$('mpg');HH.push([g.offsetHeight,g.firstElementChild.getBoundingClientRect().left]);requestAnimationFrame(f)})();0")
         T(end)
+        now = a.ev("[sel.slice(0,7),$('mon').textContent]")  # 놓자마자 제목도 바뀜
         a.pg.wait_for_timeout(500)
         h = a.ev('(()=>{const h=HH;HH=null;return h})()')
-        return mid, a.ev('mPg'), a.ev(hs)[0], h == sorted(h) or h == sorted(h, reverse=True), a.ev(end_js), a.ev("$('mpg').classList.contains('mswp')")
+        hs, xs = [x[0] for x in h], [abs(x[1]) for x in h]
+        return mid, now, hs in (sorted(hs), sorted(hs, reverse=True)), all(p >= q - 0.6 for p, q in zip(xs[1:], xs[2:])), a.ev(TURN)
 
-    end_js = end
+    for pg, name in ((0, '일정 달력'), (1, '도장 달력')):
+        bad = []
+        a.ev(f"sel='{TODAY}';render();mGo({pg})")
+        for what, arg, to in [('천천히 다음 달', dict(x0=340, x1=60, n=24), D_), ('천천히 지난달', dict(x0=60, x1=340, n=24), N), ('빠르게 다음 달', dict(x0=300, x1=180, n=3), D_), ('빠르게 지난달', dict(x0=100, x1=220, n=3), N),
+                              ('한 번 더 지난달', dict(x0=60, x1=340, n=12), O), ('다시 다음 달', dict(x0=340, x1=60, n=12), N), ('밀다 되돌림', dict(x0=340, x1=150, n=12, back=335), N), ('멀리 갔다 되튕김', dict(x0=340, x1=40, n=12, back=200), N),
+                              ('조금만 밀고 놓음', dict(x0=340, x1=290, n=14, rest=150), N), ('빨리 밀다 멈추고 놓음', dict(x0=340, x1=280, n=3, rest=200), N), ('밀다 취소', dict(x0=340, x1=150, n=12, end='touchCancel'), N)]:
+            g = swipe(**arg)
+            if g[0][0] < 2 or g[0][1:] != [True, True] or g[1][0] != to or f"{int(to[5:])}월" not in g[1][1] or not g[2] or not g[3] or g[4] != [to, pg, 1, '', 0, 0]:
+                bad.append(f'{what} {g}')
+        check(f'{name}: 열한 가지로 밀어도 한 달씩만 넘어가고, 같은 달력 그대로, 높이·움직임은 한 방향, 끝나면 밑에 빈 자리 없음', not bad and not a.errs, f'{bad} {a.errs}')
+    a.ev(f"mPg=0;sel='{TODAY}';render()")
+    # 잇달아 튕기기: 미끄러지는 중에 또 밀어도 한 번에 한 달
+    for i in range(3):
+        T('touchStart', 300, 330)
+        for x in (260, 210, 150):
+            T('touchMove', x, 330)
+            a.pg.wait_for_timeout(16)
+        T('touchEnd')
+        a.pg.wait_for_timeout(60)
+    a.pg.wait_for_timeout(500)
+    r = a.ev(TURN)
+    check('잇달아 세 번 튕기면 세 달(해도 넘어감)', r == ['2027-02', 0, 1, '', 0, 0], str(r))
+    # 달 버튼과 같은 결과
+    a.ev(f"sel='{TODAY}';render()")
+    a.pg.tap('#next')
+    q = a.ev("[sel,$('mon').textContent,$('wkn').textContent,$('vMonth').innerHTML]")
+    a.ev(f"sel='{TODAY}';render()")
+    swipe(340, 60, 8)
+    check('밀어서 넘긴 달은 달 버튼으로 넘긴 달과 화면이 똑같음', a.ev("[sel,$('mon').textContent,$('wkn').textContent,$('vMonth').innerHTML]") == q)
+    # 손가락이 닿거나 미는 중에 다시 그려져도(다른 탭·글꼴) 이어지고, 밑에 빈 자리가 안 남음
+    a.ev(f"sel='{TODAY}';render();scrollTo(0,0)")
     bad = []
-    big = max(one, two)
-    for name, arg, pg in [('천천히', (340, 60, 24), 1), ('되돌아옴 천천히', (60, 340, 24), 0), ('빠르게', (300, 180, 3), 1), ('되돌아옴 빠르게', (100, 220, 3), 0),
-                          ('넘기다 되돌림', (340, 150, 12, 335), 0), ('조금만 밀고 놓음', (340, 310, 10, 335), 0), ('넘기다 취소', (340, 150, 12, None, 'touchCancel'), 0)]:
-        g = swipe(*arg)
-        if g[0] != big or g[1] != pg or g[2] != (two if pg else one) or not g[3] or (pg == 0 and g[4] != m0) or g[5]:
-            bad.append(f'{name} {g}')
-    check('옆으로 넘길 때 두 쪽 다 안 잘리고, 놓으면 보는 쪽 높이로 한 번에(일곱 가지)', not bad and not a.errs, f'{bad} {a.errs}')
-    # 둘째 쪽에서 손가락이 닿은 채 다시 그려져도 둘째 쪽 높이
-    swipe(340, 60, 12)
-    T('touchStart', 200, 330)
+    T('touchStart', 200, 500)
     a.ev('render();0')
-    a.pg.wait_for_timeout(60)
+    for i in range(1, 11):
+        T('touchMove', 200, 500 - 30 * i)
+        a.pg.wait_for_timeout(16)
     T('touchEnd')
+    a.pg.wait_for_timeout(450)
+    r = a.ev(TURN)
+    if r != [N, 0, 1, '', 0, 0]:
+        bad.append(f'위로 {r}')
+    a.ev('scrollTo(0,0)')
+    T('touchStart', 340, 330)
+    for i in range(1, 13):
+        T('touchMove', 340 - 20 * i, 330)
+        if i == 6:
+            a.ev('render();0')
+        a.pg.wait_for_timeout(16)
+    T('touchEnd')
+    a.pg.wait_for_timeout(500)
+    a.pg.touchscreen.tap(200, 700)
+    r = a.ev(TURN)
+    if r[2:] != [1, '', 0, 0]:
+        bad.append(f'옆으로 {r}')
+    check('손가락이 닿은 채 다시 그려져도 밑에 빈 자리가 안 남음', not bad and not a.errs, f'{bad} {a.errs}')
+    # 비스듬히 위로: 달은 그대로, 화면만 움직임
+    a.pg.set_viewport_size({'width': 393, 'height': 600})
+    a.ev(f"mPg=0;sel='{TODAY}';render();scrollTo(0,0)")
+    T('touchStart', 250, 450)
+    for i in range(1, 13):
+        T('touchMove', 250 - 6 * i, 450 - 20 * i)
+        a.pg.wait_for_timeout(16)
+    T('touchEnd')
+    a.pg.wait_for_timeout(500)
+    r = [a.ev('scrollY') > 60, a.ev('sel')]
+    check('비스듬히 위로 밀면 달은 안 넘어가고 화면만 움직임', r == [True, TODAY], str(r))
+    a.pg.set_viewport_size({'width': 393, 'height': 793})
+    a.ev('scrollTo(0,0)')
+    # 꾹 누르고 옆으로: 달이 안 넘어가고 기간 적기 / 일정 옮기기
+    AT = "(s=>{const r=document.querySelector(s).getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})"
+
+    def hold(p, q):
+        T('touchStart', *p)
+        a.pg.wait_for_timeout(420)
+        for i in range(1, 13):
+            T('touchMove', p[0] + (q[0] - p[0]) * i / 12, p[1] + (q[1] - p[1]) * i / 12)
+            a.pg.wait_for_timeout(16)
+        n = a.ev("$('mpg').children.length")
+        T('touchEnd')
+        a.pg.wait_for_timeout(900)
+        return n
+    p, q = a.ev(AT + "('.gw .mc[data-go=\"2026-11-17\"]')"), a.ev(AT + "('.gw .mc[data-go=\"2026-11-20\"]')")
+    n = hold(p, q)
+    r = [n, a.ev("[$('mevSheet').open,$('mevSheet').dataset.k,$('mevSheet').dataset.e,sel.slice(0,7)]")]
+    check('꾹 누르고 옆으로 끌면 달이 안 넘어가고 그 기간 적는 창', r == [1, [True, '2026-11-17', '2026-11-20', N]] and not a.errs, f'{r} {a.errs}')
+    a.ev("$('mevSheet').close()")
+    a.pg.wait_for_timeout(600)
+    p, q = a.ev(AT + "('.mbar[data-mv=\"m:0:2026-11-11\"]')"), a.ev(AT + "('.gw .mc[data-go=\"2026-11-14\"]')")
+    n = hold(p, q)
+    r = [n, a.ev("[mevs['2026-11-11'],mevs['2026-11-14'],sel.slice(0,7)]")]
+    check('일정을 꾹 눌러 옆으로 옮겨도 달이 안 넘어감', r == [1, [None, ['전시 보기'], N]] and not a.errs, f'{r} {a.errs}')
+    # 밀고 난 자리의 칸이 눌리지 않음. 누르면 고르기, 다시 누르면 그날 창. 창이 뜬 채 밀면 창이 닫히고 달이 넘어감
+    a.ev(f"sel='{TODAY}';render();mTapSel=null")
+    c = a.ev(AT + "('.gw .mc[data-go=\"2026-11-12\"]')")
+    r = [swipe(c[0], c[0] - 150, 6, y=c[1])[1][0], a.ev("[sel,!!$('mevSheet')?.open]")]
+    a.ev(f"sel='{TODAY}';render()")
     a.pg.wait_for_timeout(400)
-    r = [a.ev('mPg'), a.ev(hs)[0]]
-    check('둘째 쪽도 제 높이 그대로', r[0] == 1 and r[1] == two or r[0] == 0 and r[1] == one, f'{r} {one} {two}')
+    a.pg.touchscreen.tap(*c)
+    a.pg.wait_for_timeout(200)
+    r.append(a.ev("[sel,!!$('mevSheet')?.open]"))
+    a.pg.touchscreen.tap(*a.ev(AT + "('.gw .mc[data-go=\"2026-11-12\"]')"))
+    a.pg.wait_for_timeout(600)
+    r.append(a.ev("[sel,$('mevSheet').open]"))
+    y = a.ev("document.querySelector('.gw .mc[data-go=\"2026-11-12\"]').getBoundingClientRect().top+20")
+    swipe(340, 80, 10, y=y)
+    a.pg.wait_for_timeout(500)
+    r.append(a.ev("[sel,$('mevSheet').open,$('vMonth').getBoundingClientRect().left>=0,$('vMonth').style.transform]"))
+    check('민 자리의 칸은 안 눌리고, 칸 누르기·그날 창은 그대로, 창이 뜬 채 밀면 창을 닫고 넘어감', r[:4] == [D_, ['2026-12-01', False], ['2026-11-12', False], ['2026-11-12', True]] and r[4][:3] == ['2026-12-01', False, True] and not r[4][3] and not a.errs, f'{r} {a.errs}')
+    # 트랙패드: 한 번 밀 때 한 달(뒤따라 굴러가는 것은 안 셈)
+    a.ev(f"sel='{TODAY}';render()")
+    a.pg.mouse.move(200, 330)
+    for d in (30, 60, 80, 60, 45, 35, 30, 28, 26, 20, 10):
+        a.pg.mouse.wheel(d, 0)
+        a.pg.wait_for_timeout(60)
+    r = [a.ev('sel')]
+    a.pg.wait_for_timeout(400)
+    a.pg.mouse.wheel(-60, 0)
+    a.pg.wait_for_timeout(500)
+    r.append(a.ev('sel'))
+    check('트랙패드로 한 번 밀면 한 달', r == ['2026-12-01', '2026-11-01'] and not a.errs, f'{r} {a.errs}')
+    a.close()
+
+
+# 도장·영수증 그림의 그려진 자리(px): 왼쪽·위·오른쪽·아래 끝, 칠해진 점의 수. 가는 획도 세게 반쯤 어두운 점까지
+INKS = """async ([png,Z])=>{const im=new Image();im.src='data:image/png;base64,'+png;await im.decode();const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const x=cv.getContext('2d');x.drawImage(im,0,0);
+return['.mstp svg','.rcp svg'].map(s=>{const r=document.querySelector('#vMonth '+s).getBoundingClientRect(),X=Math.round((r.left-2)*Z),Y=Math.round((r.top-2)*Z),W=Math.round((r.width+4)*Z),H=Math.round((r.height+4)*Z),d=x.getImageData(X,Y,W,H).data,a=[1e9,1e9,-1,-1];let n=0;
+for(let i=0;i<W*H;i++)if(d[i*4]<128){const u=i%W,v=i/W|0;n++;a[0]=Math.min(a[0],u);a[1]=Math.min(a[1],v);a[2]=Math.max(a[2],u+1);a[3]=Math.max(a[3],v+1)}return[...a.map((v,i)=>+((v+(i%2?Y:X))/Z).toFixed(2)),Math.round(n/Z/Z)]})}"""
+
+
+def t_month_stamp(b, url):
+    print('[한달: 도장 아이콘]')
+    bad, L = [], []
+    for w in (320, 375, 393, 430):
+        for lang in ('ko', 'en', 'ja'):
+            ctx = b.new_context(viewport={'width': w, 'height': 850}, device_scale_factor=6, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+            a = App(b, url, {'items': [item(1, done=True)], 'mevs': {'2026-11-11': ['전시 보기']}}, ctx=ctx, before=f"try{{localStorage.setItem('semsem.lang','{lang}')}}catch(e){{}}")
+            a.pg.tap('[data-v=month]')
+            a.pg.wait_for_timeout(300)
+            for pg in (0, 1):
+                if pg:
+                    a.pg.tap('.mstp')
+                    a.pg.wait_for_timeout(300)
+                s, r = a.pg.evaluate(INKS, [base64.b64encode(a.pg.screenshot()).decode(), 6])
+                e = a.ev("(()=>{const g=document.querySelector('#vMonth .mg').getBoundingClientRect(),z=document.querySelector('#vMonth .pg2l')?.getBoundingClientRect();return[g.right,g.left,z?z.left:null,mPg,document.querySelector('.mstp').getAttribute('aria-pressed'),document.documentElement.scrollWidth<=innerWidth]})()")
+                g = {'위': round(s[1] - r[1], 2), '밑': round(s[3] - r[3], 2), '오른쪽 끝': round(r[2] - e[0], 2), '사이': round(r[0] - s[2], 2)}
+                L.append([w, lang, pg, g, s[4], r[4]])
+                if abs(g['위']) > 0.2 or abs(g['밑']) > 0.2 or abs(g['오른쪽 끝']) > 0.35 or not 17 <= g['사이'] <= 21.5 or e[3:] != [pg, 'true' if pg else 'false', True] or (pg and abs(e[2] - e[1]) > 0.1):
+                    bad.append(f'{w} {lang} {pg} {g} {e}')
+            on, off = L[-1][4], L[-2][4]
+            if on < off * 1.35:
+                bad.append(f'{w} {lang} 채운 도장이 안 다름 {off} {on}')
+            a.close()
+    check('폭 네 가지·세 언어: 도장과 영수증의 위·밑선이 한 줄, 영수증 오른쪽 끝은 달력 끝, 도장 달력에서는 도장이 채워짐', not bad, '; '.join(bad[:4]) or '')
+    print('    잰 값(폭, 언어, 쪽, 차이, 칠한 넓이 도장·영수증):', L[0], L[1])
+    a = turn_open(b, url)
+    r = [a.ev('[mPg,!!document.querySelector(".mpp.pg2"),document.querySelectorAll("#vMonth .mdots").length]')]
+    a.pg.tap('.mstp')
+    r.append(a.ev('[mPg,!!document.querySelector(".mpp.pg2"),sel,scrollY]'))
+    a.pg.tap('#next')
+    r.append(a.ev('[mPg,sel]'))
+    a.pg.tap('.mstp')
+    r.append(a.ev('[mPg,!!document.querySelector(".mpp.pg2"),sel]'))
+    a.pg.tap('.mstp')
+    a.pg.tap('.pg2 .mc[data-go="2026-12-03"]')
+    r.append(a.ev('[mPg,sel,!!$("mevSheet")?.open]'))
+    a.pg.tap('.mstp')
+    a.pg.tap('[data-v=week]')
+    a.pg.tap('[data-v=month]')
+    r.append(a.ev('[mPg]'))
+    check('누르면 도장 달력, 다시 누르면 일정 달력. 달을 넘겨도 그대로, 날짜를 누르면 일정 달력의 그날, 한달을 새로 열면 일정 달력',
+          r == [[0, False, 0], [1, True, TODAY, 0], [1, '2026-12-01'], [0, False, '2026-12-01'], [0, '2026-12-03', False], [0]] and not a.errs, f'{r} {a.errs}')
+    # 영수증은 보고 있는 달력의 것
+    r = []
+    for i in range(2):
+        a.pg.tap('.rcp')
+        a.pg.wait_for_timeout(500)
+        r.append(a.ev("[rcPlan,document.querySelectorAll('#rcw img').length>0]"))
+        a.pg.tap('#rcClose')
+        a.pg.wait_for_timeout(300)
+        a.pg.tap('.mstp')
+    check('영수증은 보고 있는 달력의 것', r == [[True, True], [False, True]] and not a.errs, f'{r} {a.errs}')
+    # 그날 창이 뜬 채 도장을 누르면 창이 닫히고 바뀜
+    a.ev(f"mPg=0;sel='{TODAY}';render();openMev('2026-11-11')")
+    a.pg.wait_for_timeout(600)
+    a.ev("document.querySelector('.mstp').click()")
+    a.pg.wait_for_timeout(600)
+    r = a.ev("[mPg,$('mevSheet').open,$('vMonth').style.transform]")
+    check('그날 창이 뜬 채 누르면 창이 닫히고 도장 달력', r == [1, False, ''] and not a.errs, f'{r} {a.errs}')
+    # 자판으로: 엔터로 바꿔도 초점이 그 단추에
+    a.ev("document.querySelector('.mstp').focus()")
+    a.pg.keyboard.press('Enter')
+    r = a.ev("[mPg,document.activeElement.className]")
+    check('자판으로 눌러도 바뀌고 초점은 그 단추에', r == [0, 'mstp'] and not a.errs, f'{r} {a.errs}')
     a.close()
 
 
@@ -3101,13 +3277,13 @@ def t_no_zoom(b, url):
         r = [a.ev('scrollY') > 30]
         a.ev('scrollTo(0,0)')
         slide(300, 400, -200, 0)
-        r.append(a.ev('mPg'))
+        r.append(a.ev('sel.slice(0,7)'))
         slide(100, 400, 200, 0)
-        r.append(a.ev('mPg'))
+        r.append(a.ev('sel.slice(0,7)'))
         a.ev("setView('day');scrollTo(0,0)")
         slide(200, 450, 0, -200)
         r.append(a.ev('scrollY') > 60)
-        check('위아래 스크롤과 옆으로 넘기기는 그대로', r == [True, 1, 0, True] and not a.errs, f'{r} {a.errs}')
+        check('위아래 스크롤과 옆으로 넘기기는 그대로', r == [True, '2026-12', '2026-11', True] and not a.errs, f'{r} {a.errs}')
         if not strip:
             check('viewport에 확대 금지', a.ev("document.querySelector('meta[name=viewport]').content").endswith(META))
             a.close()
@@ -3124,7 +3300,7 @@ def t_no_zoom(b, url):
         check('손가락 하나는 안 막고, 확대된 동안에는 두 손가락도 안 막음', r == [[True, True], [False, True], 1.6, [False, False], [False, False], 'auto'], f'{r}')
         x0 = a.ev('visualViewport.offsetLeft')
         slide(300, 400, -150, 0)
-        r = [a.ev('visualViewport.offsetLeft') - x0 > 60, a.ev('mPg'), a.ev("!!$('mevSheet')?.open")]
+        r = [a.ev('visualViewport.offsetLeft') - x0 > 60, a.ev('sel.slice(0,7)'), a.ev("!!$('mevSheet')?.open")]
         a.ev("openMev('2026-11-10')")
         a.pg.wait_for_timeout(500)
         a.pg.evaluate("$('mevIn').focus()")
@@ -3134,8 +3310,8 @@ def t_no_zoom(b, url):
         a.pg.wait_for_timeout(600)
         r += [pinch(200, 400, 0.4), a.ev("document.documentElement.classList.contains('zm')")]
         slide(300, 400, -200, 0)
-        r.append(a.ev('mPg'))
-        check('확대된 채 열려도 달력 위에서 움직이고 줄일 수 있음. 줄이면 옆으로 넘기기도 전처럼', r == [True, 0, False, 0, True, 1, False, 1] and not a.errs, f'{r} {a.errs}')
+        r.append(a.ev('sel.slice(0,7)'))
+        check('확대된 채 열려도 달력 위에서 움직이고 줄일 수 있음. 줄이면 옆으로 넘기기도 전처럼', r == [True, '2026-11', False, 0, True, 1, False, '2026-12'] and not a.errs, f'{r} {a.errs}')
         a.close()
 
 
@@ -3223,7 +3399,7 @@ def t_month_move(b, url):
 MID_CSS = """#vMonth *{color:transparent!important;-webkit-text-fill-color:transparent!important;background:none!important;border-color:transparent!important;box-shadow:none!important;text-decoration:none!important}
 #vMonth .mh span,#vMonth .mc:not(.x) .md,#vMonth .mbar.m1,#vMonth .mbar.sp i{color:#000!important;-webkit-text-fill-color:#000!important}#vMonth .mtop::after,#vMonth .mc::before,#vMonth .mc::after{display:none!important}"""
 MID_JS = """async ([png,pg,Z])=>{const im=new Image();im.src='data:image/png;base64,'+png;await im.decode();const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;
-const x=cv.getContext('2d');x.drawImage(im,0,0);const P=document.querySelectorAll('.mpp')[pg];
+const x=cv.getContext('2d');x.drawImage(im,0,0);const P=document.querySelector('.mpp');
 const ink=(r,a,b)=>{const X=Math.max(0,Math.round((r.left-a)*Z)),w=Math.round((r.right+b)*Z)-X,h=Math.round(r.height*Z),d=x.getImageData(X,Math.round(r.top*Z),w,h).data;let lo=1e9,hi=-1;
 for(let i=0;i<w*h;i++)if(d[i*4]<110){const c=i%w;lo=Math.min(lo,c);hi=Math.max(hi,c)}return[(lo+X)/Z,(hi+1+X)/Z]},B=e=>e.getBoundingClientRect(),mid=(e,a,b)=>{const k=ink(B(e),a,b);return(k[0]+k[1])/2};
 if(!pg){/* 첫 쪽: 그려진 점으로 잼. 한 자리 = 가운데가 요일 가운데, 두 자리 = 앞이 2~9 앞의 평균, 이름 = 앞이 그날 숫자 앞에서 눈맞춤만큼 왼쪽 */
@@ -3432,14 +3608,14 @@ def t_month_mid(b, url):
             for pg in (0, 1):
                 a.ev(f"mPg=0;sel='{d}';setView('month');mGo({pg});scrollTo(0,9999)")
                 a.pg.wait_for_timeout(420)
-                r = a.ev("""(pg=>{const P=document.querySelectorAll('.mpp')[pg],q=s=>P.querySelector(s)?.getBoundingClientRect(),k=[...P.querySelectorAll('.mwk')],z=k.at(-1).getBoundingClientRect().bottom,
+                r = a.ev("""(pg=>{const P=document.querySelector('.mpp'),q=s=>P.querySelector(s)?.getBoundingClientRect(),k=[...P.querySelectorAll('.mwk')],z=k.at(-1).getBoundingClientRect().bottom,
                   hit=(s,n)=>[...P.querySelectorAll(s)].every(e=>{const r=e.getBoundingClientRect();return[.1,.5,.9].every(u=>[.1,.5,.9].every(v=>{const x=r.left+r.width*u,y=r.top+r.height*v,t=document.elementFromPoint(x,y);return x>=innerWidth||y>=innerHeight||!t||e.contains(t)}))}),
-                  D=q('.mdots button');return{wk:k.length,dot:Math.round(D.top+D.height/2-z),day:pg?0:Math.round(q('.mday .mdt b').top-z),rc:pg?[44,44]:[q('.rcp').width,q('.rcp').height],hit:hit('.mdots button')&&(pg||hit('.rcp')&&hit('.mday .mdt'))}})(%d)""" % pg)
+                  D=q('.mtl svg'),a=q('.mstp'),c=q('.rcp');return{wk:k.length,dot:Math.round(D.top+D.height/2-z),day:pg?0:Math.round(q('.mday .mdt b').top-z),rc:[a.width,a.height,c.width,c.height,c.left-a.right].map(v=>Math.round(v*10)/10),hit:hit('.mstp')&&hit('.rcp')&&(pg||hit('.mday .mdt'))}})(%d)""" % pg)
                 dist.add(r['dot'])
-                if r['wk'] != wk or r['rc'] != [44, 44] or not r['hit'] or r['day'] > 38:
+                if r['wk'] != wk or r['rc'] != [40, 44, 40, 44, 0] or not r['hit'] or r['day'] > 38:
                     bad.append(f'{d} {w} {pg + 1}쪽 {r}')
-    check('4·5·6주 달, 폭 세 가지: 점·영수증·그날 제목이 가깝고 누르는 자리가 안 겹침', not bad, '; '.join(bad[:3]))
-    check('두 쪽 모두 점이 달력에서 같은 거리', len(dist) == 1, str(dist))
+    check('4·5·6주 달, 폭 세 가지: 도장·영수증·그날 제목이 가깝고 누르는 자리가 안 겹침', not bad, '; '.join(bad[:3]))
+    check('두 달력 모두 도장·영수증이 달력에서 같은 거리', len(dist) == 1, str(dist))
     a.ev("mPg=0;sel='2026-05-05';setView('month')")
     a.pg.wait_for_timeout(200)
     r = a.ev("(()=>{const c=document.querySelector('.mpp .mc[data-go=\"2026-05-05\"]'),n=c.querySelector('.md').getBoundingClientRect(),h=c.querySelector('.mhol').getBoundingClientRect(),m=c.closest('.mwk').querySelector('.mbar.m1').getBoundingClientRect(),C=c.getBoundingClientRect();return[Math.round(h.left-n.right),Math.abs(m.left-C.left-4)<2,c.querySelector('.mhol').scrollWidth<=c.querySelector('.mhol').clientWidth+1]})()")
@@ -3465,7 +3641,7 @@ def t_month_ring(b, url):
     a = App(b, url, {'items': [item(d, date=f'2026-11-{d:02d}', done=True) for d in range(1, 31)]}, ctx=ctx)
     # 원(검정)의 가운데와 그 안 흰 숫자 모양의 가운데가 얼마나 어긋나는지. 오늘 할 일을 다 했어도 원이 있어야 함
     js = """async ([png,pg,Z])=>{const im=new Image();im.src='data:image/png;base64,'+png;await im.decode();const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const x=cv.getContext('2d');x.drawImage(im,0,0);
-      return[...document.querySelectorAll('.mpp')[pg].querySelectorAll('.mc:not(.x)')].filter(c=>pg||c.classList.contains('today')).map(c=>{const n=c.querySelector('.md'),r=n.getBoundingClientRect(),R=r.width/2-.7,cx=r.left+r.width/2,cy=r.top+r.height/2,X=Math.round(r.left*Z),Y=Math.round(r.top*Z),W=Math.round(r.width*Z);
+      return[...document.querySelector('.mpp').querySelectorAll('.mc:not(.x)')].filter(c=>pg||c.classList.contains('today')).map(c=>{const n=c.querySelector('.md'),r=n.getBoundingClientRect(),R=r.width/2-.7,cx=r.left+r.width/2,cy=r.top+r.height/2,X=Math.round(r.left*Z),Y=Math.round(r.top*Z),W=Math.round(r.width*Z);
       const d=x.getImageData(X,Y,W,W).data,a=[1e9,-1,1e9,-1];let k=0,t=0;for(let i=0;i<W*W;i++){const u=(i%W+.5+X)/Z,v=((i/W|0)+.5+Y)/Z;if((u-cx)**2+(v-cy)**2>R*R)continue;t++;const p=d[i*4];if(p<80)k++;if(p>150)a[0]=Math.min(a[0],u),a[1]=Math.max(a[1],u),a[2]=Math.min(a[2],v),a[3]=Math.max(a[3],v)}
       return[n.textContent,+((a[0]+a[1])/2-cx).toFixed(2),+((a[2]+a[3])/2-cy).toFixed(2),k/t>.5]})}"""
     shot = lambda pg: a.pg.evaluate(js, [base64.b64encode(a.pg.screenshot()).decode(), pg, 3])
@@ -3481,8 +3657,18 @@ def t_month_ring(b, url):
     a.ev(f"T='{TODAY}';sel='2026-11-04';render();mGo(1)")
     a.pg.wait_for_timeout(450)
     r = shot(1)
-    bad = [x for x in r if abs(x[1]) > .7 or abs(x[2]) > .5 or not x[3]]
-    check('둘째 쪽 다 한 날 1~30이 모두 원 가운데', len(r) == 30 and not bad and not a.errs, f'{bad} {a.errs}')
+    bad = [x for x in r if abs(x[1]) > .7 or abs(x[2]) > .3 or not x[3]]
+    check('둘째 쪽 다 한 날 1~30이 모두 원 가운데(위아래 0.3px 안)', len(r) == 30 and not bad and not a.errs, f'{bad} {a.errs}')
+    # 글자가 놓이는 높이가 다른 브라우저(아이폰은 숫자가 더 아래)여도 재서 맞춤: 줄 높이를 억지로 밀어 봄. 카드의 작은 원도 같음
+    mid = """()=>[['.mc:not(.x) .md'],['.tkd .q:not(.all)']].map(([q])=>{const e=document.querySelector('.pg2 '+q),f=getComputedStyle(e),g=document.createRange();g.selectNodeContents(e.firstChild);const r=e.getBoundingClientRect();
+      return Math.round((g.getBoundingClientRect().top+mBase(f)-mInk('0',f.fontWeight,f.fontFamily).h*parseFloat(f.fontSize)-(r.top+r.bottom)/2)*100)/100})"""
+    a.ev("items.forEach((i,n)=>i.title=n%2?'가':'나');renderMonth()")
+    r = [a.ev(mid)]
+    for sh in ('3px', '-3px'):
+        a.ev(f"document.head.insertAdjacentHTML('beforeend','<style id=sh>.pg2 .md,.pg2 .q{{line-height:calc(22px + {sh})!important}}</style>');mBsM.clear();renderMonth()")
+        r.append(a.ev(mid))
+        a.ev("$('sh').remove()")
+    check('숫자 높이는 브라우저가 놓은 줄을 재서 맞춤(줄이 3px 밀려도 가운데)', all(abs(v) < .1 for x in r for v in x) and not a.errs, f'{r} {a.errs}')
     a.close()
 
 
@@ -4098,7 +4284,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_month_height, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays]:
             try:
                 t(b, url)
             except Exception as e:

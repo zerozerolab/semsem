@@ -97,7 +97,7 @@ def run(b, url, lang, width):
     pg.locator('#mevSheet .mevr').first.click()
     shot('그날 창 고치기')
     esc()
-    click('.mdots button >> nth=1')
+    click('.mstp')
     pg.wait_for_timeout(300)
     shot('한달 둘째 쪽', True)
     click('#qcMid')

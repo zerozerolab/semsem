@@ -6,10 +6,14 @@ let wevOpen = getPref('daytl.wev') === '1';
 /* 영수증 버튼: 글자 대신 흑백 선 영수증 그림 (네 화면 모두) */
 const RCB = () =>
   `<button class="rcb" aria-label="${_t('영수증')}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5h8v11l-1.33-1-1.34 1-1.33-1-1.33 1-1.34-1L3 12.5z" fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><path d="M5 4.5h4M5 7h4M5 9.5h2" stroke="currentColor" stroke-width="1"/></svg></button>`;
+/* 도장 버튼(한달 달력 밑, 영수증 왼쪽): 일정 달력과 도장 달력(완료 기록)을 바꿈. 둥근 손잡이, 둥근 네모 몸통, 몸통 바닥은 잉크 묻은 검은 띠.
+   영수증 그림과 같은 14칸·선 굵기 1, 맨 위 1.5·밑선 12.5. 손잡이는 몸통 윗선 가운데(7.9)에서 끝나 이음새가 안 보임. 도장 달력일 때는 전부 검게 차고 바닥 띠 위에 흰 줄 하나(줄이 없으면 작은 크기에서 사람 얼굴처럼 보임) */
+const STB = on =>
+  `<button type="button" class="mstp" aria-pressed="${on}" aria-label="${_t('완료 기록')}"><svg viewBox="0 0 14 14" aria-hidden="true" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><path d="M5.7 7.9C5.7 6 4.7 5.3 4.7 3.8a2.3 2.3 0 0 1 4.6 0C9.3 5.3 8.3 6 8.3 7.9"/><rect x="2" y="7.9" width="10" height="4.6" rx="1.1"/>${on ? '<path d="M2.6 10.6h8.8" stroke="var(--paper)" stroke-width=".9"/>' : '<path d="M2 10.9h10v.5a1.1 1.1 0 0 1-1.1 1.1H3.1A1.1 1.1 0 0 1 2 11.4z" fill="currentColor" stroke-width=".4"/>'}</svg></button>`;
 /* 시계·주간·한달 윗줄: 왼쪽 '항목 값 · 항목 값', 오른쪽 끝 영수증 (하루는 memoBar) */
 /* parts: [이름, 값]. 이름이 빈 글이면 값만 보이고, 셋째는 화면 읽기용 이름 */
-function sumBar(parts, act = '') {
-  return `<div class="sbar"><span class="sv">${parts.map(([k, v, a]) => `<span>${k ? k + ' ' : ''}<strong${a ? ` role="img" aria-label="${a} ${v}"` : ''}>${v}</strong></span>`).join('')}</span><span class="sact">${act}${RCB()}</span></div>`;
+function sumBar(parts, act = '', rcb = true) {
+  return `<div class="sbar"><span class="sv">${parts.map(([k, v, a]) => `<span>${k ? k + ' ' : ''}<strong${a ? ` role="img" aria-label="${a} ${v}"` : ''}>${v}</strong></span>`).join('')}</span><span class="sact">${act}${rcb ? RCB() : ''}</span></div>`;
 }
 /* 하루 윗줄: 이날 짧은 메모 + 영수증. 상자·선 없이 시간표 세로선 위 클립만, 글자는 일정 이름 줄에 맞춤 */
 const memoBar = () =>
@@ -641,9 +645,9 @@ function render() {
     $('mon').textContent = `${D_.md(s.getMonth(), s.getDate())} – ${D_.md(e.getMonth(), e.getDate())}`;
   }
 }
-/* 한달: 달력 + 트래커 */
-function renderMonth() {
-  const d = pd(sel),
+/* 한달 한 장. k = 고른 날(그 달을 그림), pg = 0 일정 달력 + 그날 / 1 도장 달력(완료 기록) + 이번 달 많이 한 것 */
+function monthPage(k, pg) {
+  const d = pd(k),
     y = d.getFullYear(),
     m = d.getMonth(),
     first = new Date(y, m, 1),
@@ -654,8 +658,6 @@ function renderMonth() {
   const tds = mi.filter(i => i.type === 'td'),
     done = tds.filter(i => i.done).length,
     evn = mi.length - tds.length;
-  $('mon').innerHTML = qcMid(y, m); /* 제목을 누르면 그 해의 쿼터 캘린더 */
-  $('vMonth').classList.add('vmon-s');
   const st = k => {
     const t = tds.filter(i => i.date === k);
     return {
@@ -669,19 +671,20 @@ function renderMonth() {
       [_t('일정'), evn],
       [_t('할 일'), `${done}/${tds.length}`],
       ['', `${tds.length ? Math.round((done / tds.length) * 100) : 0}%`, _t('완료율')]
-    ]
+    ],
+    '',
+    false
   );
-  /* 두 쪽을 옆으로 넘김. 첫 쪽 = 중요 일정 달력 + 그날, 둘째 쪽 = 일정·할 일·완료율 줄(영수증 포함) + 완료 기록 달력 + 이번 달 많이 한 것 */
   const mhH = `<div class="mh fr-g gr-pp sep-ln fr-r2 fr-s2">${[1, 2, 3, 4, 5, 6, 0].map(i => `<span>${WDS[i]}</span>`).join('')}</div>`;
-  let h = `<div class="mpg" id="mpg"><div class="mpp" aria-label="${_t('중요 일정')}">`;
-  h += mhH;
-  h += monthWeeks(y, m, lead, nd, st, true); /* 첫 쪽은 쉬는 날 표시 안 함 */
-  /* 쪽 전체가 옆으로 넘어가고, 점은 달력과 아래 내용 사이 */
-  const dots = () =>
-    `<div class="mdots" role="tablist">${[_t('중요 일정'), _t('완료 기록')].map((t, i) => `<button type="button" role="tab" data-pg="${i}" aria-label="${t}" aria-selected="${mPg === i}"></button>`).join('')}</div>`;
-  /* 달력 바로 밑 한 줄: 가운데 쪽 점, 오른쪽 끝 영수증 단추(둘째 쪽 단추와 같은 세로줄). 둘째 쪽은 오른쪽 끝이 "다 함" 표시 */
-  const under = r => `<div class="mdr">${dots()}<div class="mlg mk-n2 gr-pp dn-no${r[0]}">${r[1]}</div></div>`;
-  h += under(['', RCB().replace('class="rcb"', 'class="rcb rcp" data-rk="plan"')]);
+  /* 달력 바로 밑 한 줄: 오른쪽 끝에 도장·영수증. 영수증은 보고 있는 달력의 것. 도장 달력은 왼쪽 끝에 "다 함" 표시 */
+  const under = `<div class="mdr">${pg ? `<div class="mlg mk-n2 gr-pp dn-no pg2l"><span><i class="md all">7</i>${_t('다 함')}</span></div>` : ''}<div class="mtl">${STB(!!pg)}${RCB().replace('class="rcb"', `class="rcb rcp"${pg ? '' : ' data-rk="plan"'}`)}</div></div>`;
+  if (!pg) {
+    const its = items.filter(i => i.date === k),
+      evs = its.filter(i => i.type === 'ev').sort((a, b) => a.start - b.start),
+      tdl = its.filter(i => i.type === 'td').sort(tdOrder);
+    /* 쉬는 날 표시 안 함 */
+    return `<div class="mpp" aria-label="${_t('중요 일정')}">${mhH}${monthWeeks(y, m, lead, nd, st, k, true)}${under}${monthDay(k, d, evs, tdl)}</div>`;
+  }
   /* 이번 달에 가장 많이 한 것 순서 (할 일은 체크한 날, 일정은 지나간 날) */
   const pre2 = pre,
     mon = items.filter(i => i.date.startsWith(pre2)),
@@ -706,14 +709,7 @@ function renderMonth() {
     .sort((x, y) => y[1] - x[1] || y[2] - x[2])
     .slice(0, 6)
     .map(x => x[0]);
-  /* 첫 쪽 달력 밑: 고른 날의 일정·할 일 */
-  {
-    const its = items.filter(i => i.date === sel),
-      evs = its.filter(i => i.type === 'ev').sort((a, b) => a.start - b.start),
-      tdl = its.filter(i => i.type === 'td').sort(tdOrder);
-    h += monthDay(sel, pd(sel), evs, tdl);
-  }
-  h += `</div><div class="mpp pg2 pl-a" aria-label="${_t('완료 기록')}">${sbar}${mhH}${monthWeeks(y, m, lead, nd, st)}${under([' pg2l', `<span><i class="md all">7</i>${_t('다 함')}</span>`])}`;
+  let h = `<div class="mpp pg2 pl-a" aria-label="${_t('완료 기록')}">${sbar}${mhH}${monthWeeks(y, m, lead, nd, st, k)}${under}`;
   h += `<div class="trk tq-ci"><div class="tk-h"><span class="lbl">${_t('이번 달 많이 한 것')}</span><span class="tk-l"><i class="q all"></i>${_t('함')}<i class="q none"></i>${T_NOT}</span></div><div class="tkg">`;
   rep.forEach(name => {
     let dn = 0,
@@ -736,21 +732,15 @@ function renderMonth() {
   if (!rep.length)
     h += `<p class="tk-note">${_t('이번 달에 세 번 이상 한 일정·할 일이 많이 한 순서로 여기 생겨요')}</p>`;
   h += '</div>';
-  h += '</div></div>';
-  $('vMonth').innerHTML = h;
+  return h + '</div>';
+}
+/* 한달: 보는 달의 한 장만 그림. 옆 달은 옆으로 미는 동안에만 옆에 붙음(mSide) */
+function renderMonth() {
+  const d = pd(sel);
+  $('mon').innerHTML = qcMid(d.getFullYear(), d.getMonth()); /* 제목을 누르면 그 해의 쿼터 캘린더 */
+  $('vMonth').classList.add('vmon-s');
+  $('vMonth').innerHTML = `<div class="mpg" id="mpg">${monthPage(sel, mPg)}</div>`;
   mFit();
-  const pgEl = $('mpg');
-  if (pgEl) {
-    /* 두 쪽 넘기기: 기기 가로 스크롤 대신 손가락을 따라 움직이는 transform. 쪽 폭 = 화면 폭(양옆 여백 포함)이라 밀림 없음.
-       높이는 보고 있는 쪽에 맞추고, 글꼴·데이터가 늦게 들어와 쪽 높이가 바뀌면 다시 잼 */
-    pgEl.style.setProperty('--pg', mPg);
-    mPgFit(false);
-    if (window.ResizeObserver) {
-      mPgRO?.disconnect();
-      mPgRO = new ResizeObserver(() => mPgFit(true));
-      [...pgEl.children].forEach(c => mPgRO.observe(c));
-    }
-  }
 }
 /* 달력 글자 자리. 글자 폭이 아니라 그려진 모양으로 맞춤.
    첫 쪽(일정): 요일은 왼쪽 끝이 칸 왼쪽에서 M_IN. 한 자리 숫자는 가운데를 요일 글자의 가운데에. 두 자리는 첫 숫자가 위의 한 자리 숫자 자리에 오게,
@@ -766,7 +756,7 @@ const M_DL = [55, 143, 84, 66, 47, 81, 54, 76, 54, 54], /* 숫자 0~9 왼쪽·�
   M_BR = [38, 189, 68, 52, 37, 57, 49, 81, 48, 49],
   M_1W = [2, 3, 4, 5, 6, 7, 8, 9].reduce((n, i) => n + M_DL[i] + M_DR[i], 0) / 8000 /* 2~9 양옆 빈 자리의 평균(글자 크기의 비율) */,
   mDigOff = (d, bold) => ((bold ? M_BL : M_DL)[d[0]] - (bold ? M_BR : M_DR)[d[d.length - 1]]) / 2000; /* 숫자 모양의 가운데가 글자 폭의 가운데에서 벗어난 만큼 */
-/* 글자의 그려진 모양(글자 크기의 비율). o: 모양의 가운데가 글자 폭의 가운데에서 벗어난 만큼, l: 왼쪽 빈 자리, w: 모양의 폭, e: 맨 왼쪽 끝에서 눈에 보이는 앞까지(ㅅ처럼 뾰족하게 시작하면 큼. 글자 높이의 15%, 20% 넘게 칠해진 첫 줄까지 거리의 평균, 각각 많아도 M_EYEX). 크게 그려서 점을 셈(measureText의 모양 값은 브라우저마다 다름) */
+/* 글자의 그려진 모양(글자 크기의 비율). o: 모양의 가운데가 글자 폭의 가운데에서 벗어난 만큼, l: 왼쪽 빈 자리, w: 모양의 폭, h: 모양의 가운데가 밑선(글자가 놓이는 줄)에서 위로 떨어진 만큼, e: 맨 왼쪽 끝에서 눈에 보이는 앞까지(ㅅ처럼 뾰족하게 시작하면 큼. 글자 높이의 15%, 20% 넘게 칠해진 첫 줄까지 거리의 평균, 각각 많아도 M_EYEX). 크게 그려서 점을 셈(measureText의 모양 값은 브라우저마다 다름) */
 const mInkM = new Map();
 let mInkX;
 function mInk(t, wt, ff) {
@@ -797,18 +787,19 @@ function mInk(t, wt, ff) {
       if (y > y1) y1 = y;
     }
   const eye = q => Math.min(Math.max(0, n.findIndex(c => c > (y1 - y0 + 1) * q) - a) / 100, M_EYEX),
-    v = b < 0 ? { o: 0, l: 0, w: 0, e: 0 } : { w: (b + 1 - a) / 100, o: ((a + b + 1) / 2 - 20 - mInkX.measureText(t).width / 2) / 100, l: (a - 20) / 100, e: (eye(0.15) + eye(0.2)) / 2 };
+    v = b < 0 ? { o: 0, l: 0, w: 0, e: 0, h: 0 } : { h: (110 - (y0 + y1 + 1) / 2) / 100, w: (b + 1 - a) / 100, o: ((a + b + 1) / 2 - 20 - mInkX.measureText(t).width / 2) / 100, l: (a - 20) / 100, e: (eye(0.15) + eye(0.2)) / 2 };
   mInkM.set(k, v);
   return v;
 }
-function mMid() {
-  const tops = [...document.querySelectorAll('#vMonth .mpp .mc .mtop')],
+function mMid(root = $('vMonth')) {
+  const tops = [...root.querySelectorAll('#vMonth .mpp .mc .mtop')],
     rg = document.createRange(),
     box = e => (rg.selectNodeContents(e), rg.getBoundingClientRect());
   tops.forEach(t => (t.style.translate = ''));
   /* 쪽마다 열 일곱의 기준: 요일 글자의 가운데 */
   const at = new Map();
   document.querySelectorAll('#vMonth .mpp').forEach(p => {
+    if (!root.contains(p)) return;
     const hs = [...p.querySelectorAll('.mh span')];
     if (!hs.length) return;
     const f = getComputedStyle(hs[0]),
@@ -856,13 +847,59 @@ function mMid() {
     t.style.translate = `${xs[i][0].toFixed(2)}px 0`;
     if (xs[i][1]) t.querySelector('.md').style.textIndent = `${xs[i][1].toFixed(2)}px`;
   });
+  mMidY(root);
+}
+/* 도장 달력의 숫자를 위아래로도 칸(원) 가운데에: 큰 달력(--my)과 카드 작은 달력(--ky). 같은 글꼴이라도 줄 안에서 글자가 놓이는 높이가 브라우저마다 달라
+   (아이폰은 크롬보다 0.7px쯤 아래) 정해 둔 값으로는 둘 다 맞출 수 없음. 글자가 놓인 줄을 직접 재서, 위 여백(음수면 아래 여백)으로 옮김 */
+let mBsS;
+const mBsM = new Map(); /* 글꼴이 늦게 오면 비움 */
+/* 글자 상자의 맨 위에서 밑선까지(px) */
+function mBase(f) {
+  const k = f.fontWeight + f.fontSize + f.fontFamily;
+  if (mBsM.has(k)) return mBsM.get(k);
+  if (!mBsS) {
+    mBsS = document.createElement('span');
+    mBsS.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;line-height:2';
+    mBsS.innerHTML = '0<i style="display:inline-block;width:0;height:0"></i>';
+    document.body.appendChild(mBsS);
+  }
+  Object.assign(mBsS.style, { fontWeight: f.fontWeight, fontSize: f.fontSize, fontFamily: f.fontFamily, fontVariantNumeric: f.fontVariantNumeric });
+  const g = document.createRange();
+  g.selectNodeContents(mBsS.firstChild);
+  const v = mBsS.lastChild.getBoundingClientRect().bottom - g.getBoundingClientRect().top;
+  mBsM.set(k, v);
+  return v;
+}
+function mMidY(root) {
+  document.querySelectorAll('#vMonth .mpp.pg2').forEach(p => {
+    if (!root.contains(p)) return;
+    [['.mc:not(.x) .md', '--my'], ['.tkd .q:not(.all)', '--ky']].forEach(([q, k]) => {
+      const e = p.querySelector(q);
+      if (!e) return;
+      const f = getComputedStyle(e),
+        id = k + f.fontWeight + f.fontSize + f.fontFamily;
+      if (mBsM.has(id)) return p.style.setProperty(k, mBsM.get(id)); /* 달마다 다시 재지 않음 */
+      const up = mBase(f) - mInk('0', f.fontWeight, f.fontFamily).h * parseFloat(f.fontSize),
+        g = document.createRange(),
+        off = v => {
+          p.style.setProperty(k, v + 'px');
+          const r = e.getBoundingClientRect();
+          return g.getBoundingClientRect().top + up - (r.top + r.bottom) / 2; /* 숫자 가운데 - 칸 가운데 */
+        };
+      g.selectNodeContents(e.firstChild);
+      const a = off(0),
+        b = off(2);
+      mBsM.set(id, (b - a > 0.1 ? (-2 * a) / (b - a) : 0).toFixed(2) + 'px');
+      p.style.setProperty(k, mBsM.get(id));
+    });
+  });
 }
 /* 일정 이름(하루·긴 일정)과 "+n"도 그날 숫자와 같은 자리에서 시작(앞뒤 달 자리는 숫자가 안 보여서 요일 글자의 앞): 상자 왼쪽(칸에서 4)에서 첫 글자의 왼쪽 빈 자리만큼 빼고 옮김.
    옮기면 넘친 것으로 재는 브라우저가 있어, 이름 줄이기(mFit)가 끝난 뒤에 함. 하루 이름은 상자째 옮기고 오른쪽 끝은 칸을 안 넘음.
    상자 폭이 달라질 수 있어 하루 이름은 줄이기 전에도 한 번 함 */
-function mInd(qs = ['.mbar.m1', '.mbar.sp i', '.mmo']) {
+function mInd(root = $('vMonth'), qs = ['.mbar.m1', '.mbar.sp i', '.mmo']) {
   qs.forEach(q => {
-    const es = [...document.querySelectorAll('#vMonth .mpp:not(.pg2) ' + q)].filter(e => e.textContent);
+    const es = [...root.querySelectorAll('#vMonth .mpp:not(.pg2) ' + q)].filter(e => e.textContent);
     if (!es.length) return;
     const f = getComputedStyle(es[0]),
       cell = e => {
@@ -899,8 +936,8 @@ const mTw = t => {
 /* 한 칸 안 일정 이름은 같은 간격으로 붙임(한 줄 10.5px, 한 일정 안 두 줄과 같은 간격). 옆 칸에 긴 일정이 있어 줄 높이가 달라도 같게.
    긴 일정 테두리 바로 밑 첫 이름은 제자리, "+n"도 바로 위 이름에 붙임. 주 높이는 그대로 */
 const M_LH = 10.5;
-function mStack() {
-  document.querySelectorAll('#vMonth .mpp:not(.pg2) .gr-pp .mwk').forEach(w => {
+function mStack(root) {
+  root.querySelectorAll('#vMonth .mpp:not(.pg2) .gr-pp .mwk').forEach(w => {
     const its = [...w.querySelectorAll('.mbar, .mmo')].map(e => {
       const c = e.classList.contains('mmo') ? +e.style.gridColumnStart - 1 : +e.dataset.c,
         z = e.classList.contains('mmo') ? c : +e.dataset.e;
@@ -922,16 +959,16 @@ function mStack() {
   });
 }
 /* 종이 먼슬리: 칸·띠 글자가 넘치면 점(…) 없이 글자 단위로 끊기. 전체 이름은 밑 그날 목록에 */
-function mFit() {
-  mMid();
-  document.querySelectorAll('#vMonth .gr-pp .mc.on .mhol').forEach(h => {
+function mFit(root = $('vMonth')) {
+  mMid(root);
+  root.querySelectorAll('#vMonth .gr-pp .mc.on .mhol').forEach(h => {
     if (h.closest('.mpp:not(.pg2)')) return; /* 첫 쪽은 고른 칸에 + 없음(누르면 그날 창), 공휴일 이름 그대로 */
     if (h.scrollWidth > h.clientWidth + 0.5) h.closest('.mc').classList.add('nh'); /* 고른 칸 + 자리 */
   });
-  mStack();
+  mStack(root);
   /* 여러 주 긴 일정: 주마다 이름을 다시 쓰고, 칸이 좁아 다 안 들어가는 주는 이름 없이 선만(중간에 자르지 않음). 어느 주에도 안 들어가면 가장 넓은 주에서만 낱말 단위로 줄임 */
   const grp = {};
-  document.querySelectorAll('#vMonth .mpp:not(.pg2) .gr-pp .mbar.sp, #vMonth > .gr-pp .mbar.sp').forEach(b => {
+  root.querySelectorAll('#vMonth .mpp:not(.pg2) .gr-pp .mbar.sp').forEach(b => {
     if (b.querySelector('i') && b.dataset.mv && (b.classList.contains('cl') || b.classList.contains('cr'))) (grp[b.dataset.mv] = grp[b.dataset.mv] || []).push(b);
   });
   Object.values(grp).forEach(bs => {
@@ -969,8 +1006,8 @@ function mFit() {
       delete wide.dataset.fx;
     }
   });
-  mInd(['.mbar.m1']);
-  document.querySelectorAll('#vMonth .gr-pp .mbar').forEach(box => {
+  mInd(root, ['.mbar.m1']);
+  root.querySelectorAll('#vMonth .gr-pp .mbar').forEach(box => {
     if (box.dataset.fx) return;
     const el = box.querySelector('i') || box,
       two = box.classList.contains('r2'),
@@ -986,7 +1023,7 @@ function mFit() {
     while (w.length > 1 && over()) t = put((w = w.slice(0, -1)).join(' '));
     while (t.length > 1 && over()) t = put(t.slice(0, -1).replace(/[\s\-·,.(]+$/, ''));
   });
-  mInd();
+  mInd(root);
 }
 /* 한달 첫 쪽 밑 '그날': 머리는 주간 칸처럼 '24 목 ›', 밑은 일정 | 할 일 두 칸 */
 function monthDay(k, sd, evs, tdl) {
@@ -998,40 +1035,72 @@ function monthDay(k, sd, evs, tdl) {
   h += `<div class="m2c"><div><p class="msl">${_t('일정')}</p>${evs.map(i => `<p class="m2r"><span class="tm">${hm(i.start)}</span><button class="mt" data-id="${esc(i.id)}">${esc(nm(i))}</button></p>`).join('') || '<p class="m2r mdn">-</p>'}</div><div><p class="msl">${_t('할 일')}</p>${tdl.map(t => `<p class="m2r${t.done ? ' done' : ''}" data-tid="${esc(t.id)}">${ckb(t)}<button class="mt" data-id="${esc(t.id)}">${esc(nm(t))}</button></p>`).join('') || '<p class="m2r mdn">-</p>'}</div></div>`;
   return h + '</div>';
 }
-let mPg = 0; /* 한달 달력 쪽: 0 중요 일정 / 1 완료 기록. 한달을 새로 열면 첫 쪽 */
-let mPgRO = null,
-  mSw = null; /* 넘기는 중: 시작 자리·시간·움직인 거리 */
-/* 쪽 높이: 옆으로 넘기는 중(mSw.on)에만 두 쪽 중 큰 쪽, 아니면 보는 쪽.
-   손가락이 닿기만 했을 때(mSw만 있음) 큰 쪽으로 재면, 위아래로 밀 때는 다시 재지 않아 첫 쪽 밑에 빈 자리가 남음 */
-function mPgFit(anim) {
-  const pgEl = $('mpg');
-  if (!pgEl || !pgEl.children[mPg]) return;
-  const h = mSw?.on ? Math.max(...[...pgEl.children].map(c => c.offsetHeight)) : pgEl.children[mPg].offsetHeight;
-  if (!anim) pgEl.style.transition = 'none';
-  pgEl.style.height = h + 'px';
-  if (!anim) {
-    pgEl.offsetHeight;
-    pgEl.style.transition = '';
-  }
-}
+let mPg = 0; /* 보는 달력: 0 일정 / 1 도장(완료 기록). 한달을 새로 열면 일정, 달을 넘겨도 그대로 */
+let mSw = null /* 옆으로 미는 중: 시작 자리·시간·움직인 거리 */,
+  mSlT = null;
+/* 일정 달력 ↔ 도장 달력 */
 function mGo(i) {
-  if (i !== 0) mevHalfClose(); /* 둘째 쪽으로 가면 절반 창은 닫음 */
-  const pgEl = $('mpg');
-  if (!pgEl) return;
-  i = Math.max(0, Math.min(pgEl.children.length - 1, i));
-  /* 쪽이 넘어가는 동안 높이도 같이 바뀌어 같이 끝남(넘긴 뒤에 밑 글씨가 한 번 더 움직이지 않게).
-     넘기는 중 표시로 'mgo'를 쓰면 안 됨: 그날 줄 '›'의 글자 모양(.mgo)이 달력 전체에 걸림 */
+  if (i) mevHalfClose(); /* 도장 달력에서는 그날 창을 안 씀 */
   mPg = i;
-  pgEl.style.setProperty('--dx', '0px');
-  pgEl.style.setProperty('--pg', i);
-  mPgFit(true);
-  document.querySelectorAll('.mdots [data-pg]').forEach(b => b.setAttribute('aria-selected', +b.dataset.pg === i));
+  if (view === 'month') renderMonth();
+}
+/* 옆으로 밀어 달 넘기기. 보는 달은 제자리(높이는 내용만큼)이고, 옆 달은 --n(-1 지난달, 1 다음 달)만큼 옆에 얹혀 같이 움직임(--dx).
+   높이를 숫자로 정하는 것은 움직이는 동안뿐. 멈추면 mSlEnd가 옆 달과 높이를 치움(밑에 빈 자리가 안 남게) */
+const mSideH = (pg, h) => (pg.style.height = h + 'px');
+function mSide(pg, n) {
+  if (pg.querySelector(`.mpp[data-n="${n}"]`)) return;
+  const d = pd(sel);
+  pg.insertAdjacentHTML('beforeend', monthPage(ymd(new Date(d.getFullYear(), d.getMonth() + n, 1)), mPg));
+  mAside(pg.lastElementChild, n);
+  mFit(pg.lastElementChild);
+  mSideH(pg, Math.max(...[...pg.children].map(c => c.offsetHeight)));
+}
+const mAside = (el, n) => {
+  el.dataset.n = n;
+  el.style.setProperty('--n', n);
+  el.inert = true;
+  el.setAttribute('aria-hidden', 'true');
+};
+function mSlEnd() {
+  clearTimeout(mSlT);
+  mSlT = null;
+  const pg = $('mpg');
+  if (!pg) return;
+  pg.classList.remove('mslg');
+  pg.style.height = '';
+  pg.style.removeProperty('--dx');
+  pg.querySelectorAll('.mpp[data-n]').forEach(e => e.remove());
+}
+/* 지금 자리에서 제자리로 미끄러짐. 높이도 같이 바뀌어 같이 끝남 */
+function mSettle(pg) {
+  pg.offsetHeight;
+  pg.classList.add('mslg');
+  pg.style.setProperty('--dx', '0px');
+  mSideH(pg, pg.firstElementChild.offsetHeight);
+  clearTimeout(mSlT);
+  mSlT = setTimeout(mSlEnd, 320);
+}
+/* 달 넘기기: 제목·버튼·고른 날은 달 버튼을 눌렀을 때와 같음(그 달 1일). 새 달을 바로 그리고, 보던 달을 옆에 붙여 같이 밀려나게 함. dx = 손가락이 이미 민 거리 */
+function mTurn(n, dx = 0) {
+  mevHalfClose();
+  const o = $('mpg'),
+    old = o?.querySelector('.mpp:not([data-n])'),
+    h = o?.offsetHeight;
+  shift(n);
+  const pg = $('mpg');
+  if (!pg || !old || mCalm()) return;
+  mAside(old, -n);
+  pg.append(old);
+  pg.style.setProperty('--dx', n * pg.clientWidth + dx + 'px');
+  mSideH(pg, Math.max(h, pg.firstElementChild.offsetHeight));
+  mSettle(pg);
 }
 $('vMonth').addEventListener('click', e => {
   if (tapItem(e)) return;
-  const dot = e.target.closest('.mdots [data-pg]');
-  if (dot) {
-    mGo(+dot.dataset.pg);
+  if (e.target.closest('.mstp')) {
+    mGo(mPg ? 0 : 1);
+    scrollTo({ top: 0, behavior: 'instant' }); /* 두 달력의 높이가 달라, 바뀐 달력이 처음부터 보이게 */
+    if (!e.detail) $('vMonth').querySelector('.mstp').focus({ preventScroll: true }); /* 자판으로 눌렀을 때 */
     return;
   }
   /* 앞뒤 달 자리에 보이는 긴 일정: 그 일정 고치기 창. 고른 날과 보는 달은 그대로 */
@@ -1052,12 +1121,9 @@ $('vMonth').addEventListener('click', e => {
     if (b.classList.contains('mc')) {
       if (mNoClick) return; /* 끌기 끝난 뒤 따라오는 누르기는 무시 */
       if (b.closest('.pg2')) {
-        /* 둘째 쪽에서 날짜 누르면: 첫 쪽으로 넘어가 그날 보여 주기 */
+        /* 도장 달력에서 날짜 누르면: 일정 달력으로 가서 그날 보여 주기 */
         sel = b.dataset.go;
-        mPg = 1;
-        renderMonth();
-        requestAnimationFrame(() => mGo(0));
-        return;
+        return mGo(0);
       }
       /* 칸 한 번 누르면 그날만 고름(회색 칸, 밑 그날 목록도 그날로). 고른 칸을 다시 누르면 그날 창.
          "+n"은 바로 그날 창. 창이 절반으로 떠 있으면 다른 칸 누름은 창 내용만 그날로 바꿈.
@@ -1090,7 +1156,7 @@ const HOL = Object.fromEntries(
   ].map(x => [x.slice(0, 10), x.slice(11)])
 );
 /* 종이 먼슬리: 주마다 한 줄. 칸 위에 날짜, 밑에 일정(여러 날은 칸을 건너 쭉), 주마다 쓴 줄만큼 최대 세 줄 + n */
-function monthWeeks(y, m, lead, nd, st, noRest) {
+function monthWeeks(y, m, lead, nd, st, on, noRest) {
   const start = new Date(y, m, 1 - lead),
     weeks = Math.ceil((lead + nd) / 7),
     pre = `${y}-${p2(m + 1)}-`,
@@ -1129,7 +1195,7 @@ function monthWeeks(y, m, lead, nd, st, noRest) {
         cs = rest[k] ? (noRest ? '' : 'rest') : !q.n ? '' : q.d === q.n ? 'all' : k > T ? 'fut' : 'part',
         names = [...(mevs[k] || []), ...moIts(k).map(i => i.title + mImp(i)), ...mrng.filter(r => r.s <= k && r.e >= k).map(r => r.t)];
       const hol = LANG === 'ko' ? HOL[k] : ''; /* 공휴일 이름은 한국어 화면에서만 */
-      h += `<button class="mc${cs ? ' c-' + cs : ''}${k === T ? ' today' : ''}${k === sel ? ' on' : ''}" style="grid-column:${c + 1}" data-go="${k}" aria-label="${off ? _t('{0} {1} 쉬는 날', D_.md(m, dd), '') : _t('{0} 할 일 {1}/{2}', D_.md(m, dd), q.d, q.n)}${hol ? ' · ' + hol : ''}${names.length ? ' · ' + esc(names.join(', ')) : ''} · ${_t('그날 일정 보기·적기')}"><span class="mtop"><span class="md ${cs}">${dd}</span>${hol ? `<span class="mhol">${hol}</span>` : ''}</span></button>`;
+      h += `<button class="mc${cs ? ' c-' + cs : ''}${k === T ? ' today' : ''}${k === on ? ' on' : ''}" style="grid-column:${c + 1}" data-go="${k}" aria-label="${off ? _t('{0} {1} 쉬는 날', D_.md(m, dd), '') : _t('{0} 할 일 {1}/{2}', D_.md(m, dd), q.d, q.n)}${hol ? ' · ' + hol : ''}${names.length ? ' · ' + esc(names.join(', ')) : ''} · ${_t('그날 일정 보기·적기')}"><span class="mtop"><span class="md ${cs}">${dd}</span>${hol ? `<span class="mhol">${hol}</span>` : ''}</span></button>`;
     });
     /* 막대 자리 정하기: 여러 날 먼저(이른 것, 긴 것 순), 그다음 하루짜리 */
     const ev = [];
@@ -1400,7 +1466,7 @@ function mUndoShow(before) {
   u.hidden = false;
   mUndo = setTimeout(() => (u.hidden = true), 4000);
 }
-/* 기간 적기: 칸을 꾹 누른 뒤(0.3초) 끌기. 그냥 옆으로 밀면 쪽 넘기기, 위아래는 스크롤. 꾹 누르기 전에 움직이면 끌기 아님.
+/* 기간 적기: 칸을 꾹 누른 뒤(0.3초) 끌기. 그냥 옆으로 밀면 달 넘기기, 위아래는 스크롤. 꾹 누르기 전에 움직이면 끌기 아님.
    끄는 동안 칸은 손가락 자리로 계산(주 사이 틈·일정 글자·지난달 빈 칸·달력 밖에서도 가장 가까운 날), 칠하는 칸은 처음 한 번만 모아 둠 */
 let mDrag = null,
   mDown = null,
@@ -1468,7 +1534,8 @@ $('vMonth').addEventListener('pointerdown', e => {
   mDownAt = [e.clientX, e.clientY];
   clearTimeout(mDown?.tm);
   if (zoomed()) return ((mSw = null), (mDown = null)); /* 확대돼 있으면 손가락은 화면 움직이기에만 */
-  /* 쪽 넘기기 준비: 손가락·펜으로 쪽 위에서 누른 경우 */
+  if (mSlT) mSlEnd(); /* 아직 미끄러지는 중이면 바로 끝냄(이어서 또 밀 수 있게) */
+  /* 달 넘기기 준비: 손가락·펜으로 누른 경우 */
   const pgEl = e.target.closest('#mpg');
   mSw = pgEl && e.pointerType !== 'mouse' ? { x: e.clientX, y: e.clientY, on: false, pts: [[e.timeStamp, e.clientX]] } : null;
   mDown = c ? { k: c.dataset.go, x: e.clientX, y: e.clientY, mv: mHitBar(c, e.clientX, e.clientY) } : null;
@@ -1532,14 +1599,11 @@ document.addEventListener('pointermove', e => {
         mSw.on = true;
         clearTimeout(mDown?.tm);
         mDown = null;
-        pgEl.classList.add('mswp');
-        mPgFit(false);
       }
     }
     if (mSw?.on && pgEl) {
-      const n = pgEl.children.length,
-        edge = (mPg === 0 && dx > 0) || (mPg === n - 1 && dx < 0);
-      pgEl.style.setProperty('--dx', (edge ? dx / 3 : dx) + 'px');
+      if (dx) mSide(pgEl, dx < 0 ? 1 : -1); /* 미는 중에 화면이 다시 그려져도 이어지게 매번 */
+      pgEl.style.setProperty('--dx', dx + 'px');
       mSw.pts.push([e.timeStamp, e.clientX]);
       if (mSw.pts.length > 6) mSw.pts.shift();
     }
@@ -1550,31 +1614,28 @@ document.addEventListener('pointermove', e => {
     mDown = null;
   }
 });
-function mSwEnd(cancel) {
+function mSwEnd(cancel, up) {
   const s = mSw,
     pgEl = $('mpg');
   mSw = null;
   if (!s?.on || !pgEl) return;
-  pgEl.classList.remove('mswp');
   mNoClick = true;
   setTimeout(() => (mNoClick = false), 350);
   const p = s.pts,
     [t0, x0] = p[0],
     [t1, x1] = p[p.length - 1],
-    v = t1 > t0 ? (x1 - x0) / (t1 - t0) : 0,
+    v = t1 > t0 && !(up - t1 > 80) ? (x1 - x0) / (t1 - t0) : 0 /* 멈췄다 떼면 빠르기는 0 */,
     dx = x1 - s.x,
-    w = pgEl.clientWidth || 1;
-  let i = mPg;
-  if (!cancel) {
-    if (dx < -w * 0.22 || v < -0.35) i++;
-    else if (dx > w * 0.22 || v > 0.35) i--;
-  }
-  mGo(i);
+    w = pgEl.clientWidth || 1,
+    /* 빠르게 튕기면 그쪽으로(되돌리는 쪽이면 안 넘김), 천천히면 화면의 22% 넘게 밀었을 때 */
+    n = Math.abs(v) > 0.35 ? -Math.sign(v) : Math.abs(dx) > w * 0.22 ? -Math.sign(dx) : 0;
+  if (!cancel && n && n === -Math.sign(dx)) return mTurn(n, dx);
+  mSettle(pgEl);
 }
-const mDragEnd = () => {
+const mDragEnd = e => {
   clearTimeout(mDown?.tm);
   mDown = null;
-  if (mSw) return mSwEnd(false);
+  if (mSw) return mSwEnd(false, e.timeStamp);
   if (mMove) {
     const m = mMove;
     mMove = null;
@@ -1991,15 +2052,21 @@ document.addEventListener(
 document.addEventListener('contextmenu', e => {
   if (e.target.closest(TD_ORDSEL)) e.preventDefault();
 });
-/* 트랙패드·마우스 가로 굴리기로도 쪽 넘김 */
+/* 트랙패드·마우스 가로 굴리기로도 달 넘김. 한 번 밀면 한 달(손을 뗀 뒤 저절로 더 굴러가는 것은 세지 않음) */
+let mWhT = 0,
+  mWhD = false;
 $('vMonth').addEventListener(
   'wheel',
   e => {
-    if (!e.target.closest('#mpg') || Math.abs(e.deltaX) < Math.abs(e.deltaY) || Math.abs(e.deltaX) < 25) return;
+    if (!e.target.closest('#mpg') || Math.abs(e.deltaX) < Math.abs(e.deltaY)) return;
     e.preventDefault();
-    if (Date.now() - (mGo.w || 0) < 500) return;
-    mGo.w = Date.now();
-    mGo(mPg + (e.deltaX > 0 ? 1 : -1));
+    const t = e.timeStamp;
+    if (t - mWhT > 150) mWhD = false;
+    mWhT = t;
+    if (mWhD || Math.abs(e.deltaX) < 25) return;
+    mWhD = true;
+    if (mSlT) mSlEnd();
+    mTurn(e.deltaX > 0 ? 1 : -1);
   },
   { passive: false }
 );
@@ -2624,6 +2691,7 @@ if (document.fonts && document.fonts.ready)
   document.fonts.ready.then(() => {
     if (view === 'clock') renderClock();
     mInkM.clear();
+    mBsM.clear();
     if (view === 'month') (mMid(), mInd());
   });
 $('vClock').addEventListener('click', e => {
