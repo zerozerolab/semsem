@@ -1368,6 +1368,7 @@ dialog:focus {
   position: absolute;
   width: 3px;
   background: var(--ink);
+  border-radius: 2px;
   pointer-events: none;
 }
 .et {

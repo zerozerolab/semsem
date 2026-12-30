@@ -221,7 +221,8 @@ function renderTL() {
   evs.forEach(e => {
     const [t0, t1] = rt[e.id] || [yAt(e.start), yAt(e.end)],
       bot = Math.max(yAt(e.end), t1);
-    h += `<i class="lane" style="left:30px;top:${t0}px;height:${Math.max(bot - t0 + 1, 6)}px"></i>`; /* 시작·끝 가로선에 딱 맞게 (선 1px 포함) */
+    /* 둥근 끝: 가로선(1px)과 위아래 똑같이 2px씩 띄워 바로 이어지는 일정도 끊겨 보이게 (2026-12-26 정함) */
+    h += `<i class="lane" style="left:30px;top:${t0 + 3}px;height:${Math.max(bot - t0 - 5, 6)}px"></i>`;
   });
   /* 끌어다 놓을 때 '보이는 자리'로 소속 일정을 정하려고 줄 위치 기억 */
   hitRows = rows
