@@ -2661,6 +2661,50 @@ def t_plan_same(b, url):
         a.close()
 
 
+# ---------- 14-5. 주간 목록 할 일의 네모 줄 ----------
+def t_week_cols(b, url):
+    print('[주간 목록 할 일: 고정된 칸]')
+    # 짧은 것·긴 것·한 줄보다 긴 것·중요 표시·일정에 딸린 것·할 일이 아주 많은 날을 섞음. 이름은 세 언어로
+    NM = {'ko': (['산책', '방 정리', '물 마시기', '우유 사러 가기', '냉장고 청소하기', '도서관 책 반납하러 가기', '신발장 앞에 쌓아 둔 상자 버리기'], '베란다 화분을 모두 큰 화분으로 옮겨 심고 물을 준 다음 바닥까지 깨끗하게 쓸고 닦기'),
+          'en': (['Walk', 'Laundry', 'Buy milk', 'Water the plants', 'Clean the fridge', 'Return library books', 'Throw away the boxes by the door'], 'Move every plant on the balcony into a bigger pot and then water them and sweep the floor well'),
+          'ja': (['散歩', '洗濯', '牛乳を買う', '部屋の片づけ', '冷蔵庫の掃除', '図書館に本を返しに行く', '玄関に積んである箱を捨てる'], 'ベランダの植木を全部大きい鉢に植え替えて水をやってから床まできれいに掃いて拭いておく')}
+    js = """()=>{const P0=CanvasRenderingContext2D.prototype,f=P0.fillText,rr=P0.roundRect,R=[],sq=s=>s.replace(/\\s/g,'');wkMode='list';
+      for(const [pn,pp,dw,nc] of [['53','53',0,2],['58','58',0,2],['80','80',0,3],['A6','a4',46,2],['B6','a4',52,2],['A5','a4',58,2]]){paper=pp;const W=dw?Math.round(RW58*dw/58):Math.round(240*rollMM()/48/PRINT_SCALE),sc=dw?Math.round(dw*300/25.4)/W:rollMM()*24/W,P=rollPad(),cw=(W-P*2)/nc,bad=[];
+        const B=[],T=[];P0.roundRect=function(x,y,w,h){if(w===10&&h===10)B.push([x,y+5]);return rr.apply(this,arguments)};
+        P0.fillText=function(t,x,y){const w=this.measureText(t).width;T.push([t,x,y,w]);return f.apply(this,arguments)};
+        drawReceipt(W,sc,'week');P0.fillText=f;P0.roundRect=rr;
+        /* 네모: 정한 세로줄에만, 개수는 할 일 수와 같음 */
+        const td=items.filter(i=>i.type==='td');if(B.length!==td.length)bad.push('개수 '+B.length+'/'+td.length);
+        B.forEach(([x])=>{const c=(x-P)/cw;Math.abs(c-Math.round(c))>1e-6&&bad.push('줄 '+x)});
+        /* 네모마다 그 옆 글자(다음 줄로 이어진 것까지)를 모아 이름으로. 옆 이름과 사이, 종이 안 */
+        const got=[],rows=[];B.forEach(([x,y],i)=>{const me=T.filter(t=>Math.abs(t[1]-x-15)<3&&Math.abs(t[2]-y)<7)[0];if(!me)return bad.push('이름 없음');
+          let s=me[0],yy=me[2];for(;;){const n=T.find(t=>Math.abs(t[1]-me[1])<3&&t[2]>yy+8&&t[2]<yy+17&&!B.some(q=>Math.abs(q[1]-t[2])<7));if(!n||x!==P)break;s+=n[0];yy=n[2]}
+          got.push(sq(s));const r=me[1]+me[3];if(r>W-P+.5)bad.push('넘침 '+me[0]);
+          const nx=B.find(q=>q[1]===y&&q[0]>x);if(nx&&nx[0]-r<11)bad.push('붙음 '+me[0]);
+          const L=rows[rows.length-1];/* 폭은 앱과 같은 식으로: 네모 앞에서 이름까지 15.4 */const e=[x,15.4+me[3]];L&&L.y===y?L.e.push(e):rows.push({y,e:[e]})});
+        const want=rcLines('week').filter(o=>o.k==='wtd').flatMap(o=>o.its.map(z=>sq(z.l)));
+        if([...got].sort().join('|')!==[...want].sort().join('|'))bad.push('다른 이름 '+got.filter(t=>!want.includes(t)));
+        /* 줄 끝에 빈 칸이 있으면 그날 뒤에는 거기 들어갈 것이 없음 */
+        let k=0;rcLines('week').filter(o=>o.k==='wtd').forEach(o=>{const its=[...o.its].length,day=[];let n=0;while(n<its){day.push(rows[k]);n+=rows[k++].e.length}
+          day.forEach((q,i)=>{const l=q.e[q.e.length-1],free=nc-Math.max(Math.round((l[0]-P)/cw)+1,Math.ceil((l[0]-P+l[1]+12)/cw-1e-9));if(free>0)day.slice(i+1).forEach(z=>z.e.forEach(([,w])=>w<=free*cw&&bad.push('빈 칸 '+i)))})});
+        R.push([pn,B.length,rows.length,bad])}
+      return R}"""
+    for lang, (nm, lg) in NM.items():
+        d = lambda n: f'2026-11-{n:02d}'
+        its = [item(0, d(23), 'ev', 540, 600, nm[0]), item(1, d(25), 'ev', 540, 600, nm[1])]
+        k = 2
+        for day, names in ((23, [nm[3], nm[0], nm[4], nm[5], nm[2]]), (24, [nm[1]]), (25, [nm[6], nm[0], lg, nm[1], nm[3], nm[2]]), (26, [nm[i % 7] for i in range(24)]), (28, [lg, lg, nm[5], nm[6], nm[4]]), (29, [nm[0], nm[5], nm[1]])):
+            for j, t in enumerate(names):
+                its.append(item(k, d(day), start=600 + j, title=t, done=j % 3 == 0, star=j % 2 == 0, parent='ci0' if day == 23 and j == 3 else None))
+                k += 1
+        a = App(b, url, {'items': its}, before=f"try{{localStorage.setItem('semsem.lang','{lang}');localStorage.setItem('semsem.view','week')}}catch(e){{}}")
+        a.ev('fontReady()')
+        a.ev("sel='2026-11-25';render()")
+        r = a.ev(js)
+        check(f'{lang}: 네모는 정한 세로줄에만, 할 일은 빠짐없이, 옆 이름과 떨어지고 빈 칸은 당겨 채움(용지 여섯 가지)', len(r) == 6 and all(x[1] == 44 and not x[3] for x in r) and not a.errs, f'{[(x[0], x[1], x[2], x[3][:5]) for x in r]} {a.errs}')
+        a.close()
+
+
 # ---------- 15. 한달 달력의 중요 표시 ----------
 def t_month_star(b, url):
     print('[한달 달력의 중요 표시]')
@@ -4614,7 +4658,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays, t_clock]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_week_cols, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays, t_clock]:
             try:
                 t(b, url)
             except Exception as e:

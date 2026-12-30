@@ -974,45 +974,40 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
       out.push({ k: 'wb', lines });
       return;
     } /* 일정 칸 글씨: 좁은 폭(A6 조각)에서는 작게 */
-    /* 주간 목록 할 일: 칸 폭 고정(80mm 4칸, 58mm·A4 조각 3칸)으로 모든 요일 세로줄을 맞춤.
-     짧은 할 일부터 채우고 긴 할 일(칸 여러 개)은 뒤로. 앞 줄에 빈 칸이 남으면 당겨 채움. 한 줄을 넘으면 자르지 않고 다음 줄로 */
-    /* 주간 목록 할 일: 짧은 것은 칸 많은 줄(80mm 4칸, 58mm·A4 조각 3칸, A6 조각 2칸)부터 채우고,
-     그 칸에 안 들어가는 것만 남으면 칸 수를 줄여(3칸 → 2칸) 이어서 채움. 한 줄 넘는 할 일은 맨 뒤, 자르지 않고 다음 줄로 */
+    /* 주간 목록 할 일: 칸 수를 고정해(80mm는 세 칸, 나머지는 두 칸) 네모가 모든 요일에서 같은 세로줄에만 섬. 긴 할 일은 옆 칸까지 차지함.
+     적은 순서대로 놓되 줄 끝에 빈 칸이 남으면 거기 들어가는 뒤의 것을 당겨 채우고, 한 줄보다 긴 것만 다음 줄로(자르지 않음) */
     if (o.k === 'wtd') {
       const off = o.off,
         avail = W - P * 2 - off,
-        top = W >= RW80 ? 4 : NW ? 2 : 3;
+        nc = W >= RW80 ? 3 : 2,
+        cw = avail / nc,
+        left = [...o.its];
       x.font = fnt(400, TZ);
-      const wd = it => BT + x.measureText(it.l).width + 12,
-        tiers = [];
-      for (let n = top; n >= 2; n--) tiers.push(n);
-      const left = [...o.its];
-      tiers.forEach(nc => {
-        const cw = avail / nc,
-          g = left.filter(it => wd(it) <= cw);
-        g.forEach(it => left.splice(left.indexOf(it), 1));
-        for (let i = 0; i < g.length; i += nc) {
-          const row = g.slice(i, i + nc).map((it, j) => ({ ...it, x: j * cw }));
-          /* 덜 찬 마지막 줄: 남은 폭에 들어가는 긴 할 일을 당겨 채움 */
-          if (row.length < nc) {
-            let u = row.length * cw;
-            for (let k = 0; k < left.length;) {
-              const it = left[k];
-              if (wd(it) <= avail - u) {
-                row.push({ ...it, x: u });
-                u += Math.ceil(wd(it) / cw) * cw;
-                left.splice(k, 1);
-              } else k++;
-            }
-          }
-          out.push({ k: 'wr', off, row });
+      /* 차지하는 칸 수: 옆 이름과 12는 떨어지게. 줄 끝까지 가는 것은 옆 이름이 없으니 사이를 안 둠. 줄에 남은 칸보다 길면 0 */
+      const cells = (it, free) => {
+        const w = BT + BN + x.measureText(it.l).width;
+        return w > free * cw ? 0 : Math.min(free, Math.ceil((w + 12) / cw));
+      };
+      while (left.length) {
+        if (!cells(left[0], nc)) {
+          const it = left.shift(),
+            ln = wrapW(it.l, avail - BT - BN, 400, TZ);
+          out.push({ k: 'wr', off, row: [{ ...it, l: ln[0], x: 0 }] });
+          ln.slice(1).forEach(l => out.push({ k: 'wc', off, l }));
+          continue;
         }
-      });
-      left.forEach(it => {
-        const ln = wrapW(it.l, avail - BT, 400, TZ);
-        out.push({ k: 'wr', off, row: [{ ...it, l: ln[0], x: 0 }] });
-        ln.slice(1).forEach(l => out.push({ k: 'wc', off, l }));
-      });
+        const row = [];
+        let c = 0;
+        for (let i = 0; i < left.length && c < nc;) {
+          const n = cells(left[i], nc - c);
+          if (!n) i++;
+          else {
+            row.push({ ...left.splice(i, 1)[0], x: c * cw });
+            c += n;
+          }
+        }
+        out.push({ k: 'wr', off, row });
+      }
       return;
     }
     if (o.k === 't' && !o.c) {
