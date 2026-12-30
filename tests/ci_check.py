@@ -2210,9 +2210,10 @@ def t_day_indent(b, url):
          item(9, typ='ev', start=1020, end=1080, title='산책'), item(10, typ='ev', start=1200, end=1260, title='취침 준비')]
     a = App(b, url, {'items': I})
     a.ev('fontReady()')
-    # 그리는 자리를 적음: 글자 [글, x, 기준선, 굵기, 오른쪽 끝], 네모 [x, 가운데], 점 [가운데], 세로선 [위, 아래]
+    # 그리는 자리를 적음: 글자 [글, x, 줄 가운데, 굵기, 오른쪽 끝], 네모 [x, 가운데], 점 [가운데], 세로선 [위, 아래]
+    # 줄 가운데 = 기준선에서 '가' 높이의 반을 뺀 것(drawReceipt의 off와 같음). 글자 높이를 정수로 재는 브라우저에서는 굵기마다 기준선이 1픽셀까지 달라 기준선끼리 견주면 안 됨
     js = """([v,f,W])=>{const P=CanvasRenderingContext2D.prototype,k={t:P.fillText,r:P.roundRect,a:P.arc,l:P.fillRect},o={t:[],b:[],a:[],l:[]};
-      P.fillText=function(t,x,y){if(this.getTransform().a>.5)o.t.push([t,x,y,/^bold/.test(this.font)?700:+(this.font.match(/^[1-9]00/)||[400])[0],x+this.measureText(t).width]);return k.t.apply(this,arguments)};
+      P.fillText=function(t,x,y){const g=this.measureText('가');if(this.getTransform().a>.5)o.t.push([t,x,y-(g.actualBoundingBoxAscent-g.actualBoundingBoxDescent)/2,/^bold/.test(this.font)?700:+(this.font.match(/^[1-9]00/)||[400])[0],x+this.measureText(t).width]);return k.t.apply(this,arguments)};
       P.roundRect=function(x,y,w,h,r){if(r===1.5)o.b.push([x,y+h/2]);return k.r.apply(this,arguments)};P.arc=function(x,y){o.a.push(y);return k.a.apply(this,arguments)};
       P.fillRect=function(x,y,w,h){if(w===1.2)o.l.push([y,y+h]);return k.l.apply(this,arguments)};
       try{drawReceipt(W,2,v,f)}finally{P.fillText=k.t;P.roundRect=k.r;P.arc=k.a;P.fillRect=k.l}
@@ -2251,7 +2252,7 @@ def t_day_indent(b, url):
                 k = kind(q[2]) if not (q[2].startswith('가') and (q[1] == 700 or p[2].startswith((*L[:14], '장보기')))) else ''
                 seen.add(k)
                 want = ln + {'ev': 3.07, 'td': 2.17, '': 0}[k]
-                if abs(d - want) > .75:  # 굵기가 바뀌면 기준선이 반 픽셀쯤 다름
+                if abs(d - want) > .1:
                     bad.append(f'{pp} {W} {f} 간격 {p[2][:6]}→{q[2][:6]} {d:.2f}')
             if seen != {'ev', 'td', ''}:
                 bad.append(f'{pp} {W} {f} 못 잰 것 {seen}')
@@ -2260,7 +2261,7 @@ def t_day_indent(b, url):
                 D, S = g['a'], g['l']
                 tm = {t[0]: t[2] for t in g['t'] if t[3] == 500}
                 gap = [round(q - p, 2) for p, q in zip(D, list(tm.values()))]
-                if len(D) != 7 or max(gap) - min(gap) > .5 or [round(s[0], 2) for s in S] != [round(d, 2) for d in D[:5]] or [round(s[1], 2) for s in S] != [round(d, 2) for d in D[1:6]]:
+                if len(D) != 7 or max(gap) - min(gap) > .1 or [round(s[0], 2) for s in S] != [round(d, 2) for d in D[:5]] or [round(s[1], 2) for s in S] != [round(d, 2) for d in D[1:6]]:
                     bad.append(f'{pp} {W} 점과 선 {D} {S} {gap}')
     check('할 일 네모와 이름이 모두 한 세로줄, 줄 사이가 정한 만큼(두 줄 이름은 붙여서), 긴 이름도 종이 안(용지 여섯 가지)', not bad and not a.errs, f'{len(bad)}: {bad[:4]} {a.errs}')
     # 시계와 한 일 정리는 그대로
