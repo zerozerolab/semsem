@@ -7,8 +7,9 @@ let wevOpen = getPref('daytl.wev') === '1';
 const RCB = () =>
   `<button class="rcb" aria-label="${_t('영수증')}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5h8v11l-1.33-1-1.34 1-1.33-1-1.33 1-1.34-1L3 12.5z" fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><path d="M5 4.5h4M5 7h4M5 9.5h2" stroke="currentColor" stroke-width="1"/></svg></button>`;
 /* 시계·주간·한달 윗줄: 왼쪽 '항목 값 · 항목 값', 오른쪽 끝 영수증 (하루는 memoBar) */
+/* parts: [이름, 값]. 이름이 빈 글이면 값만 보이고, 셋째는 화면 읽기용 이름 */
 function sumBar(parts, act = '') {
-  return `<div class="sbar"><span class="sv">${parts.map(([k, v]) => `<span>${k} <strong>${v}</strong></span>`).join('')}</span><span class="sact">${act}${RCB()}</span></div>`;
+  return `<div class="sbar"><span class="sv">${parts.map(([k, v, a]) => `<span>${k ? k + ' ' : ''}<strong${a ? ` role="img" aria-label="${a} ${v}"` : ''}>${v}</strong></span>`).join('')}</span><span class="sact">${act}${RCB()}</span></div>`;
 }
 /* 하루 윗줄: 이날 짧은 메모 + 영수증. 상자·선 없이 시간표 세로선 위 클립만, 글자는 일정 이름 줄에 맞춤 */
 const memoBar = () =>
@@ -667,7 +668,7 @@ function renderMonth() {
     [
       [_t('일정'), evn],
       [_t('할 일'), `${done}/${tds.length}`],
-      [_t('완료율'), `${tds.length ? Math.round((done / tds.length) * 100) : 0}%`]
+      ['', `${tds.length ? Math.round((done / tds.length) * 100) : 0}%`, _t('완료율')]
     ]
   );
   /* 두 쪽을 옆으로 넘김. 첫 쪽 = 중요 일정 달력 + 그날, 둘째 쪽 = 일정·할 일·완료율 줄(영수증 포함) + 완료 기록 달력 + 이번 달 많이 한 것 */

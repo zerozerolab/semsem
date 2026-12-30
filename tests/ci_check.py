@@ -1673,6 +1673,29 @@ def t_receipt_frame(b, url):
 
 
 # ---------- 14-3. 줄맞춤: 그려진 점으로 잼 ----------
+def t_percent_only(b, url):
+    print('[완료율: 이름 없이 퍼센트만]')
+    st = {'items': [item(1, title='가', done=True), item(2, title='나', done=True), item(3, title='다'), item(4, typ='ev', end=660, title='라')]}
+    # 합계 줄에 숫자만, 보이는 오른쪽 끝이 실선 끝과 같은지(찍힌 점으로 잼)
+    js = """(w)=>{const out=[];for(const pp of ['53','58','80'])for(const [v,f] of [['day','rc'],['day','flow'],['day','review'],['clock','rc'],['week','rc'],['month','rc']]){paper=pp;const W=Math.round(240*rollMM()/48/PRINT_SCALE),sc=rollMM()*24/W,P=rollPad(),C=CanvasRenderingContext2D.prototype,o=C.fillText,T=[];
+      C.fillText=function(t,x,y){T.push([String(t),x,y,this.font]);return o.apply(this,arguments)};const cv=drawReceipt(W,sc,v,f);C.fillText=o;
+      const q=T.filter(t=>/^\\d+%$/.test(t[0])),y=q[0]?.[2],d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;let r=-1,l=1e9;
+      for(let v=Math.round((y-15)*sc);v<(y+1)*sc;v++)for(let u=0;u<cv.width;u++)if(d[(v*cv.width+u)*4]<128){r=Math.max(r,u);l=Math.min(l,u)}
+      out.push([pp,v+f,q.length,+((r+1)/sc-(W-P)).toFixed(2),l/sc>W/2,T.some(t=>Math.abs(t[2]-y)<8&&t[0].includes(w))])}return out}"""
+    for lang, w in (('ko', '완료율'), ('en', 'Done'), ('ja', '達成率')):
+        a = App(b, url, st, before=f"try{{localStorage.setItem('semsem.lang','{lang}')}}catch(e){{}}")
+        a.ev('fontReady()')
+        r = a.ev(f"({js})({json.dumps(w)})")
+        bad = [x for x in r if x[2] != 1 or abs(x[3]) > 0.5 or not x[4] or x[5]]
+        check(f'{lang}: 영수증 합계는 퍼센트 숫자만, 오른쪽 끝이 실선 끝(용지 셋, 여섯 가지)', len(r) == 18 and not bad, str(bad))
+        a.ev("setView('month');mGo(1)")
+        a.pg.wait_for_timeout(450)
+        r = a.ev("""(()=>{const S=[...document.querySelectorAll('.pg2 .sv>span')],T=S.map(e=>e.textContent),B=e=>e.getBoundingClientRect(),n=S.map(e=>B(e.querySelector('strong')));const g=document.createRange();g.selectNodeContents(S[1]);
+          return[T.length,T[2],S[2].querySelector('strong').getAttribute('aria-label'),+(n[2].left-n[1].right).toFixed(1),+(g.getBoundingClientRect().left-n[0].right).toFixed(1),n[0].top===n[2].top]})()""")
+        check(f'{lang}: 한달 둘째 쪽도 퍼센트만(화면 읽기 이름은 남음), 사이 간격은 옆 줄과 같음', r[0] == 3 and r[1] == '67%' and r[2] == f'{w} 67%' and r[5] and abs(r[3] - 18) < 1.5 and not a.errs, f'{r} {a.errs}')
+        a.close()
+
+
 def t_receipt_align(b, url):
     print('[영수증 줄맞춤]')
     # 한 자리·두 자리 날짜가 모두 있는 달을 그려, 요일·숫자·일정 이름이 실제로 찍힌 자리의 왼쪽 끝(칸 왼쪽에서 4)을 잼. 이름은 바로 위 숫자와의 차이도
@@ -3020,7 +3043,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_dump_drag]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_percent_only, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_dump_drag]:
             try:
                 t(b, url)
             except Exception as e:

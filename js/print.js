@@ -2,7 +2,7 @@
    들어 있는 것: 영수증 전부(내용 rcLines · 그리기 drawReceipt), 눕힌 한 해 그림(yearH), A4 배치(packA4·a4Pages·a4Fit), 영수증 창(showReceipt)
    파일 지도·저장 모양·시험하는 법은 DEVELOP.md */
 /* 영수증: 지금 보는 화면(하루/주간/한달)을 영수증 이미지로 */
-/* 공통 틀: 어느 영수증이든 머리(날짜 한 줄 · 실선) → 본문 → 메모(점선 아래) → 합계(완료율) → 끝 여백.
+/* 공통 틀: 어느 영수증이든 머리(날짜 한 줄 · 실선) → 본문 → 메모(점선 아래) → 합계(완료율 숫자, 이름 없음) → 끝 여백.
    막대와 개수 줄은 하루·시계·주간에만, 한달 기록·타임라인·한 일 정리는 완료율 숫자 한 줄만.
    실선은 머리·본문·합계 사이와 구역 이름(오전·오후·저녁) 옆, 본문 안을 나누는 선은 점선. 한 것은 어디서나 네모 체크. 이름은 자르지 않고 줄을 바꿈 */
 function rcLines(vv, fm = 'rc') {
@@ -24,7 +24,7 @@ function rcLines(vv, fm = 'rc') {
   /* 합계: rows = [이름, 값]들을 막대 밑 한 줄에. rows가 없으면 완료율 숫자 한 줄만 */
   const summary = (rows, done, total) => {
     SUM = () => {
-      push({ k: 'big', l: _t('완료율'), r: `${pct(done, total)}%` });
+      push({ k: 'big', r: `${pct(done, total)}%` });
       if (!rows) return;
       push({ k: 'pb', p: pct(done, total), wide: 1 });
       G(4);
@@ -1123,8 +1123,9 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
           txt(q.l, X + (q.box === undefined ? 0 : BT), cy, 'left', 400, 11.5);
         });
     } else if (o.k === 'big') {
-      txt(o.l, P, cy, 'left', 700, 13.5);
-      txt(o.r, W - P, cy, 'right', 800, 21);
+      /* 완료율은 이름 없이 숫자만. 보이는 오른쪽 끝을 막대·실선의 끝에 */
+      const k = yhInk(o.r, 21, 800);
+      txt(o.r, W - P - k.l - k.w, cy, 'left', 800, 21);
     } else if (o.k === 'sec') {
       txt(o.l, P, cy, 'left', 800, 11.5);
       x.font = fnt(800, 11.5);
