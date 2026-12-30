@@ -2293,6 +2293,11 @@ body.ibdrag .dock {
   background: var(--ink);
   color: var(--on);
 }
+/* 9일을 다 고른 동안 안 고른 날: 연하게(눌러도 안 켜짐) */
+.mcg button[aria-disabled='true'] {
+  opacity: 0.3;
+  cursor: default;
+}
 .rinfo {
   display: flex;
   align-items: center;

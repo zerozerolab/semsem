@@ -1514,6 +1514,7 @@ function packA4(pieces, M, G) {
    그리는 동안만 sel을 바꿨다 되돌림 */
 let pickDays = [sel],
   pickMo = sel.slice(0, 8) + '01';
+const PICK_MAX = 9; /* 한 번에 고르는 날은 모두 합쳐 9일까지(A5 폭이면 A4 세 장) */
 const forDates = (ds, fn) => {
   const keep = sel,
     out = [];
@@ -1706,7 +1707,7 @@ function showReceipt() {
     .join('');
   oriNote();
 }
-/* 날짜 고르기(작은 월 달력): 한 번 누르면 그날이 켜지고 다시 누르면 꺼짐(보통 버튼 click이라 키보드·화면 낭독기도 같음). 적어도 하루는 남김.
+/* 날짜 고르기(작은 월 달력): 한 번 누르면 그날이 켜지고 다시 누르면 꺼짐(보통 버튼 click이라 키보드·화면 낭독기도 같음). 적어도 하루, 많아야 9일(PICK_MAX).
    끌어서 고르기는 뺌(아이폰에서 창을 스크롤하려다 날이 골라져서). 달력 위에서도 창이 그대로 스크롤됨 */
 function renderPick() {
   const m0 = pd(pickMo),
@@ -1715,9 +1716,11 @@ function renderPick() {
   $('rdpH').textContent = D_.ym(m0.getFullYear(), m0.getMonth()); /* 흰 달력과 같은 표기 */
   $('rdpWd').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(i => `<b>${WDS[i]}</b>`).join('');
   let h = '<i></i>'.repeat(lead);
+  const full = pickDays.length >= PICK_MAX; /* 다 채우면 안 고른 날은 연하게, 눌러도 안 켜짐(켜진 날을 끄면 다시 고를 수 있음) */
   for (let d = 1; d <= last; d++) {
-    const k = pickMo.slice(0, 8) + String(d).padStart(2, '0');
-    h += `<button type="button" data-d="${k}" aria-pressed="${pickDays.includes(k)}"><span><em>${d}</em></span></button>`;
+    const k = pickMo.slice(0, 8) + String(d).padStart(2, '0'),
+      on = pickDays.includes(k);
+    h += `<button type="button" data-d="${k}" aria-pressed="${on}"${full && !on ? ' aria-disabled="true"' : ''}><span><em>${d}</em></span></button>`;
   }
   $('rdp').innerHTML = h;
   pickAlign();
@@ -1771,7 +1774,8 @@ $('rdp').addEventListener('click', e => {
   const d = b.dataset.d;
   if (pickDays.includes(d)) {
     if (pickDays.length > 1) pickDays = pickDays.filter(k => k !== d);
-  } else pickDays = [...pickDays, d].sort();
+  } else if (pickDays.length < PICK_MAX) pickDays = [...pickDays, d].sort();
+  else return;
   showReceipt();
   $('rdp').querySelector(`[data-d="${d}"]`)?.focus(); /* 다시 그려도 누른 칸에 초점 */
 });
