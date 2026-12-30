@@ -409,27 +409,88 @@ const mixList = id => (b, m, t, mine) => {
   });
   return out;
 };
-/* 두 차례(id 목록)를 하나로: on 차례대로, on에 없는 것은 off에서 바로 앞에 있던 것 뒤에 끼움 */
-const ordBy = (on, off) => {
-  const out = [...new Set(on)],
-    has = new Set(out);
-  off.forEach((k, i) => {
-    if (has.has(k)) return;
-    has.add(k);
-    out.splice(out.indexOf(off[i - 1]) + 1, 0, k);
+/* ---------- 차례 합치기(쿼터 캘린더의 선 순서) ----------
+   L에 하나를 끼울 자리(0 = 맨 앞). c(k) < 0이면 k 뒤에, > 0이면 k 앞에 서야 함. 어긋나는 것이 가장 적은 자리(같으면 뒤쪽) */
+const ordGap = (L, c) => {
+  let bad = L.filter(k => c(k) < 0).length,
+    min = bad,
+    at = 0;
+  L.forEach((k, i) => {
+    bad += Math.sign(c(k));
+    if (bad <= min) [min, at] = [bad, i + 1];
   });
-  return out;
+  return at;
 };
-/* 쿼터 캘린더: 내용은 다른 목록처럼 합치고, 차례(끌어서 바꾼 선 순서)는 한쪽만 옮겼으면 그쪽, 둘 다 옮겼으면 나중 쪽을 따름 */
+/* 차례 L에서 k 하나만 옮김. c(x) < 0이면 x 뒤, > 0이면 x 앞에 서게. 견줄 수 없는 x는 NaN */
+const ordPut = (L, k, c) => {
+  const M = L.filter(x => x !== k),
+    N = M.filter(x => !isNaN(c(x))),
+    at = ordGap(N, c);
+  M.splice(at ? M.indexOf(N[at - 1]) + 1 : 0, 0, k);
+  return M;
+};
+/* 차례 L에서 k 앞에 있는지 뒤에 있는지: 앞이면 음수 */
+const ordRel = (L, k) => {
+  const R = new Map(L.map((x, i) => [x, i]));
+  return x => R.get(x) - R.get(k);
+};
+/* 차례 b가 q로 바뀌는 동안 옮겨진 것들: 둘에 다 있는 것 가운데 차례가 그대로인 가장 긴 줄을 뺀 나머지 */
+const ordMoved = (b, q) => {
+  const R = new Map(q.map((k, i) => [k, i])),
+    L = b.filter(k => R.has(k)),
+    n = L.map(() => 1),
+    up = L.map(() => -1);
+  if (L.every((k, i) => !i || R.get(L[i - 1]) < R.get(k))) return new Set();
+  L.forEach((k, i) => {
+    for (let j = 0; j < i; j++) if (R.get(L[j]) < R.get(k) && n[j] >= n[i]) [n[i], up[i]] = [n[j] + 1, j];
+  });
+  const s = new Set(L);
+  for (let i = n.indexOf(Math.max(...n)); i >= 0; i = up[i]) s.delete(L[i]);
+  return s;
+};
+/* 차례 b에서 p로 바뀐 앞뒤가 q에도 다 있는지(q가 p를 보고 나서 바꾼 것) */
+const ordKnew = (b, p, q) => {
+  const [P, Q] = [p, q].map(L => new Map(L.map((k, i) => [k, i]))),
+    L = b.filter(k => P.has(k) && Q.has(k));
+  return L.every((k, i) => L.slice(i + 1).every(j => P.get(k) < P.get(j) || Q.get(k) > Q.get(j)));
+};
+/* 전 차례에서 두 쪽이 저마다 바꾼 차례를 하나로. 한쪽만 옮겼거나 한쪽이 다른 쪽 것을 이미 담고 있으면 그쪽 차례대로.
+   따로따로 옮겼으면 나중 쪽 차례에 다른 쪽이 옮긴 것도 옮김(같은 것을 둘 다 옮겼으면 나중 쪽). 한쪽에만 있는 것은 그쪽에서 바로 앞에 있던 것 뒤에.
+   전 차례는 쪽마다 다르게 줄 수 있음(bm, bt). 돌려주는 것: [합친 차례, 바탕이 된 쪽이 m인지] */
+const ordMix = (bm, bt, m, t, mine) => {
+  const x = ordMoved(bm, m),
+    y = ordMoved(bt, t),
+    b = bm.filter(k => bt.includes(k)),
+    two = x.size && y.size,
+    allT = two && ordKnew(b, m, t),
+    allM = two && !allT && ordKnew(b, t, m),
+    me = !!x.size && !allT && (mine || !y.size || allM),
+    [on, off, won, more] = me ? [m, t, x, y] : [t, m, y, x],
+    has = new Set(on);
+  let L = [...on];
+  off.forEach((k, i) => has.has(k) || (has.add(k), L.splice(L.indexOf(off[i - 1]) + 1, 0, k)));
+  if (!allT && !allM) off.forEach(k => more.has(k) && !won.has(k) && (L = ordPut(L, k, ordRel(off, k))));
+  return [L, me];
+};
+/* 쿼터 캘린더: 내용은 다른 목록처럼 합치고, 선의 차례(머리들의 차례)는 ordMix로.
+   새로 적었거나 시작 날을 고친 것은 옮긴 것으로 안 치고 합친 뒤 날짜에 맞는 자리에 넣음. 그 뒤에 손으로도 옮긴 것은 옮긴 자리에 */
 const mixQ = (b, m, t, mine) => {
   const by = new Map(mixList('id')(b, m, t, mine).map(x => [x.id, x])),
-    [B, M, N] = [b, m, t].map(L => L.map(x => x.id)),
-    both = (P, Q, s = new Set(Q)) => P.filter(k => s.has(k)),
-    moved = Q => !eqJ(both(B, Q), both(Q, B)),
-    [on, off] = moved(M) && (mine || !moved(N)) ? [M, N] : [N, M];
-  return ordBy(on, off)
-    .filter(k => by.has(k))
-    .map(k => by.get(k));
+    ids = L => L.map(x => x.id),
+    day = L => new Map(L.map(x => [x.id, x.s])),
+    head = L => new Set(ids([...qcTree(L).keys()])),
+    [B, M, N] = [b, m, t].map(day),
+    H = head(b),
+    base = (L, D, h = head(L)) => ids(b).filter(k => H.has(k) && h.has(k) && D.get(k) === B.get(k)),
+    [L, me] = ordMix(base(m, M), base(t, N), ids(m), ids(t), mine),
+    [off, O, P] = me ? [t, N, M] : [m, M, N],
+    G = qcTree(off),
+    put = [...G.keys()].filter(({ id: k }) => by.get(k)?.s === O.get(k) && O.get(k) !== B.get(k) && O.get(k) !== P.get(k)),
+    fit = put.filter(x => qcFits(off, x, G));
+  return qcSpot(
+    put.reduce((A, x) => (fit.includes(x) ? A : ordPut(A, x.id, ordRel(ids(off), x.id))), L.filter(k => by.has(k))).map(k => by.get(k)),
+    ids(fit)
+  );
 };
 /* 번호가 없는 목록(한달 일정): 내용이 같은 것끼리 짝지음 */
 const mixBag = (b = [], m, t, mine) => {
@@ -582,6 +643,12 @@ const tabIn = (key, mine) => {
   s.late = undefined;
   s.seen = raw;
   return ch;
+};
+/* 차례를 바꾸기 직전에: 다른 탭이 바꾼 것을 먼저 받아 그 위에서 바꿈 */
+const tabGet = () => {
+  try {
+    if (tabIn(KEY, true)) tabDraw();
+  } catch (_) {}
 };
 /* 저장: 됐으면 true. over면 다른 탭 것과 합치지 않고 통째로 바꿈(모두 지우기·백업으로 바꾸기) */
 const tabOut = (key, over) => {

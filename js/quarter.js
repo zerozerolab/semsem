@@ -115,29 +115,41 @@ function qcMove(x, y, after) {
 }
 /* 새로 적었거나 시작 날이 바뀐 항목들을 정렬에 맞는 자리로. 같은 해에 보일 수 있는 것끼리만 견줌.
    끌어서 섞어 둔 차례에서는 앞뒤가 어긋나는 것이 가장 적은 자리(같으면 오른쪽) */
-function qcPlace(...xs) {
-  const G = qcTree(),
-    cmp = qcCmp(G),
-    Y = new Map([...G].map(([x, g]) => [x, [qcYr(x.s), qcYr(qcEnd(x, g))]])),
-    H = [...G.keys()].filter(k => !xs.includes(k));
-  xs.forEach(x => {
-    if (!G.has(x)) return;
+const qcNear = G => {
+  const cmp = qcCmp(G),
+    Y = new Map([...G].map(([x, g]) => [x, [qcYr(x.s), qcYr(qcEnd(x, g))]]));
+  /* 머리 차례 H에서 [x와 같은 해에 보일 수 있는 것들, 그 가운데 x의 자리] */
+  return (H, x) => {
     const [a, b] = Y.get(x),
-      L = H.filter(k => Y.get(k)[0] <= b && Y.get(k)[1] >= a);
+      L = H.filter(k => k !== x && Y.get(k)[0] <= b && Y.get(k)[1] >= a);
+    return [L, ordGap(L, k => cmp(k, x))];
+  };
+};
+/* 목록 A에서 번호가 ids인 것들을 제자리에 넣은 새 목록 */
+function qcSpot(A, ids) {
+  const G = qcTree(A),
+    near = qcNear(G),
+    H = [...G.keys()].filter(k => !ids.includes(k.id));
+  ids.forEach(i => {
+    const x = A.find(k => k.id === i);
+    if (!G.has(x)) return;
+    const [L, at] = near(H, x);
     if (!L.length) return H.push(x);
-    let bad = L.filter(k => cmp(k, x) < 0).length,
-      min = bad,
-      at = 0;
-    L.forEach((k, i) => {
-      const c = cmp(k, x);
-      bad += c > 0 ? 1 : c < 0 ? -1 : 0;
-      if (bad <= min) [min, at] = [bad, i + 1];
-    });
-    const y = L[Math.max(at, 1) - 1];
-    qcMove(x, y, at > 0);
-    H.splice(H.indexOf(y) + (at > 0 ? 1 : 0), 0, x);
+    const y = L[Math.max(at, 1) - 1],
+      put = Q => Q.splice(Q.indexOf(y) + (at > 0 ? 1 : 0), 0, x);
+    A = A.filter(k => k !== x);
+    put(A);
+    put(H);
   });
+  return A;
 }
+const qcPlace = (...xs) => (qcal = qcSpot(qcal, xs.map(x => x.id)));
+/* x가 정렬에 맞는 자리에 서 있는지(손으로 옮기지 않았는지) */
+const qcFits = (A, x, G = qcTree(A)) => {
+  const H = [...G.keys()],
+    [L, at] = qcNear(G)(H, x);
+  return H.slice(0, H.indexOf(x)).filter(k => L.includes(k)).length === at;
+};
 /* 모두 정렬대로 */
 function qcSortAll() {
   const G = qcTree();
@@ -545,43 +557,35 @@ function qcOrdEnd(ok) {
   else ls.forEach(l => (l.style.transform = ''));
   pl.classList.remove('qdr');
   if (go) {
+    tabGet();
     const x = by(ls[i]),
       y = by(ls[to]),
       was = qcal.map(k => k.id);
     if (x && y) {
       qcMove(x, y, to > i);
-      qcOrdDone(_t('옮김'), () => {
-        /* 옮긴 것만 전에 바로 앞에 있던 것 뒤로. 그것이 없어졌으면 그 앞의 것 */
-        const now = qcal.map(k => k.id).filter(k => k !== x.id),
-          at = was.slice(0, was.indexOf(x.id)).findLast(k => now.includes(k));
-        now.splice(now.indexOf(at) + 1, 0, x.id);
-        return now;
+      /* 되돌리기: 이 하나만, 이번에 넘어온 것들만 다시 넘어감. 다른 것과의 앞뒤는 되돌리는 때의 것 그대로 */
+      const k = x.id,
+        a = ordRel(was, k),
+        b = ordRel(qcal.map(x => x.id), k);
+      qcOrdDone(_t('옮김'), now => {
+        const c = ordRel(now, k);
+        return now.includes(k) ? ordPut(now, k, x => (a(x) * b(x) < 0 ? a(x) : c(x))) : now;
       });
     }
   }
   setTimeout(() => qcW.open && pl.isConnected && qcRender(), mCalm() ? 0 : 180);
 }
-/* 차례만 저장. 막 저장한 다른 탭 것과 합쳐지며 차례가 전으로 돌아갔으면 한 번 더(내용은 합친 것 그대로) */
-function qcOrdSave() {
-  const ids = qcal.map(x => x.id),
-    set = () => {
-      const R = new Map(ordBy(ids, qcal.map(x => x.id)).map((k, i) => [k, i])),
-        was = qcal;
-      qcal = [...qcal].sort((a, b) => R.get(a.id) - R.get(b.id));
-      return eqJ(was.map(x => x.id), qcal.map(x => x.id));
-    };
-  return save() && (set() || save());
-}
-/* 차례를 바꾼 뒤 4초 동안 밑에: 되돌리기는 차례만 전으로(그사이 적은 것은 그대로), 날짜순은 보는 해를 시작 날짜순으로.
-   back = 되돌릴 차례(id 목록)를 돌려주는 것 */
+/* 차례를 바꾼 뒤 4초 동안 밑에: 되돌리기는 여기서 옮긴 것만 전 자리로(그사이 적은 것과 다른 탭이 옮긴 것은 그대로), 날짜순은 보는 해를 시작 날짜순으로.
+   back = 지금 차례(id 목록)를 받아 되돌린 차례를 돌려주는 것 */
 let qcBack = null;
 const qcSorted = (L = qcList(), cmp = qcCmp(qcTree())) => L.every((x, i) => !i || cmp(L[i - 1], x) <= 0);
 function qcOrdDone(t, back) {
-  if (!qcOrdSave()) return qcSay(_t('저장 안 됨'));
+  if (!save()) return qcSay(_t('저장 안 됨'));
   qcBack = back;
   qcSay(t, [['undo', _t('되돌리기')], ...(qcSorted() ? [] : [['date', _t('날짜순')]])]);
 }
 function qcOrdTo(k) {
+  tabGet();
   const now = qcal.map(x => x.id),
     old = new Map([...qcW.querySelectorAll('.qln')].map(l => [l.querySelector('.qnv').dataset.q, l.offsetLeft]));
   $('qcSay').hidden = true;
@@ -590,11 +594,12 @@ function qcOrdTo(k) {
     const L = qcList(),
       S = [...L].sort(qcCmp(qcTree()));
     qcal = qcal.map(x => (L.includes(x) ? S.shift() : x));
-    qcOrdDone(_t('날짜순'), () => ordBy(now, qcal.map(x => x.id)));
+    const set = qcal.map(x => x.id);
+    qcOrdDone(_t('날짜순'), cur => ordMix(set, set, now, cur, true)[0]);
   } else {
-    const R = new Map(qcBack().map((i, n) => [i, n]));
+    const R = new Map(qcBack(now).map((i, n) => [i, n]));
     qcal = [...qcal].sort((a, b) => R.get(a.id) - R.get(b.id));
-    if (!qcOrdSave()) qcSay(_t('저장 안 됨'));
+    if (!save()) qcSay(_t('저장 안 됨'));
   }
   qcRender();
   if (!mCalm())

@@ -161,6 +161,10 @@ $('bkFile').onchange = async e => {
     $('bkInfo').textContent = _t('백업 파일이 아니에요. 백업 저장으로 만든 .json 파일을 골라 주세요.');
   }
 };
+/* 백업의 쿼터 캘린더 차례가 손으로 정한 선 순서일 수 있는지. 표시(qo)가 없어도 선을 옮길 수 있게 된 날부터 저장된 백업이면
+   옛 버전이 열려 있던 탭에서 저장한 것일 수 있어, 물어보지 않고 적힌 차례를 그대로 둠 */
+const QO_DAY = '2026-12-31',
+  bkQo = () => !!bkData.qo || String(bkData.exported || '') >= QO_DAY;
 const bkApply = merge => {
   if (!bkData) return;
   const o = cleanAll(bkData),
@@ -279,7 +283,7 @@ const bkApply = merge => {
     });
     /* 선의 차례: 여기 것은 그대로 두고 새로 들어온 것만 날짜에 맞는 자리에. 여기가 비어 있었으면 백업 차례 그대로 */
     if (mine.size) qcPlace(...more);
-    else if (!bkData.qo) qcSortAll();
+    else if (!bkQo()) qcSortAll();
     qcTint(qcal);
     o.cats.forEach(c => {
       if (!cats.some(k => k.id === c.id)) cats.push(c);
@@ -300,7 +304,7 @@ const bkApply = merge => {
     if (Array.isArray(bkData.qcal)) {
       /* 쿼터 캘린더가 없던 때의 백업이면 지금 것을 그대로 둠 */
       qcal = qcTint(o.qcal);
-      if (!bkData.qo) qcSortAll(); /* 선을 끌어 옮길 수 없던 때의 백업은 시작 날짜순으로 */
+      if (!bkQo()) qcSortAll(); /* 선을 끌어 옮길 수 없던 때의 백업은 시작 날짜순으로 */
     }
     rest = o.rest;
     if (o.cats.length) cats = o.cats;

@@ -1409,10 +1409,10 @@ def t_quarter_order_tabs(b, url):
             q.pg.wait_for_timeout(900)
             s = x.saved()['qcal']
             o, m = ''.join(k['id'] for k in s if '.' not in k['id']), {k['id']: k['m'] for k in s}
-            if o != ord_mv(ORD_BY, 'j', -9) or [m['c'], m['d']] != ['먼저', '나중'] or x.ev(ORD_NOW) != o or y.ev(ORD_NOW) != o:
+            if o != ord_mv(ord_mv(ORD_BY, 'j', -9), 'a', 4) or [m['c'], m['d']] != ['먼저', '나중'] or x.ev(ORD_NOW) != o or y.ev(ORD_NOW) != o:
                 bad.append([lag, one, o, x.ev(ORD_NOW), y.ev(ORD_NOW), m['c'], m['d']])
             x.close()
-    check('두 탭이 서로 다른 선을 옮김: 나중에 옮긴 탭의 순서로 같아지고, 고친 내용은 둘 다 남음', not bad, str(bad))
+    check('두 탭이 서로 다른 선을 옮김: 둘 다 옮겨지고 두 탭이 같아짐, 고친 내용도 둘 다 남음', not bad, str(bad))
     # 옮긴 직후 다른 탭이 저장하고, 그다음 되돌림
     a = ord_open(b, url, srt)
     y = App(b, url, ctx=a.ctx)
@@ -1445,6 +1445,7 @@ def t_quarter_order_tabs(b, url):
     d.value.save_as(path)
     new = json.load(open(path, encoding='utf-8'))
     old = {k: v for k, v in new.items() if k != 'qo'} | {'qcal': ORD}  # 옛 버전 백업: 적은 순서, 표시 없음
+    late = {k: v for k, v in new.items() if k != 'qo'} | {'exported': '2027-01-02T00:00:00.000Z'}  # 선을 옮길 수 있게 된 뒤, 열려 있던 옛 탭에서 저장한 것
     old_no = {k: v for k, v in new.items() if k not in ('qo', 'qcal')}
 
     def put(o, btn, have):
@@ -1458,20 +1459,98 @@ def t_quarter_order_tabs(b, url):
         return ''.join(k['id'] for k in got if '.' not in k['id']), len(got)
     here = [x for x in srt if x['id'] in 'hfai']
     here = [next(x for x in here if x['id'] == i) for i in 'hfai']  # h를 맨 왼쪽으로 옮겨 둔 기기
-    r = [put(new, '#bkReplace', here), put(new, '#bkMerge', here), put(new, '#bkMerge', []), put(old, '#bkReplace', here), put(old, '#bkMerge', here), put(old, '#bkMerge', []), put(old_no, '#bkReplace', here), put(new, '#bkMerge', srt)]
+    r = [put(new, '#bkReplace', here), put(new, '#bkMerge', here), put(new, '#bkMerge', []), put(old, '#bkReplace', here), put(old, '#bkMerge', here), put(old, '#bkMerge', []), put(old_no, '#bkReplace', here), put(new, '#bkMerge', srt), put(late, '#bkReplace', here), put(late, '#bkMerge', [])]
     check('새 백업으로 바꾸거나 빈 기기에 합치면 옮긴 순서까지 그대로', new['qo'] == 1 and r[0] == r[2] == (want, 13), str([r[0], r[2]]))
     check('기록이 있는 기기에 합치면 여기 순서는 그대로, 새것은 날짜 자리에', r[1] == r[4] == ('hfgkcaiedlbj', 13) and r[7] == (ORD_BY, 13), str([r[1], r[4], r[7]]))
     check('옛 버전 백업으로 바꾸거나 빈 기기에 합치면 날짜순, 쿼터 캘린더가 없는 백업이면 지금 것 그대로', r[3] == r[5] == (ORD_BY, 13) and r[6] == ('hfai', 4), str([r[3], r[5], r[6]]))
+    check('표시가 없어도 선을 옮길 수 있게 된 뒤에 저장한 백업이면 옮긴 순서 그대로', r[8] == r[9] == (want, 13), str(r[8:]))
     check('두 탭·백업 시험 중 오류 없음', not a.errs + y.errs, '; '.join(a.errs + y.errs))
     # 무작위: 차례를 합쳐도 내용은 전에 합치던 법과 똑같고, 같은 것이 두 번 나오지 않음. 새것 넣기는 다른 것끼리의 차례를 안 바꿈
     n = a.ev("""(()=>{let z=7;const R=n=>(z=(z*1103515245+12345)%2147483648)%n,one=i=>({id:'r'+i,n:'이름'+i,s:`20${26+R(3)}-0${1+R(9)}-1${R(9)}`,e:R(2)?`20${28+R(2)}-0${1+R(9)}-11`:'',m:'',c:R(10),...(R(4)?{}:{r:1+R(6)})}),
       turn=L=>{let A=L.map(x=>({...x}));for(let k=R(4);k--;){const w=R(4);if(w===0&&A.length)A.splice(R(A.length),1);else if(w===1)A.splice(R(A.length+1),0,one(100+R(900)));else if(w===2&&A.length)A[R(A.length)].m='m'+R(9);else if(A.length)A.splice(R(A.length),0,A.splice(R(A.length),1)[0])}
         const s=new Set();return A.filter(x=>!s.has(x.id)&&s.add(x.id))},key=L=>JSON.stringify([...L].sort((a,b)=>a.id<b.id?-1:1));let bad=0;
-      for(let t=0;t<600;t++){const b=turn([...Array(R(9))].map((_,i)=>one(i))),m=turn(b),q=turn(b),me=!!R(2),A=mixQ(b,m,q,me),B=mixList('id')(b,m,q,me);if(key(A)!==key(B)||new Set(A.map(x=>x.id)).size!==A.length)bad++;
+      for(let t=0;t<600;t++){const b=turn([...Array(R(9))].map((_,i)=>one(i))),m=turn(b),q=turn(b),me=!!R(2),A=mixQ(b,m,q,me),B=mixList('id')(b,m,q,me);if(key(A)!==key(B)||new Set(A.map(x=>x.id)).size!==A.length)bad++;if(JSON.stringify(mixQ(b,A,A,me))!==JSON.stringify(A)||key(mixQ(b,me?q:m,A,false))!==key(A))bad++;
         qcal=turn(b);const x=one(5000);qcal.push(x);const w=qcal.filter(k=>k!==x).map(k=>k.id).join(),c=qcal.length;qcPlace(x);if(qcal.filter(k=>k!==x).map(k=>k.id).join()!==w||qcal.length!==c||!qcal.includes(x))bad++}
       return bad})()""")
     check('무작위 600번: 순서를 합쳐도 내용은 그대로, 새것을 끼워도 나머지 차례 그대로', n == 0, str(n))
     a.close()
+
+
+def t_quarter_order_merge(b, url):
+    print('[쿼터 캘린더: 선 순서, 두 탭이 저마다 바꾼 것이 다 남음]')
+    A = [qitem(i, n, d, '') for i, (n, d) in enumerate(zip('ABCD', ('2027-01-05', '2027-02-05', '2027-03-05', '2027-04-05')), 1)]
+    see = lambda t: ''.join(k['n'] for k in t.saved()['qcal'])
+    mv = lambda t, n, to: t.ev(f"(()=>{{const x=qcal.find(k=>k.n==='{n}'),L=qcal.filter(k=>k!==x),y=L[{to}];y?qcMove(x,y):qcMove(x,L.at(-1),true);save()}})()")
+    # 되돌리기는 이 탭이 옮긴 하나만: 그사이 다른 탭이 옮기고, 고치고, 더한 것은 그대로
+    bad = []
+    for lag in (30, 1700):  # 바로 / 1.5초가 지난 뒤(여러 탭 합치기의 기준이 달라짐)
+        for act, want in ((lambda y: mv(y, 'D', 2), 'ABDC'), (lambda y: (mv(y, 'D', 0), mv(y, 'C', 0)), 'CDAB'), (lambda y: y.ev("(qcal.push({id:'z',n:'E',s:'2027-03-20',e:'',m:'',c:1}),qcPlace(qcal.at(-1)),qcal=qcal.filter(k=>k.n!=='A'),save())"), 'BCED')):
+            x = ord_open(b, url, A)
+            y = App(b, url, ctx=x.ctx)
+            ord_drag(x, 'q2', -1)
+            y.pg.wait_for_timeout(lag + 350)
+            one = see(y)
+            act(y)
+            x.pg.wait_for_timeout(60)
+            x.pg.locator('[data-qo=undo]').tap()
+            x.pg.wait_for_timeout(250)
+            got = [one, see(x), x.ev("qcList(2027).map(k=>k.n).join('')")]
+            x.ev('qcW.close()')
+            y.pg.wait_for_timeout(1300)
+            got += [see(y), y.ev("qcal.map(k=>k.n).join('')"), x.ev("qcal.map(k=>k.n).join('')")]
+            if got != ['BACD'] + [want] * 5 or x.errs + y.errs:
+                bad.append([lag, want, got, x.errs + y.errs])
+            x.close()
+    check('되돌리기: 다른 탭이 그사이 옮기고 더하고 지운 것은 두고 내가 옮긴 하나만', not bad, str(bad))
+    x = ord_open(b, url, [A[k] for k in (2, 0, 3, 1)])  # CADB
+    y = App(b, url, ctx=x.ctx)
+    ord_drag(x, 'q1', 1)  # CDAB
+    x.pg.locator('[data-qo=date]').tap()  # ABCD
+    y.pg.wait_for_timeout(600)
+    r = [see(y)]
+    mv(y, 'A', 3)  # BCDA
+    x.pg.locator('[data-qo=undo]').tap()
+    x.pg.wait_for_timeout(200)
+    r.append(see(x))
+    check('날짜순을 되돌려도 다른 탭이 그사이 옮긴 것은 그대로', r[0] == 'ABCD' and r[1] == 'CDBA' and not x.errs + y.errs, str(r))
+    x.close()
+
+    # 두 탭이 동시에: ms 안에 겹치거나, 창이 열려 있어 늦게 합쳐지는 경우. 누가 나중이든 같은 결과
+    def both(fx, fy, base=A):
+        out = []
+        for late in 'xy':
+            x, y = tabs(b, url, {'items': [], 'qcal': base})
+            p, q = (y, x) if late == 'x' else (x, y)
+            q.ev('qcGo(2027)')
+            q.pg.wait_for_timeout(1700)
+            (fy if p is y else fx)(p)
+            q.pg.wait_for_timeout(60)
+            (fy if q is y else fx)(q)
+            q.pg.wait_for_timeout(300)
+            q.ev('qcW.close()')
+            q.pg.wait_for_timeout(1100)
+            r = [see(x), x.ev("qcal.map(k=>k.n).join('')"), y.ev("qcal.map(k=>k.n).join('')")]
+            out.append(r[0] if len(set(r)) == 1 and not x.errs + y.errs else r + x.errs + y.errs)
+            x.close()
+        return out
+    new = lambda i, n, d: lambda t: t.ev(f"(qcal.push({{id:'{i}',n:'{n}',s:'{d}',e:'',m:'',c:1}}),qcPlace(qcal.at(-1)),save())")
+    r = both(new('z1', '가', '2027-02-20'), new('z2', '나', '2027-02-10'))
+    check('두 탭이 새것을 하나씩 적으면 둘 다 날짜 자리에', r == ['AB나가CD'] * 2, str(r))
+    DA = [A[k] for k in (3, 0, 1, 2)]  # D를 맨 앞으로 옮겨 둔 것
+    r = both(new('z1', '가', '2027-02-20'), new('z2', '나', '2027-02-10'), DA)
+    check('손으로 옮겨 둔 순서는 두고 새것만 날짜 자리에', r == ['DAB나가C'] * 2, str(r))
+    r = both(lambda t: mv(t, 'D', 0), new('z2', '나', '2027-02-10'))
+    check('한 탭은 옮기고 한 탭은 새로 적음', r == ['DAB나C'] * 2, str(r))
+    r = both(lambda t: (new('z1', '가', '2027-02-20')(t), mv(t, '가', 0)), new('z2', '나', '2027-02-10'))
+    check('새로 적고 손으로 옮긴 것은 옮긴 자리 그대로', r == ['가AB나CD'] * 2, str(r))
+    day = lambda n, d: lambda t: t.ev(f"(()=>{{const x=qcal.find(k=>k.n==='{n}');x.s='{d}';qcPlace(x);save()}})()")
+    r = both(day('A', '2027-02-25'), day('D', '2027-02-15'))
+    check('두 탭이 시작 날을 하나씩 고치면 둘 다 고친 날짜 자리에', r == ['BDAC'] * 2, str(r))
+    r = both(lambda t: mv(t, 'C', 0), day('D', '2027-01-20'))
+    check('한 탭은 옮기고 한 탭은 시작 날을 고침', r == ['CADB'] * 2, str(r))
+    six = A + [qitem(5, 'E', '2027-05-05', ''), qitem(6, 'F', '2027-06-05', '')]
+    r = both(lambda t: mv(t, 'A', 5), lambda t: mv(t, 'E', 0), six)
+    check('두 탭이 다른 선을 하나씩 옮기면 둘 다 옮겨짐', r == ['EBCDFA'] * 2, str(r))
 
 
 def t_quarter_days(b, url):
@@ -5000,7 +5079,7 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
-                  t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_order, t_quarter_order_new, t_quarter_order_undo, t_quarter_order_tabs, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
+                  t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_order, t_quarter_order_new, t_quarter_order_undo, t_quarter_order_tabs, t_quarter_order_merge, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
                   t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_week_cols, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays, t_clock]:
             try:
                 t(b, url)
