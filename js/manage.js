@@ -109,7 +109,7 @@ $('bkOut').onclick = async () => {
   const d = new Date(),
     stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
   const body = JSON.stringify(
-    { app: 'daytl', v: 1, exported: d.toISOString(), items, inbox, memos, dmemos, mevs, mrng, qcal, cats, series, rest, slp },
+    { app: 'daytl', v: 1, qo: 1 /* 쿼터 캘린더 차례가 선 순서임(js/quarter.js) */, exported: d.toISOString(), items, inbox, memos, dmemos, mevs, mrng, qcal, cats, series, rest, slp },
     null,
     1
   );
@@ -262,9 +262,13 @@ const bkApply = merge => {
       sameQ = (x, g) =>
         [...mine].find(([, q]) => q.k === g.k) ||
         [...mine].find(([y, q]) => y.n === x.n && y.s === x.s && y.e === x.e && y.r === x.r && days(y, q) === days(x, g));
+    const more = [];
     qcTree(o.qcal).forEach((g, x) => {
       const to = sameQ(x, g);
-      if (!to) return (qcal = by(qcal, [x, ...g.d, ...g.m], 'id'));
+      if (!to) {
+        qcal = by(qcal, [x, ...g.d, ...g.m], 'id');
+        return more.push(x);
+      }
       const has = d => [...to[1].m, ...to[1].d].some(k => k.s === d && k.m);
       [...g.m, ...g.d].forEach(k => {
         if (!k.m || has(k.s)) return;
@@ -273,6 +277,9 @@ const bkApply = merge => {
         to[1].m.push(m);
       });
     });
+    /* 선의 차례: 여기 것은 그대로 두고 새로 들어온 것만 날짜에 맞는 자리에. 여기가 비어 있었으면 백업 차례 그대로 */
+    if (mine.size) qcPlace(...more);
+    else if (!bkData.qo) qcSortAll();
     qcTint(qcal);
     o.cats.forEach(c => {
       if (!cats.some(k => k.id === c.id)) cats.push(c);
@@ -290,7 +297,11 @@ const bkApply = merge => {
     dmemos = o.dmemos;
     mevs = o.mevs;
     mrng = o.mrng;
-    if (Array.isArray(bkData.qcal)) qcal = qcTint(o.qcal); /* 쿼터 캘린더가 없던 때의 백업이면 지금 것을 그대로 둠 */
+    if (Array.isArray(bkData.qcal)) {
+      /* 쿼터 캘린더가 없던 때의 백업이면 지금 것을 그대로 둠 */
+      qcal = qcTint(o.qcal);
+      if (!bkData.qo) qcSortAll(); /* 선을 끌어 옮길 수 없던 때의 백업은 시작 날짜순으로 */
+    }
     rest = o.rest;
     if (o.cats.length) cats = o.cats;
     if (os) slp = os;

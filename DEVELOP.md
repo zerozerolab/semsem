@@ -75,11 +75,18 @@
 - 백업 합치기(`bkApply`): 같은 묶음이 여기 있으면 날짜는 지금 기기를 따르고, 여기 없는 그날 메모만 더함. id가 달라도 이름·날짜들·반복이 다 같으면 같은 묶음.
 - 다른 판(앱스토어판 등)으로 옮길 때도 같은 모양으로 저장할 것.
 
+**쿼터 캘린더 선 순서** — 따로 저장하는 값이 없고 `qcal`에서 머리들이 놓인 차례가 곧 선 순서(왼쪽부터). 해가 달라도 한 줄로 이어진 같은 차례.
+
+- 기본은 시작 날짜순(같은 날이면 긴 것 먼저, `qcCmp`). 새로 적거나 시작 날을 고치면 그 항목만 맞는 자리로 옮기고(`qcPlace`), 끌면 그 항목만 옮김(`qcMove`). 나머지끼리의 차례는 그대로.
+- 전 버전은 적은 순서로 뒀으므로 처음 켤 때 한 번만 날짜순으로 맞춤(`qcSortOnce`, 했다는 표시는 작은 설정 `semsem.qo`). 백업 파일에는 `qo: 1`이 있고, 없으면 옛 백업으로 보고 바꾸기·빈 기기에 합치기에서 날짜순으로 맞춤.
+- 두 탭: 내용은 전처럼 합치고 차례만 따로 견줌(`mixQ`, core.js). 한쪽만 옮겼으면 그쪽, 둘 다 옮겼으면 나중에 저장한 쪽. 옛 버전 탭은 저장소의 차례를 그대로 따르고 새것을 맨 뒤에 붙임.
+- 되돌리기는 옛 기록을 되살리지 않고 id 차례만 다시 놓음.
+
 `daytl.slp` — 수면 시간 `{ mode: 'fold'|'off', bed, wake, days: { 날짜: { bed, wake } } }`
 
-작은 설정(없으면 기본값): `semsem.lang` 언어 · `semsem.imp` 중요 표시 모양 · `semsem.view` 보던 화면 · `semsem.intro` 처음 안내 봄 · `semsem.sc` 단축어 받음 · `daytl.wev` 주간 일정 펴기 · 영수증: `daytl.rcz2` 용지, `daytl.rdi` 다이어리 크기, `daytl.rcf` 하루 모양, `daytl.rwk` 주간 모양, `daytl.rmp` 한달 일정 모양, `daytl.ryf` 한 해 모양, `daytl.rdn` 며칠치.
+작은 설정(없으면 기본값): `semsem.lang` 언어 · `semsem.imp` 중요 표시 모양 · `semsem.view` 보던 화면 · `semsem.intro` 처음 안내 봄 · `semsem.sc` 단축어 받음 · `semsem.qo` 쿼터 캘린더 선을 날짜순으로 한 번 맞춤 · `daytl.wev` 주간 일정 펴기 · 영수증: `daytl.rcz2` 용지, `daytl.rdi` 다이어리 크기, `daytl.rcf` 하루 모양, `daytl.rwk` 주간 모양, `daytl.rmp` 한달 일정 모양, `daytl.ryf` 한 해 모양, `daytl.rdn` 며칠치.
 
-백업 파일은 위 기록에 `app: 'daytl'`, `v: 1`, `exported`, `slp`를 더한 JSON. 옛 백업도 계속 읽혀야 함.
+백업 파일은 위 기록에 `app: 'daytl'`, `v: 1`, `qo: 1`, `exported`, `slp`를 더한 JSON. 옛 백업도 계속 읽혀야 함.
 
 ## 시험
 

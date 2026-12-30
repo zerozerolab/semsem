@@ -409,6 +409,28 @@ const mixList = id => (b, m, t, mine) => {
   });
   return out;
 };
+/* 두 차례(id 목록)를 하나로: on 차례대로, on에 없는 것은 off에서 바로 앞에 있던 것 뒤에 끼움 */
+const ordBy = (on, off) => {
+  const out = [...new Set(on)],
+    has = new Set(out);
+  off.forEach((k, i) => {
+    if (has.has(k)) return;
+    has.add(k);
+    out.splice(out.indexOf(off[i - 1]) + 1, 0, k);
+  });
+  return out;
+};
+/* 쿼터 캘린더: 내용은 다른 목록처럼 합치고, 차례(끌어서 바꾼 선 순서)는 한쪽만 옮겼으면 그쪽, 둘 다 옮겼으면 나중 쪽을 따름 */
+const mixQ = (b, m, t, mine) => {
+  const by = new Map(mixList('id')(b, m, t, mine).map(x => [x.id, x])),
+    [B, M, N] = [b, m, t].map(L => L.map(x => x.id)),
+    both = (P, Q, s = new Set(Q)) => P.filter(k => s.has(k)),
+    moved = Q => !eqJ(both(B, Q), both(Q, B)),
+    [on, off] = moved(M) && (mine || !moved(N)) ? [M, N] : [N, M];
+  return ordBy(on, off)
+    .filter(k => by.has(k))
+    .map(k => by.get(k));
+};
 /* 번호가 없는 목록(한달 일정): 내용이 같은 것끼리 짝지음 */
 const mixBag = (b = [], m, t, mine) => {
   const tag = L => {
@@ -441,7 +463,7 @@ const mixAll = (b, m, t, mine) => {
       mevs: w('mevs', mixDays),
       mrng: w('mrng', mixBag),
       /* 옛 버전 탭이 저장해 이 칸이 없으면 지운 것으로 보지 않고 이 탭 것을 그대로 둠(곧 다시 저장됨) */
-      qcal: t.qcal ? mix(b.qcal || [], m.qcal, t.qcal, mine, mixList('id')) : m.qcal,
+      qcal: t.qcal ? mix(b.qcal || [], m.qcal, t.qcal, mine, mixQ) : m.qcal,
       cats: w('cats', mixList('id')),
       series: w('series', mixList('sid')),
       rest: w('rest', mixMap())

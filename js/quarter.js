@@ -4,6 +4,7 @@
    반복하거나 날짜를 직접 여러 개 고른 항목은 선 대신 점선에 꽉 찬 점 여러 개. 점·선·글씨 모두 검정
    데이터: qcal(js/core.js) = [{ id, n 이름, s 시작, e 마감(없으면 ''), m 메모, r 몇 달마다(반복할 때만), c 색 번호(지금은 안 그림) }]. 해를 넘기면 걸친 해마다 다 보임.
      직접 고른 날짜와 날마다 적은 메모는 딸린 항목으로 저장(js/core.js qcTree). 이 파일에서 g = 그 묶음
+     선의 차례 = qcal에서 머리들의 차례(아래 "선의 차례"). 새로 적은 것은 정렬에 맞는 자리에 끼우고, 꾹 눌러 끌면 그 자리로 옮김
      일정·할 일과 따로 저장되고, 하루·주간·한달 달력이나 그 영수증에는 안 나옴. 이 창의 영수증은 js/print.js(rcYear) */
 const QC_MAX = 12 /* 한 해에 적을 수 있는 개수(그 해 화면에 보이는 것을 셈. 해를 넘기는 것은 걸친 해마다 하나). 백업을 합쳐 넘친 것은 그대로 보여 주고 더 적기만 막음 */,
   QC_N = 14 /* 이름 글자 수 */,
@@ -97,6 +98,59 @@ const qcMd = d => `${+d.slice(5, 7)}/${+d.slice(8)}`,
         return `<i class="qg${k}">${esc(c)}</i>`;
       })
       .join('');
+/* ---------- 선의 차례 ----------
+   따로 저장하는 값 없이 qcal의 차례가 곧 선의 차례. 하나를 옮길 때 다른 것끼리의 차례(다른 해 것도)는 그대로 */
+const qcEnd = (x, g = qcTree().get(x)) => (qcMany(x, g) ? qcDots(x, g).at(-1) : '') || x.e || x.s,
+  /* 기본 정렬: 먼저 시작하는 것이 왼쪽, 같은 날이면 긴 것 먼저 */
+  qcCmp = G => {
+    const E = new Map([...G].map(([x, g]) => [x, qcEnd(x, g)])),
+      c = (a, b) => (a < b ? -1 : +(a > b));
+    return (a, b) => c(a.s, b.s) || c(E.get(b), E.get(a));
+  };
+/* x를 y 바로 앞(after면 뒤)으로 */
+function qcMove(x, y, after) {
+  if (!y || x === y) return;
+  qcal = qcal.filter(k => k !== x);
+  qcal.splice(qcal.indexOf(y) + (after ? 1 : 0), 0, x);
+}
+/* 새로 적었거나 시작 날이 바뀐 항목들을 정렬에 맞는 자리로. 같은 해에 보일 수 있는 것끼리만 견줌.
+   끌어서 섞어 둔 차례에서는 앞뒤가 어긋나는 것이 가장 적은 자리(같으면 오른쪽) */
+function qcPlace(...xs) {
+  const G = qcTree(),
+    cmp = qcCmp(G),
+    Y = new Map([...G].map(([x, g]) => [x, [qcYr(x.s), qcYr(qcEnd(x, g))]])),
+    H = [...G.keys()].filter(k => !xs.includes(k));
+  xs.forEach(x => {
+    if (!G.has(x)) return;
+    const [a, b] = Y.get(x),
+      L = H.filter(k => Y.get(k)[0] <= b && Y.get(k)[1] >= a);
+    if (!L.length) return H.push(x);
+    let bad = L.filter(k => cmp(k, x) < 0).length,
+      min = bad,
+      at = 0;
+    L.forEach((k, i) => {
+      const c = cmp(k, x);
+      bad += c > 0 ? 1 : c < 0 ? -1 : 0;
+      if (bad <= min) [min, at] = [bad, i + 1];
+    });
+    const y = L[Math.max(at, 1) - 1];
+    qcMove(x, y, at > 0);
+    H.splice(H.indexOf(y) + (at > 0 ? 1 : 0), 0, x);
+  });
+}
+/* 모두 정렬대로 */
+function qcSortAll() {
+  const G = qcTree();
+  qcal = [...[...G.keys()].sort(qcCmp(G)), ...qcal.filter(x => !G.has(x))];
+}
+/* 적은 순서로 두던 때부터 쓰던 기기는 처음 켤 때 한 번만 시작 날짜순으로. 했다는 표시(semsem.qo)를 못 남기면 안 함(켤 때마다 옮긴 순서를 덮지 않게) */
+function qcSortOnce() {
+  if (getPref('semsem.qo')) return;
+  setPref('semsem.qo', '1');
+  if (getPref('semsem.qo') !== '1' || qcSorted([...qcTree().keys()])) return;
+  qcSortAll();
+  if (!save()) setPref('semsem.qo', '');
+}
 /* 처음 여는 해: 12월에 이번 달을 보다가 열면 다음 해, 그 밖에는 보던 달의 해 (m은 0부터) */
 const qcFirst = (y, m) => (m === 11 && T.slice(0, 7) === `${y}-12` ? y + 1 : y);
 /* 한달 큰 제목 (js/views.js renderMonth) */
@@ -243,6 +297,8 @@ function qcRender() {
     'scroll',
     () => {
       qcHide();
+      clearTimeout(qcOp?.tm); /* 쪽이 밀리는 중이면 꾹 누르기 아님 */
+      qcOp = null;
       const i = Math.round(pg.scrollLeft / pg.clientWidth);
       if (i === qcPg || !qcW.open) return;
       qcPg = i;
@@ -265,6 +321,7 @@ $('mon').addEventListener('click', e => e.target.closest('#qcMid') && qcGo(qcFir
 qcW.addEventListener('close', () => {
   if (qcW.open) return;
   qcHide();
+  qcOrdEnd(false);
   $('qcIn').innerHTML = '';
   $('qcSay').hidden = true;
 });
@@ -309,11 +366,11 @@ qcW.addEventListener('close', () => {
   qcW.addEventListener('touchcancel', end);
 }
 let qcSayT = 0;
-function qcSay(t) {
-  $('qcSay').innerHTML = `<span>${esc(t)}</span>`;
+function qcSay(t, B = []) {
+  $('qcSay').innerHTML = `<span>${esc(t)}</span>${B.map(([k, n]) => `<button type="button" data-qo="${k}">${n}</button>`).join('')}`;
   $('qcSay').hidden = false;
   clearTimeout(qcSayT);
-  qcSayT = setTimeout(() => ($('qcSay').hidden = true), 2500);
+  qcSayT = setTimeout(() => ($('qcSay').hidden = true), B.length ? 4000 : 2500);
 }
 
 /* ---------- 점이나 세로 이름을 누르면 이름·날짜·메모, 한 번 더 누르면 닫힘, 말풍선을 누르면 고치기 ---------- */
@@ -380,11 +437,20 @@ function qcTap(x, el) {
 }
 /* 손가락이 닿은 자리. 칸이 좁으면 브라우저가 옆 항목의 점으로 끌어다 누르기도 해서, 닿은 자리의 항목을 씀 */
 let qcAt = null;
-qcW.addEventListener('pointerdown', e => (qcAt = [e.clientX, e.clientY]), true);
+qcW.addEventListener(
+  'pointerdown',
+  e => {
+    qcAt = [e.clientX, e.clientY];
+    qcNoTap = false; /* 끌고 난 뒤의 누르기만 삼킴. 새로 누른 것은 바로 됨 */
+  },
+  true
+);
 qcW.addEventListener('click', e => {
   const by = id => qcal.find(x => x.id === id);
   if (e.target === qcW || e.target.closest('#qcCl')) return qcW.close();
   if (e.target.closest('.qdm')) return;
+  const qo = e.target.closest('[data-qo]');
+  if (qo) return qcOrdTo(qo.dataset.qo);
   if (e.target.closest('#qcYb')) return qcYears(e.target.closest('#qcYb'));
   if (e.target.closest('#qcPop')) {
     const x = by(qcSel.split('|')[0]);
@@ -404,6 +470,174 @@ qcW.addEventListener('click', e => {
   if (l) return qcEdit(by(l.dataset.qe));
   if (e.target.closest('#qcAdd')) return qcList().length >= QC_MAX ? qcSay(_t('{0}개까지', QC_MAX)) : qcEdit(null);
 });
+
+/* ---------- 차례 바꾸기: 이름이나 선을 0.3초 꾹 누르고 옆으로 끌기 ----------
+   끄는 선은 손가락을 따라오고, 나머지는 옅어지며 비켜 줌. 놓일 자리는 연한 회색 칸. 그냥 옆으로 밀면 쪽 넘기기, 짧게 누르면 말풍선 그대로 */
+let qcOp = null /* 누르고 기다리는 중 { x, y, tm } */,
+  qcO = null /* 끄는 중 { ls 줄들, i 잡은 줄, to 놓일 차례, x 잡은 곳, w 한 칸 폭, bar 놓일 자리 } */,
+  qcNoTap = false;
+/* 손가락에서 가장 가까운 이름이나 선(16px 안) */
+function qcGrab(x, y) {
+  let on = null,
+    min = 16;
+  qcW.querySelectorAll('.qln').forEach(l => {
+    const n = l.querySelector('.qnv').getBoundingClientRect(),
+      R = [...l.querySelectorAll('.qb, .qd')].map(e => e.getBoundingClientRect()),
+      far = (r, k) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - k - y, 0, y - r.bottom - k)),
+      d = Math.min(far(n, 6), ...R.map(r => far(r, 6)));
+    if (d < min) [on, min] = [l, d];
+  });
+  return on;
+}
+function qcOrdDown(e, x, y) {
+  clearTimeout(qcOp?.tm);
+  qcOp = null;
+  if (qcO || qcPg || qcDm?.on || !e.target.closest('.qpl')) return;
+  const l = qcGrab(x, y);
+  if (!l) return;
+  qcOp = { x, y };
+  qcOp.tm = setTimeout(() => {
+    const ls = [...qcW.querySelectorAll('.qln')],
+      i = ls.indexOf(l);
+    qcOp = null;
+    if (i < 0 || ls.length < 2 || !qcW.open) return;
+    qcHide();
+    qcNoTap = true;
+    navigator.vibrate?.(10);
+    const bar = document.createElement('i');
+    bar.className = 'qto';
+    bar.style.gridColumn = i + 3;
+    l.parentNode.prepend(bar);
+    l.parentNode.classList.add('qdr');
+    l.classList.add('lift');
+    qcO = { ls, i, to: i, x, w: l.getBoundingClientRect().width, bar };
+  }, M_HOLD);
+}
+function qcOrdMove(x, y) {
+  if (qcOp && Math.hypot(x - qcOp.x, y - qcOp.y) > 10) {
+    clearTimeout(qcOp.tm);
+    qcOp = null;
+  }
+  if (!qcO) return;
+  const { ls, i, w } = qcO,
+    dx = Math.max(-(i + 0.4) * w, Math.min((ls.length - 0.6 - i) * w, x - qcO.x)),
+    to = Math.max(0, Math.min(ls.length - 1, Math.round(i + dx / w)));
+  qcO.to = to;
+  qcO.bar.style.transform = `translateX(${(to - i) * w}px)`;
+  ls.forEach((l, j) => {
+    l.style.transform = j === i ? `translateX(${dx.toFixed(1)}px)` : j > i && j <= to ? `translateX(${-w}px)` : j < i && j >= to ? `translateX(${w}px)` : '';
+  });
+}
+function qcOrdEnd(ok) {
+  clearTimeout(qcOp?.tm);
+  qcOp = null;
+  if (!qcO) return;
+  const { ls, i, to, w, bar } = qcO,
+    id = l => l.querySelector('.qnv').dataset.q,
+    pl = bar.parentNode,
+    go = ok && to !== i,
+    by = l => qcal.find(k => k.id === id(l));
+  qcO = null;
+  setTimeout(() => (qcNoTap = false), 400);
+  /* 차례는 바로 저장하고, 그림은 빈자리로 미끄러져 들어간 다음 새로 그림(같은 자리라 튀지 않음) */
+  ls[i].classList.add('drop');
+  if (go) ls[i].style.transform = `translateX(${(to - i) * w}px)`;
+  else ls.forEach(l => (l.style.transform = ''));
+  pl.classList.remove('qdr');
+  if (go) {
+    const x = by(ls[i]),
+      y = by(ls[to]),
+      was = qcal.map(k => k.id);
+    if (x && y) {
+      qcMove(x, y, to > i);
+      qcOrdDone(_t('옮김'), () => {
+        /* 옮긴 것만 전에 바로 앞에 있던 것 뒤로. 그것이 없어졌으면 그 앞의 것 */
+        const now = qcal.map(k => k.id).filter(k => k !== x.id),
+          at = was.slice(0, was.indexOf(x.id)).findLast(k => now.includes(k));
+        now.splice(now.indexOf(at) + 1, 0, x.id);
+        return now;
+      });
+    }
+  }
+  setTimeout(() => qcW.open && pl.isConnected && qcRender(), mCalm() ? 0 : 180);
+}
+/* 차례만 저장. 막 저장한 다른 탭 것과 합쳐지며 차례가 전으로 돌아갔으면 한 번 더(내용은 합친 것 그대로) */
+function qcOrdSave() {
+  const ids = qcal.map(x => x.id),
+    set = () => {
+      const R = new Map(ordBy(ids, qcal.map(x => x.id)).map((k, i) => [k, i])),
+        was = qcal;
+      qcal = [...qcal].sort((a, b) => R.get(a.id) - R.get(b.id));
+      return eqJ(was.map(x => x.id), qcal.map(x => x.id));
+    };
+  return save() && (set() || save());
+}
+/* 차례를 바꾼 뒤 4초 동안 밑에: 되돌리기는 차례만 전으로(그사이 적은 것은 그대로), 날짜순은 보는 해를 시작 날짜순으로.
+   back = 되돌릴 차례(id 목록)를 돌려주는 것 */
+let qcBack = null;
+const qcSorted = (L = qcList(), cmp = qcCmp(qcTree())) => L.every((x, i) => !i || cmp(L[i - 1], x) <= 0);
+function qcOrdDone(t, back) {
+  if (!qcOrdSave()) return qcSay(_t('저장 안 됨'));
+  qcBack = back;
+  qcSay(t, [['undo', _t('되돌리기')], ...(qcSorted() ? [] : [['date', _t('날짜순')]])]);
+}
+function qcOrdTo(k) {
+  const now = qcal.map(x => x.id),
+    old = new Map([...qcW.querySelectorAll('.qln')].map(l => [l.querySelector('.qnv').dataset.q, l.offsetLeft]));
+  $('qcSay').hidden = true;
+  if (k === 'date') {
+    /* 보는 해의 항목이 있던 자리 안에서만 바꿈 */
+    const L = qcList(),
+      S = [...L].sort(qcCmp(qcTree()));
+    qcal = qcal.map(x => (L.includes(x) ? S.shift() : x));
+    qcOrdDone(_t('날짜순'), () => ordBy(now, qcal.map(x => x.id)));
+  } else {
+    const R = new Map(qcBack().map((i, n) => [i, n]));
+    qcal = [...qcal].sort((a, b) => R.get(a.id) - R.get(b.id));
+    if (!qcOrdSave()) qcSay(_t('저장 안 됨'));
+  }
+  qcRender();
+  if (!mCalm())
+    qcW.querySelectorAll('.qln').forEach(l => {
+      const d = old.get(l.querySelector('.qnv').dataset.q) - l.offsetLeft;
+      if (d) l.animate?.([{ transform: `translateX(${d}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)' });
+    });
+}
+/* 아이폰: 손가락은 터치 이벤트로 받음(포인터는 화면이 밀리기 시작하면 끊김) */
+qcW.addEventListener('pointerdown', e => e.pointerType !== 'touch' && e.isPrimary && e.button === 0 && qcOrdDown(e, e.clientX, e.clientY));
+document.addEventListener('pointermove', e => e.pointerType !== 'touch' && qcOrdMove(e.clientX, e.clientY));
+document.addEventListener('pointerup', e => e.pointerType !== 'touch' && qcOrdEnd(true));
+document.addEventListener('pointercancel', e => e.pointerType !== 'touch' && qcOrdEnd(false));
+qcW.addEventListener(
+  'touchstart',
+  e => {
+    const t = e.touches[0];
+    if (e.touches.length > 1) return qcOrdEnd(false);
+    qcOrdDown(e, t.clientX, t.clientY);
+  },
+  { passive: true }
+);
+qcW.addEventListener(
+  'touchmove',
+  e => {
+    if (qcO && e.cancelable) e.preventDefault(); /* 끄는 동안 쪽이 안 넘어가게 */
+    if (qcOp || qcO) qcOrdMove(e.touches[0].clientX, e.touches[0].clientY);
+  },
+  { passive: false }
+);
+qcW.addEventListener('touchend', () => qcOrdEnd(true));
+qcW.addEventListener('touchcancel', () => qcOrdEnd(false));
+qcW.addEventListener('contextmenu', e => e.target.closest('.qpl') && e.preventDefault());
+qcW.addEventListener(
+  'click',
+  e => {
+    if (!qcNoTap || e.target.closest('#qcSay')) return;
+    e.stopPropagation();
+    e.preventDefault();
+  },
+  true
+);
+addEventListener('resize', () => qcOrdEnd(false));
 
 /* ---------- 날마다 적는 메모: 반복하는 점의 말풍선 맨 밑이 적는 칸 ----------
    칸 밖을 누르거나 자판을 내리면 저장. 글을 다 지우거나 ×를 누르면 그날 메모가 없어짐
@@ -609,6 +843,7 @@ function qcYears(at) {
     y => {
       if (+y === qcY) return;
       qcY = +y;
+      $('qcSay').hidden = true;
       qcRender(); /* 보던 쪽은 그대로 */
     },
     _t('해 고르기'),
@@ -832,6 +1067,9 @@ qcD.addEventListener('submit', e => {
     kbShow(p);
     return;
   }
-  const it = x || { id: uid() };
-  qcDone(it, qcPut(it, v, pk));
+  const it = x || { id: uid() },
+    s0 = it.s,
+    lost = qcPut(it, v, pk);
+  if (it.s !== s0) qcPlace(it); /* 시작 날이 그대로면 끌어 둔 자리도 그대로 */
+  qcDone(it, lost);
 });

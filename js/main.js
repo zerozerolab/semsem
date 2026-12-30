@@ -40,6 +40,7 @@ zmSet();
 document.addEventListener('touchmove', e => e.touches.length > 1 && e.cancelable && !zoomed() && e.preventDefault(), { capture: true, passive: false });
 /* 처음 그리기 (index.html 글을 고른 언어로 먼저 바꿈) */
 applyLang();
+qcSortOnce();
 if (genSeries()) save();
 render();
 /* 글꼴이 늦게 오면 한달 칸의 이름 길이를 다시 맞춤 */

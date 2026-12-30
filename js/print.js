@@ -717,11 +717,9 @@ function drawYearH(its, h, sc, fit) {
   });
   return cv;
 }
-/* 시작일 순서로 그리고, 줄이 넘치면 고르게 나눠 여러 장 */
+/* 화면의 선 순서대로 그리고, 줄이 넘치면 고르게 나눠 여러 장 */
 function yearH(h, sc, fit) {
-  const all = qcList().sort((a, b) =>
-      a.s !== b.s ? (a.s < b.s ? -1 : 1) : (a.e || a.s) < (b.e || b.s) ? -1 : +((a.e || a.s) > (b.e || b.s))
-    ),
+  const all = qcList(),
     k = Math.max(1, Math.ceil(all.length / yhCap(h))),
     per = Math.ceil(all.length / k);
   return [...Array(k)].map((_, i) => drawYearH(all.slice(i * per, (i + 1) * per), h, sc, fit));

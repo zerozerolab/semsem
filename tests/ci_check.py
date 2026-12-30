@@ -60,8 +60,9 @@ def store(data):
 class App:
     """빈 기기(또는 미리 넣은 저장값)로 셈셈을 엶. 페이지 오류를 모아 둠."""
 
-    def __init__(self, browser, url, stored=None, extra=None, ctx=None, before=''):
-        # ctx를 주면 같은 브라우저의 다른 탭(저장소를 같이 씀). before는 앱보다 먼저 돌릴 코드
+    def __init__(self, browser, url, stored=None, extra=None, ctx=None, before='', first=False):
+        # ctx를 주면 같은 브라우저의 다른 탭(저장소를 같이 씀). before는 앱보다 먼저 돌릴 코드.
+        # first는 한 해 선 순서를 아직 한 번도 안 맞춘 기기(전 버전에서 막 올라온 것). 보통은 맞춘 뒤로 봄
         self.ctx = ctx or browser.new_context(viewport={'width': 390, 'height': 844}, locale='ko-KR',
                                               timezone_id='Asia/Seoul', accept_downloads=True)
         self.pg = self.ctx.new_page()
@@ -69,7 +70,7 @@ class App:
         self.pg.on('pageerror', lambda e: self.errs.append(str(e)[:200]))
         self.pg.on('dialog', lambda d: d.dismiss())
         self.pg.clock.set_fixed_time(NOW)
-        init = "try{localStorage.setItem('semsem.intro','1');localStorage.setItem('semsem.lang','ko');"
+        init = "try{localStorage.setItem('semsem.intro','1');localStorage.setItem('semsem.lang','ko');" + ('' if first else "localStorage.setItem('semsem.qo','1');")
         if stored is not None:
             init += f"if(!sessionStorage.getItem('ci.seeded')){{localStorage.setItem({json.dumps(KEY)},{json.dumps(store(stored))});sessionStorage.setItem('ci.seeded','1')}}"
         for k, v in (extra or {}).items():
@@ -1063,19 +1064,19 @@ def t_quarter_repeat(b, url):
     add('월말 정리', '2026-01-31', '2026-05-31', '', 1)
     add('기간', '2026-02-01', '2026-04-01')
     add('하루', '2026-07-07', '2026-07-07', '', 6)
-    check('3달마다: 시작한 날부터 12월까지 꽉 찬 점, 기간은 빈 점과 꽉 찬 점', a.ev(dots)[0] == ['3/15', '6/15', '9/15', '12/15'] and a.ev(dots)[2] == ['2/1빈', '4/1'], str(a.ev(dots)))
-    check('매달 31일은 없는 달이면 그달 마지막 날, 마감까지만', a.ev(dots)[1] == ['1/31', '2/28', '3/31', '4/30', '5/31'], str(a.ev(dots)[1]))
+    check('3달마다: 시작한 날부터 12월까지 꽉 찬 점, 기간은 빈 점과 꽉 찬 점', a.ev(dots)[2] == ['3/15', '6/15', '9/15', '12/15'] and a.ev(dots)[1] == ['2/1빈', '4/1'], str(a.ev(dots)))
+    check('매달 31일은 없는 달이면 그달 마지막 날, 마감까지만', a.ev(dots)[0] == ['1/31', '2/28', '3/31', '4/30', '5/31'], str(a.ev(dots)[0]))
     q = a.saved()['qcal']
-    check('반복은 저장 칸 r로, 반복 안 하는 항목에는 칸이 없음', [x.get('r') for x in q] == [3, 1, None, None] and 'r' not in q[2] and a.ev(dots)[3] == ['7/7'], str(q))
-    check('여러 줄 메모가 그대로 저장됨', q[0]['m'] == '첫 줄\n둘째 줄')
-    a.pg.locator('.qln').first.locator('.qh').nth(1).click()
+    check('반복은 저장 칸 r로, 반복 안 하는 항목에는 칸이 없음', [x.get('r') for x in q] == [1, None, 3, None] and 'r' not in q[1] and a.ev(dots)[3] == ['7/7'], str(q))
+    check('여러 줄 메모가 그대로 저장됨', q[2]['m'] == '첫 줄\n둘째 줄')
+    a.pg.locator('.qln').nth(2).locator('.qh').nth(1).click()
     check('반복 점을 누르면 그 날짜와 몇 달마다인지', a.ev("$('qcPop').querySelector('span').textContent") == '6/15 · 3달마다')
     a.pg.click('#qcPop b')
     on = [a.ev("$('qcRp').querySelector('b').textContent")]
     qrep(a, 0)
     a.pg.click('#qcForm [type=submit]')
     a.pg.wait_for_timeout(80)
-    check('고치는 창에 고른 반복이 보이고 "안 함"으로 바꾸면 하루짜리', on == ['3달마다'] and a.ev(dots)[0] == ['3/15'] and 'r' not in a.saved()['qcal'][0], str(on))
+    check('고치는 창에 고른 반복이 보이고 "안 함"으로 바꾸면 하루짜리', on == ['3달마다'] and a.ev(dots)[2] == ['3/15'] and 'r' not in a.saved()['qcal'][2], str(on))
     n = a.ev("[...qcW.querySelectorAll('.qpp')].slice(1).map(p=>[...p.querySelectorAll('.ql time')].map(t=>t.textContent))")
     check('분기 화면과 마감 목록에 반복하는 날이 다 나옴', n == [['1/31', '2/28', '3/15', '3/31'], ['4/1', '4/30', '5/31'], ['7/7'], []], str(n))
     a.ev("qcal=[...Array(12)].map((_,i)=>({id:'c'+i,n:'색'+i,s:'2026-03-0'+(1+i%9),e:'2026-08-20',m:'',c:i%10}));save();qcRender()")
@@ -1128,6 +1129,348 @@ def t_quarter_repeat(b, url):
     a.pg.wait_for_timeout(200)
     check('반복이 백업에 들어가고, 합치거나 바꿔도 그대로', m == mine and a.saved()['qcal'] == mine, str(m))
     check('반복 시험 중 오류 없음', not a.errs, '; '.join(a.errs))
+    a.close()
+
+
+# 선 순서 시험에 쓰는 12개. 적은 순서가 날짜순과 다르고, 앞뒤 해로 이어지는 것·반복·직접 고른 날·같은 날 시작이 섞임
+ORD = [('a', '기타 배우기', '2027-03-15', '2027-07-31'), ('b', '캠핑', '2027-08-06', '2027-08-09'), ('c', '필터 갈기', '2027-02-10', '', 3), ('d', '건강검진', '2027-05-20', ''),
+       ('e', '방 꾸미기', '2027-04-03', '2027-04-25'), ('f', '수영 배우기', '2026-10-05', '2027-03-31'), ('g', '머리 자르기', '2027-01-16', ''), ('g.2027-06-05', '머리 자르기', '2027-06-05', ''),
+       ('h', '목도리 뜨기', '2027-09-20', '2028-01-15'), ('i', '텃밭 가꾸기', '2027-04-03', '2027-10-30'), ('j', '벼룩시장', '2027-10-16', ''), ('k', '가계부 정리', '2027-01-31', '', 1), ('l', '뒷산 오르기', '2027-06-14', '2027-07-04')]
+ORD = [{'id': i, 'n': n, 's': s, 'e': e, 'm': '', 'c': k % 10, **({'r': r[0]} if r else {})} for k, (i, n, s, e, *r) in enumerate(ORD)]
+ORD_BY = 'fgkcaiedlbhj'  # 시작 날짜순, 같은 날(e, i)이면 긴 것 먼저
+ORD_NOW = "qcList(2027).map(x=>x.id).join('')"
+ORD_SAY = "$('qcSay').hidden?'':[...$('qcSay').children].map(e=>e.textContent).join('|')"
+
+
+def ord_open(b, url, qcal=ORD, w=393, h=793, **kw):
+    a = App(b, url, None if kw.get('ctx') else {'items': [], 'qcal': qcal}, **{'ctx': b.new_context(viewport={'width': w, 'height': h}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True), **kw})
+    a.T = touch(a)
+    ord_go(a)
+    return a
+
+
+def ord_go(a):
+    a.ev("(view='month',render(),qcGo(2027))")
+    a.pg.wait_for_timeout(350)
+
+
+def ord_at(a, i, q='.qnv .qg'):
+    """항목 i의 이름 첫 글자(또는 q) 가운데와 칸 폭"""
+    return a.pg.evaluate("([i,q])=>{const l=[...qcW.querySelectorAll('.qln')].find(l=>l.querySelector('.qnv').dataset.q===i),r=l.querySelector(q).getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2,l.clientWidth]}", [i, q])
+
+
+def ord_held(a):
+    """꾹 누른 것이 잡힐 때까지(느린 컴퓨터에서도 되게 시간 말고 잡힌 것을 봄)"""
+    for _ in range(100):
+        if a.ev('!!qcO'):
+            return
+        a.pg.wait_for_timeout(20)
+
+
+def ord_drag(a, i, n, q='.qnv .qg', end='touchEnd', wait=300):
+    """항목 i를 꾹 눌러 n칸 옆으로. 놓기 직전 모습을 돌려줌: [끄는 중인지, 다른 선이 비킨 칸, 놓일 자리 칸]"""
+    x, y, w = ord_at(a, i, q)
+    a.T('touchStart', x, y)
+    ord_held(a)
+    for k in range(1, 6):
+        a.T('touchMove', x + n * w * k / 5, y + k % 2)
+        a.pg.wait_for_timeout(16)
+    r = a.ev("qcO&&[!!qcW.querySelector('.qdr .lift'),[...qcW.querySelectorAll('.qln:not(.lift)')].filter(l=>l.style.transform).length,qcO.to-qcO.i]")
+    if end:
+        a.T(end)
+        a.pg.wait_for_timeout(wait)
+    return r
+
+
+def ord_mv(s, i, n):
+    k = s.index(i)
+    s = s[:k] + s[k + 1:]
+    k = max(0, min(len(s), k + n))
+    return s[:k] + i + s[k:]
+
+
+def t_quarter_order(b, url):
+    print('[쿼터 캘린더: 선 순서, 꾹 눌러 옮기기]')
+    a = ord_open(b, url, first=True)
+    raw = a.saved()
+    check('전 버전에서 쓰던 기기는 처음 켤 때 시작 날짜순(같은 날이면 긴 것 먼저)으로 서고 저장됨. 내용은 그대로',
+          a.ev(ORD_NOW) == ORD_BY and [x['id'] for x in raw['qcal'] if '.' not in x['id']] == list(ORD_BY) and sorted(raw['qcal'], key=lambda x: x['id']) == sorted(ORD, key=lambda x: x['id']), a.ev(ORD_NOW))
+    r = ord_drag(a, 'a', 3)
+    want = ord_mv(ORD_BY, 'a', 3)
+    check('이름을 꾹 눌러 끌면 다른 선이 비키고, 놓으면 그 자리로', r == [True, 3, 3] and a.ev(ORD_NOW) == want and not a.ev("!!qcW.querySelector('.qto,.lift,.drop')"), f'{r} {a.ev(ORD_NOW)}')
+    for i, n, q in (('i', -4, '.qb'), ('d', -30, '.qd'), ('d', 30, '.qnv .qg'), ('k', 1, '.qd')):
+        ord_drag(a, i, n, q)
+        want = ord_mv(want, i, n)
+        check(f'{"선" if q == ".qb" else "점" if q == ".qd" else "이름"}을 잡고 {n}칸(끝을 넘으면 맨 끝까지)', a.ev(ORD_NOW) == want, f'{a.ev(ORD_NOW)} {want}')
+    a.pg.reload()
+    a.pg.wait_for_timeout(300)
+    ord_go(a)
+    check('다시 켜도 옮긴 순서 그대로(처음 한 번 맞추기가 또 일어나지 않음)', a.ev(ORD_NOW) == want and a.ev("getPref('semsem.qo')") == '1')
+    check('분기 쪽 줄도 같은 순서', a.ev("[...qcW.querySelectorAll('.qpp')[2].querySelectorAll('.qr > button:not(.qrh)')].map(e=>e.dataset.q).join('')") == ''.join(c for c in want if c in 'gkciaedl'), a.ev("[...qcW.querySelectorAll('.qpp')[2].querySelectorAll('.qr > button:not(.qrh)')].map(e=>e.dataset.q).join('')"))
+    # 다른 동작과 안 부딪힘
+    r = ord_drag(a, 'b', 3, end='touchCancel')
+    x, y, w = ord_at(a, 'b')
+    a.T('touchStart', x, y)
+    ord_held(a)
+    a.T('touchEnd')
+    a.pg.wait_for_timeout(450)
+    hold = a.ev('[qcPop.hidden,!!qcO]')
+    a.T('touchStart', x, y)
+    a.pg.wait_for_timeout(50)
+    a.T('touchEnd')
+    a.pg.wait_for_timeout(200)
+    tap = a.ev("[qcPop.hidden,qcPop.querySelector('b')?.textContent]")
+    check('끌다 끊기거나 꾹 눌렀다 그냥 떼면 그대로, 짧게 누르면 말풍선', r[0] and hold == [True, False] and tap == [False, '캠핑'] and a.ev(ORD_NOW) == want, f'{hold} {tap}')
+    a.ev('qcHide()')
+    got = []
+    for ms in (0, 60, 150):  # 누르고 조금 있다 밀어도 0.3초 전이면 쪽 넘기기
+        a.T('touchStart', 330, 400)
+        a.pg.wait_for_timeout(ms)
+        for k in range(1, 10):
+            a.T('touchMove', 330 - k * 28, 400)
+            a.pg.wait_for_timeout(12)
+        mid = a.ev('!!qcO')
+        a.T('touchEnd')
+        a.pg.wait_for_timeout(600)
+        got.append([mid, a.ev('qcPg')])
+        a.ev("(()=>{const p=qcW.querySelector('.qpg');p.scrollLeft=0})()")
+        a.pg.wait_for_timeout(250)
+    check('그냥 옆으로 밀면 쪽이 넘어가고 선은 안 잡힘', got == [[False, 1]] * 3 and a.ev(ORD_NOW) == want, str(got))
+    c = a.ctx.new_cdp_session(a.pg)
+    x, y, w = ord_at(a, 'b')
+    F = lambda kind, *P: (c.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': p, 'y': q, 'id': i} for i, (p, q) in enumerate(P)]}), a.pg.wait_for_timeout(30))
+    F('touchStart', (x, y))
+    ord_held(a)
+    F('touchMove', (x - 3 * w, y))
+    r = a.ev('qcO?.to-qcO?.i')
+    F('touchStart', (x - 3 * w, y), (260, 420))
+    F('touchEnd')
+    a.pg.wait_for_timeout(300)
+    check('끄는 중에 손가락이 하나 더 닿으면 그만둠', r == -3 and a.ev(ORD_NOW) == want and not a.ev('!!qcO') and a.ev('qcPg') == 0)
+    r = ord_drag(a, 'b', 2, end=None)
+    a.ev('qcW.close()')
+    a.T('touchEnd')
+    a.pg.wait_for_timeout(300)
+    ord_go(a)
+    check('끄는 중에 창이 닫히면 안 옮기고, 다시 열면 멀쩡함', r[0] and a.ev(ORD_NOW) == want and ord_drag(a, 'b', -1)[0] and a.ev(ORD_NOW) == ord_mv(want, 'b', -1))
+    ord_drag(a, 'b', 1, wait=0)
+    a.ev('qcW.close()')
+    a.pg.wait_for_timeout(250)
+    ord_go(a)
+    check('놓자마자 창을 닫아도 옮긴 것이 저장됨', a.ev(ORD_NOW) == want and a.saved()['qcal'] == a.ev('qcal'), a.ev(ORD_NOW))
+    # 칸이 좁아도 누른 것이 잡힘
+    bad = []
+    for w, h in ((320, 568), (375, 667), (430, 932)):
+        a.pg.set_viewport_size({'width': w, 'height': h})
+        a.pg.wait_for_timeout(80)
+        bad += a.ev("""(()=>{const B=[];qcW.querySelectorAll('.qln').forEach(l=>{const t=(r,k)=>{const g=qcGrab(r.left+r.width/2,k??r.top+r.height/2);if(g!==l)B.push([innerWidth,l.textContent])};
+          l.querySelectorAll('.qnv .qg,.qd').forEach(e=>t(e.getBoundingClientRect()));const q=l.querySelector('.qb')?.getBoundingClientRect();if(q)for(let y=q.top+2;y<q.bottom;y+=9)t(q,y)});return B})()""")
+    check('320·375·430px 12개: 이름 글자·점·선 어디를 눌러도 제 선이 잡힘', not bad, str(bad[:4]))
+    check('옮기기 시험 중 오류 없음', not a.errs, '; '.join(a.errs))
+    a.close()
+    # 표시를 못 남기는 기기: 켤 때마다 옮긴 순서를 덮지 않게 아예 안 맞춤
+    a = App(b, url, {'items': [], 'qcal': ORD}, first=True, before="(()=>{const s=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='semsem.qo')throw new DOMException('x','QuotaExceededError');return s.call(this,k,v)}})();")
+    check('맞췄다는 표시를 못 남기면 순서를 안 건드림', a.ev('qcal.map(x=>x.id)') == [x['id'] for x in ORD] and not a.errs)
+    a.close()
+
+
+def t_quarter_order_new(b, url):
+    print('[쿼터 캘린더: 선 순서, 새로 적은 것의 자리와 여러 해]')
+    six = [x for x in ORD if x['id'] in 'acefh']
+    a = ord_open(b, url, [six[i] for i in (3, 1, 0, 2, 4)])  # f c a e h = 날짜순
+    a.pg.click('#qcAdd')
+    qform(a, '사진전', '2027-03-20')
+    ids = lambda: a.ev("qcList(2027).map(x=>x.id.length>1?x.n[0]:x.id).join('')")
+    r = [ids()]
+    ord_drag(a, 'h', -9)  # 9월 것을 맨 왼쪽으로
+    a.pg.click('#qcAdd')
+    qform(a, '장 담그기', '2027-02-20')
+    r.append(ids())
+    a.pg.click('#qcAdd')
+    qform(a, '연말', '2027-12-30')
+    r.append(ids())
+    check('새로 적은 것은 시작 날짜에 맞는 자리로. 옮겨 둔 것은 그대로', r == ['fca사eh', 'hfc장a사e', 'hfc장a사e연'], str(r))
+
+    def edit(i, **v):
+        a.ev(f"qcEdit(qcal.find(x=>x.id==='{i}'))")
+        a.pg.evaluate("v=>{const F=qcD.querySelector('form').elements;Object.entries(v).forEach(([k,x])=>F[k].value=x);qcD.querySelector('form').requestSubmit()}", v)
+        a.pg.wait_for_timeout(60)
+        return ids()
+    r = [edit('h', n='목도리', m='메모', e='2027-12-01'), edit('a', s='2027-06-01'), edit('h', s='2027-09-21')]
+    check('이름·메모·마감만 고치면 자리 그대로, 시작 날을 고치면 그 날짜 자리로', r == ['hfc장a사e연', 'hfc장사ea연', 'fc장사eah연'], str(r))
+    check('새로 적기 시험 중 오류 없음', not a.errs, '; '.join(a.errs))
+    a.close()
+    # 여러 해: 2026–2028에 걸친 것과 그 해만의 것
+    Y = [qitem(1, 'ㄱ', '2026-02-01', '2028-03-01'), qitem(2, 'ㄴ', '2026-05-01', '2026-06-01'), qitem(3, 'ㄷ', '2026-11-01', '2027-02-01'), qitem(4, 'ㄹ', '2027-04-01', ''), qitem(5, 'ㅁ', '2028-02-01', '')]
+    a = ord_open(b, url, Y)
+    see = lambda: a.ev("[2026,2027,2028].map(y=>qcList(y).map(x=>x.n).join(''))")
+    r = [see()]
+    ord_drag(a, 'q1', 2)
+    r.append(see())
+    ord_drag(a, 'q4', -2)
+    r.append(see())
+    a.pg.click('[data-qo=date]')
+    a.pg.wait_for_timeout(80)
+    r.append(see())
+    a.pg.click('[data-qo=undo]')
+    a.pg.wait_for_timeout(80)
+    r.append(see())
+    check('여러 해에 걸친 선: 한 해에서 옮기면 걸친 해에서도 같은 순서, 안 보이는 것끼리는 그대로',
+          r[0] == ['ㄱㄴㄷ', 'ㄱㄷㄹ', 'ㄱㅁ'] and r[1] == ['ㄴㄷㄱ', 'ㄷㄹㄱ', 'ㄱㅁ'] and r[2] == ['ㄴㄷㄱ', 'ㄹㄷㄱ', 'ㄱㅁ'] and r[3][1] == 'ㄱㄷㄹ' and r[4] == r[2], str(r))
+    check('여러 해 시험 중 오류 없음', not a.errs, '; '.join(a.errs))
+    a.close()
+
+
+def t_quarter_order_undo(b, url):
+    print('[쿼터 캘린더: 선 순서, 되돌리기와 날짜순]')
+    srt = [next(x for x in ORD if x['id'] == i) for i in ORD_BY] + [x for x in ORD if '.' in x['id']]
+    a = ord_open(b, url, srt)
+    say = lambda: a.ev(ORD_SAY)
+
+    def press(k):
+        a.pg.locator(f'[data-qo={k}]').tap()
+        a.pg.wait_for_timeout(120)
+    ord_drag(a, 'a', 3)
+    r = [say()]
+    # 4초 안에 다른 것을 고치고, 하나는 지우고, 하나는 더함
+    a.ev("(()=>{qcal.find(x=>x.id==='b').m='그사이';qcal.find(x=>x.id==='a').n='기타';qcal=qcal.filter(x=>x.id!=='l');qcal.push({id:'z',n:'새것',s:'2027-05-01',e:'',m:'',c:1});qcPlace(qcal.at(-1));items.push({id:'t9',type:'td',date:T,start:0,end:0,title:'할 일',cat:'c1',done:true,parent:null});save()})()")
+    press('undo')
+    s = a.saved()
+    q = {x['id']: x for x in s['qcal']}
+    check('되돌리기는 옮긴 것의 자리만. 그사이 고치고 지우고 더한 것은 그대로', r == ['옮김|되돌리기|날짜순'] and a.ev(ORD_NOW).replace('z', '') == ORD_BY.replace('l', '') and q['b']['m'] == '그사이' and q['a']['n'] == '기타' and 'z' in q and 'l' not in q and s['items'][0]['done'] and say() == '', a.ev(ORD_NOW))
+    a.ev("(qcal=qcal.filter(x=>x.id!=='z'),save(),qcRender())")
+    base = ORD_BY.replace('l', '')
+    ord_drag(a, 'b', -5)
+    ord_drag(a, 'f', 4)
+    mixed = ord_mv(ord_mv(base, 'b', -5), 'f', 4)
+    press('date')
+    r = [a.ev(ORD_NOW) == base, say()]
+    press('undo')
+    r += [a.ev(ORD_NOW) == mixed, say()]
+    check('날짜순은 그 해 전체를 날짜순으로, 되돌리면 눌러 둔 그 순서로', r == [True, '날짜순|되돌리기', True, ''], str(r))
+    ord_drag(a, 'f', -4)
+    press('undo')
+    r = [a.ev(ORD_NOW) == mixed]
+    ord_drag(a, 'f', -4)
+    ord_drag(a, 'b', 5)
+    check('두 번 옮기면 마지막 것만 되돌림, 손으로 날짜순이 되면 "날짜순"은 안 나옴', r == [True] and a.ev(ORD_NOW) == base and say() == '옮김|되돌리기', f'{a.ev(ORD_NOW)} {say()}')
+    a.pg.wait_for_timeout(3000)
+    r = [say()]
+    a.pg.wait_for_timeout(1300)
+    check('4초 뒤 사라짐', r == ['옮김|되돌리기'] and say() == '')
+    ord_drag(a, 'b', -2)
+    a.pg.click('#qcYb')
+    a.pg.click('#qcMenu [data-v="2026"]')
+    check('다른 해로 가면 알림도 닫힘', say() == '')
+    check('되돌리기 시험 중 오류 없음', not a.errs, '; '.join(a.errs))
+    a.close()
+    # 영수증: 그림은 화면 순서, 목록은 날짜 순서
+    a = ord_open(b, url, srt)
+    ord_drag(a, 'j', -8)
+    r = a.ev("[yhLay(qcList(),375,0).rows.map(r=>r.o.id).join(''),(rcYear=true,rcLines().filter(x=>x.k==='ev').map(x=>x.l[0]).join('')),(rcYear=false,qcal.length)]")
+    got = a.ev("(()=>{const f=yhLay,o=[];const P=CanvasRenderingContext2D.prototype,F=P.fillText;P.fillText=function(t,...v){const x=qcal.find(q=>q.n===t);if(x)o.push(x.id);return F.call(this,t,...v)};yearH(375,2,0);P.fillText=F;return o.join('')})()")
+    check('한 해 영수증: 그림은 화면의 선 순서, 목록은 날짜 순서', got == ord_mv(ORD_BY, 'j', -8) and r[1] == '수머가필기텃방건뒷캠목벼', f'{got} {r}')
+    a.close()
+
+
+def t_quarter_order_tabs(b, url):
+    print('[쿼터 캘린더: 선 순서, 두 탭과 백업]')
+    srt = [next(x for x in ORD if x['id'] == i) for i in ORD_BY] + [x for x in ORD if '.' in x['id']]
+    mv = "((i,n)=>{const L=qcList(2027),k=L.findIndex(x=>x.id===i),t=Math.max(0,Math.min(L.length-1,k+n));qcMove(L[k],L[t],t>k)})"
+    edit = "(qcal.find(x=>x.id==='c').m='고침',qcal=qcal.filter(x=>x.id!=='l'),qcal.push({id:'z',n:'새것',s:'2027-05-01',e:'',m:'',c:1}),qcPlace(qcal.at(-1)))"
+    bad = []
+    for lag in (0, 1700):  # 바로 뒤이어 / 1.5초가 지난 뒤(여러 탭 합치기의 기준이 달라짐)
+        for one in (0, 1):  # 순서를 옮기는 탭이 먼저 저장 / 나중 저장
+            x, y = tabs(b, url, {'items': [], 'qcal': srt})
+            y.ev("qcGo(2027)" if one else '0')  # 창이 열려 있으면 다른 탭 것을 바로 안 받고 저장할 때 합침
+            y.pg.wait_for_timeout(lag + 50)
+            (x if one else y).ev(f"({edit},save())" if one else f"({mv}('a',4),save())")
+            (y if one else x).ev(f"({mv}('a',4),save())" if one else f"({edit},save())")
+            x.pg.wait_for_timeout(900)
+            y.ev('qcW.close()')
+            y.pg.wait_for_timeout(900)
+            s = x.saved()['qcal']
+            o = ''.join(q['id'] for q in s if '.' not in q['id'])
+            if o.replace('z', '') != ord_mv(ORD_BY, 'a', 4).replace('l', '') or 'z' not in o or next(q for q in s if q['id'] == 'c')['m'] != '고침' or x.ev(ORD_NOW) != o or y.ev(ORD_NOW) != o or x.errs + y.errs:
+                bad.append([lag, one, o, x.ev(ORD_NOW), y.ev(ORD_NOW)])
+            x.close()
+    check('한 탭은 옮기고 한 탭은 고치고 지우고 더함(누가 먼저든): 순서와 내용이 둘 다 남고 두 탭이 같아짐', not bad, str(bad))
+    bad = []
+    for lag in (0, 1700):
+        for one in (0, 1):
+            x, y = tabs(b, url, {'items': [], 'qcal': srt})
+            p, q = (x, y) if one else (y, x)
+            q.ev('qcGo(2027)')
+            q.pg.wait_for_timeout(lag + 50)
+            p.ev(f"({mv}('a',4),qcal.find(x=>x.id==='c').m='먼저',save())")
+            q.ev(f"({mv}('j',-9),qcal.find(x=>x.id==='d').m='나중',save())")
+            q.pg.wait_for_timeout(900)
+            q.ev('qcW.close()')
+            q.pg.wait_for_timeout(900)
+            s = x.saved()['qcal']
+            o, m = ''.join(k['id'] for k in s if '.' not in k['id']), {k['id']: k['m'] for k in s}
+            if o != ord_mv(ORD_BY, 'j', -9) or [m['c'], m['d']] != ['먼저', '나중'] or x.ev(ORD_NOW) != o or y.ev(ORD_NOW) != o:
+                bad.append([lag, one, o, x.ev(ORD_NOW), y.ev(ORD_NOW), m['c'], m['d']])
+            x.close()
+    check('두 탭이 서로 다른 선을 옮김: 나중에 옮긴 탭의 순서로 같아지고, 고친 내용은 둘 다 남음', not bad, str(bad))
+    # 옮긴 직후 다른 탭이 저장하고, 그다음 되돌림
+    a = ord_open(b, url, srt)
+    y = App(b, url, ctx=a.ctx)
+    ord_drag(a, 'a', 4)
+    y.pg.wait_for_timeout(500)
+    y.ev("(qcal.find(x=>x.id==='c').m='다른 탭',save())")
+    a.pg.wait_for_timeout(500)
+    a.pg.locator('[data-qo=undo]').tap()
+    a.pg.wait_for_timeout(200)
+    a.ev('qcW.close()')
+    a.pg.wait_for_timeout(1200)
+    s = a.saved()['qcal']
+    o = ''.join(k['id'] for k in s if '.' not in k['id'])
+    check('옮긴 직후 다른 탭이 고쳤어도 되돌리기가 되고 그 내용도 남음', o == ORD_BY == a.ev(ORD_NOW) == y.ev(ORD_NOW) and next(k for k in s if k['id'] == 'c')['m'] == '다른 탭', f'{o} {a.ev(ORD_NOW)} {y.ev(ORD_NOW)}')
+    # 순서를 견주지 않던 옛 버전 탭: 저장소 차례를 따르고 새것은 맨 뒤에 붙임
+    a.ev(f"({mv}('a',4),save())")
+    want = ord_mv(ORD_BY, 'a', 4)
+    y.ev(f"(()=>{{const o=JSON.parse(localStorage.getItem('{KEY}'));o.qcal.push({{id:'z',n:'옛 탭',s:'2027-01-02',e:'',m:'',c:1}});o.qcal.find(x=>x.id==='b').m='옛 탭에서';localStorage.setItem('{KEY}',JSON.stringify(o))}})()")
+    a.pg.wait_for_timeout(1000)
+    a.ev("(qcal.find(x=>x.id==='d').m='새 탭에서',save())")
+    s = a.saved()['qcal']
+    m = {k['id']: k['m'] for k in s}
+    check('옛 버전 탭과 번갈아 저장해도 옮긴 순서와 내용이 그대로, 옛 탭에서 적은 것은 맨 오른쪽', a.ev(ORD_NOW) == want + 'z' and [m['b'], m['d']] == ['옛 탭에서', '새 탭에서'], a.ev(ORD_NOW))
+    # 백업
+    a.ev("(qcal=qcal.filter(x=>x.id!=='z'),save(),navigator.canShare=undefined)")
+    a.open_backup()
+    with a.pg.expect_download() as d:
+        a.pg.click('#bkOut')
+    path = tmpjson(None, raw='')
+    d.value.save_as(path)
+    new = json.load(open(path, encoding='utf-8'))
+    old = {k: v for k, v in new.items() if k != 'qo'} | {'qcal': ORD}  # 옛 버전 백업: 적은 순서, 표시 없음
+    old_no = {k: v for k, v in new.items() if k not in ('qo', 'qcal')}
+
+    def put(o, btn, have):
+        a.ev(f"(qcal=qcTint(cleanAll({{qcal:{json.dumps(have)}}}).qcal),save())")
+        a.load_file(tmpjson(o))
+        a.pg.click(btn)
+        if btn == '#bkReplace':
+            a.pg.click(btn)
+        a.pg.wait_for_timeout(120)
+        got = a.saved()['qcal']
+        return ''.join(k['id'] for k in got if '.' not in k['id']), len(got)
+    here = [x for x in srt if x['id'] in 'hfai']
+    here = [next(x for x in here if x['id'] == i) for i in 'hfai']  # h를 맨 왼쪽으로 옮겨 둔 기기
+    r = [put(new, '#bkReplace', here), put(new, '#bkMerge', here), put(new, '#bkMerge', []), put(old, '#bkReplace', here), put(old, '#bkMerge', here), put(old, '#bkMerge', []), put(old_no, '#bkReplace', here), put(new, '#bkMerge', srt)]
+    check('새 백업으로 바꾸거나 빈 기기에 합치면 옮긴 순서까지 그대로', new['qo'] == 1 and r[0] == r[2] == (want, 13), str([r[0], r[2]]))
+    check('기록이 있는 기기에 합치면 여기 순서는 그대로, 새것은 날짜 자리에', r[1] == r[4] == ('hfgkcaiedlbj', 13) and r[7] == (ORD_BY, 13), str([r[1], r[4], r[7]]))
+    check('옛 버전 백업으로 바꾸거나 빈 기기에 합치면 날짜순, 쿼터 캘린더가 없는 백업이면 지금 것 그대로', r[3] == r[5] == (ORD_BY, 13) and r[6] == ('hfai', 4), str([r[3], r[5], r[6]]))
+    check('두 탭·백업 시험 중 오류 없음', not a.errs + y.errs, '; '.join(a.errs + y.errs))
+    # 무작위: 차례를 합쳐도 내용은 전에 합치던 법과 똑같고, 같은 것이 두 번 나오지 않음. 새것 넣기는 다른 것끼리의 차례를 안 바꿈
+    n = a.ev("""(()=>{let z=7;const R=n=>(z=(z*1103515245+12345)%2147483648)%n,one=i=>({id:'r'+i,n:'이름'+i,s:`20${26+R(3)}-0${1+R(9)}-1${R(9)}`,e:R(2)?`20${28+R(2)}-0${1+R(9)}-11`:'',m:'',c:R(10),...(R(4)?{}:{r:1+R(6)})}),
+      turn=L=>{let A=L.map(x=>({...x}));for(let k=R(4);k--;){const w=R(4);if(w===0&&A.length)A.splice(R(A.length),1);else if(w===1)A.splice(R(A.length+1),0,one(100+R(900)));else if(w===2&&A.length)A[R(A.length)].m='m'+R(9);else if(A.length)A.splice(R(A.length),0,A.splice(R(A.length),1)[0])}
+        const s=new Set();return A.filter(x=>!s.has(x.id)&&s.add(x.id))},key=L=>JSON.stringify([...L].sort((a,b)=>a.id<b.id?-1:1));let bad=0;
+      for(let t=0;t<600;t++){const b=turn([...Array(R(9))].map((_,i)=>one(i))),m=turn(b),q=turn(b),me=!!R(2),A=mixQ(b,m,q,me),B=mixList('id')(b,m,q,me);if(key(A)!==key(B)||new Set(A.map(x=>x.id)).size!==A.length)bad++;
+        qcal=turn(b);const x=one(5000);qcal.push(x);const w=qcal.filter(k=>k!==x).map(k=>k.id).join(),c=qcal.length;qcPlace(x);if(qcal.filter(k=>k!==x).map(k=>k.id).join()!==w||qcal.length!==c||!qcal.includes(x))bad++}
+      return bad})()""")
+    check('무작위 600번: 순서를 합쳐도 내용은 그대로, 새것을 끼워도 나머지 차례 그대로', n == 0, str(n))
     a.close()
 
 
@@ -1532,7 +1875,7 @@ def t_quarter_data(b, url):
     junk = [None, 'x', {'id': 'a'}, qitem(200, s='2026-3-1'), qitem(201, ' '), qitem(202, s='2026-05-01', e='2026-04-01'),
             qitem(203, '<img src=x onerror="window.__pwned=1">'), {'id': '"><img src=x onerror="window.__pwned=1">', 'n': '<b>굵게</b>', 's': '2026-07-01', 'm': '<img src=x onerror="window.__pwned=1">'}]
     got = put({'items': [], 'qcal': junk}, '#bkReplace')
-    check('이상한 값은 버리고 멀쩡한 것만', [x['s'] for x in got] == ['2026-05-01', '2026-03-02', '2026-07-01'] and got[0]['e'] == '', str(got))
+    check('이상한 값은 버리고 멀쩡한 것만', [x['s'] for x in got] == ['2026-03-02', '2026-05-01', '2026-07-01'] and got[1]['e'] == '', str(got))
     a.pg.keyboard.press('Escape')
     a.pg.keyboard.press('Escape')
     qopen(a)
@@ -1589,7 +1932,7 @@ def t_quarter_data(b, url):
     y.ev("qcal.push({id:'yb',n:'B 것',s:'2026-02-02',e:'',m:''});save()")
     x.pg.wait_for_timeout(500)
     qform(x, '창에서 적음', '2026-09-01')
-    check('창을 연 채 다른 탭이 적은 것도 저장하면 같이 보임', x.ev("[...document.querySelectorAll('.qnv')].map(n=>n.textContent).join()") == '항목 2,A 것,B 것,창에서 적음',
+    check('창을 연 채 다른 탭이 적은 것도 저장하면 같이 보임', sorted(x.ev("[...document.querySelectorAll('.qnv')].map(n=>n.textContent)")) == ['A 것', 'B 것', '창에서 적음', '항목 2'],
           x.ev("[...document.querySelectorAll('.qnv')].map(n=>n.textContent).join()"))
     check('쿼터 캘린더 여러 탭 시험 중 오류 없음', not x.errs + y.errs, '; '.join(x.errs + y.errs))
     x.close()
@@ -2827,7 +3170,7 @@ def t_bk_dates(b, url):
         check(f'{w}: 날짜가 열쇠인 칸은 없는 날을 빼고 윤년은 받음', all(sorted(v) == sorted(good) for v in got.values()), str({k: v for k, v in got.items() if sorted(v) != sorted(good)}))
         check(f'{w}: 여러 날 일정은 시작·끝 하나라도 없는 날이면 뺌', sorted(r['t'] for r in s['mrng']) == sorted([p + d for d in good for p in 'es']), str([r['t'] for r in s['mrng']]))
         q = {x['id']: x['e'] for x in s['qcal']}
-        check(f'{w}: 쿼터 캘린더는 시작이 없는 날이면 빼고, 마감만 없는 날이면 하루짜리로', [k for k in q if k[0] == 's'] == ['s' + d for d in good] and all(q['e' + d] == '' for d in bad if d[:4] != '0000') and all(q['e' + d] == d for d in good) and 'e0000-01-01' not in q, str(q))
+        check(f'{w}: 쿼터 캘린더는 시작이 없는 날이면 빼고, 마감만 없는 날이면 하루짜리로', sorted(k for k in q if k[0] == 's') == sorted('s' + d for d in good) and all(q['e' + d] == '' for d in bad if d[:4] != '0000') and all(q['e' + d] == d for d in good) and 'e0000-01-01' not in q, str(q))
         r = {x['sid']: x for x in s['series']}
         n = {k: len([i for i in s['items'] if i.get('sid') == k]) for k in ('ok', 'from', 'until')}
         check(f'{w}: 반복은 시작이나 끝이 없는 날이면 규칙을 빼서 끝없이 생기지 않음', list(r) == ['ok'] and r['ok']['skip'] == ['2026-11-20'] and n == {'ok': 1, 'from': 0, 'until': 0}, f'{list(r)} {n}')
@@ -4657,7 +5000,7 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
-                  t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
+                  t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_order, t_quarter_order_new, t_quarter_order_undo, t_quarter_order_tabs, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
                   t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_week_cols, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays, t_clock]:
             try:
                 t(b, url)
