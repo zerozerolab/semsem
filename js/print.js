@@ -218,7 +218,7 @@ function rcLines(vv, fm = 'rc') {
     }
     if (memos[ymd(st)]) memoL(memos[ymd(st)]);
   } else if (rcPlan) {
-    /* 한달 첫 쪽 영수증: 적어 둔 중요 일정. 목록(날짜순) 또는 달력(화면과 같은 모양). 합계 없음 */
+    /* 한달 첫 쪽 영수증: 달력 화면에 나오는 일정 전부. 목록(날짜순) 또는 달력(화면과 같은 모양). 합계 없음 */
     const y = d.getFullYear(),
       m = d.getMonth(),
       pre = `${y}-${p2(m + 1)}-`,
@@ -226,11 +226,13 @@ function rcLines(vv, fm = 'rc') {
       ms = pre + '01',
       me = pre + p2(nd);
     head(D_.ym(y, m));
-    const one = Object.entries(mevs)
-        .filter(([k]) => k.startsWith(pre))
-        .flatMap(([k, a]) => a.map(t => ({ s: k, e: k, t }))),
+    /* 하루짜리: 한달에 바로 적은 것, 그다음 하루·주간 일정 중 "한달에 표시"를 켠 것(시각 순서). 화면(renderMonth)과 같은 것을 같은 순서로 */
+    const dayT = k => [...(mevs[k] || []), ...moIts(k).map(i => i.title + mImp(i))],
+      one = [...Array(nd)].flatMap((_, i) => dayT(pre + p2(i + 1)).map(t => ({ s: pre + p2(i + 1), e: pre + p2(i + 1), t }))),
       rg = mrng.filter(r => r.s <= me && r.e >= ms),
-      all = [...one, ...rg].sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : (a.e === a.s) - (b.e === b.s)));
+      /* 같은 날 시작하면 긴 것부터, 하루짜리는 그 뒤에(화면과 같은 순서) */
+      byDay = (a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : b.e.localeCompare(a.e)),
+      all = [...rg, ...one].sort(byDay);
     if (!all.length) push({ k: 't', l: _t('적어 둔 일정 없음'), c: 1, sm: 1 });
     else if (mPlanForm === 'cal') {
       const lead = (new Date(y, m, 1).getDay() + 6) % 7,
@@ -242,10 +244,13 @@ function rcLines(vv, fm = 'rc') {
         });
         const ws = days.find(Boolean),
           we = days.filter(Boolean).pop(),
+          wk = i => ymd(new Date(y, m, w * 7 - lead + 1 + i)),
+          /* 화면처럼 앞뒤 주로 이어지는 긴 일정을 위 줄에 */
+          thru = r => +(r.s < wk(0) || r.e > wk(6)),
           lanes = [];
         const rs = rg
           .filter(r => r.s <= we && r.e >= ws)
-          .sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : b.e.localeCompare(a.e)))
+          .sort((a, b) => thru(b) - thru(a) || byDay(a, b))
           .map(r => {
             const o = { a: days.indexOf(r.s < ws ? ws : r.s), b: days.indexOf(r.e > we ? we : r.e), t: r.t, cl: r.s < ws, cr: r.e > we, un: r.s < ws && !(w === 0 && r.s < ms) /* 이름은 처음 나온 주에만 */ };
             let l = 0;
@@ -254,7 +259,7 @@ function rcLines(vv, fm = 'rc') {
             o.l = l;
             return o;
           });
-        weeks.push({ days, rs, nl: lanes.length, per: days.map(k => (k ? mevs[k] || [] : [])) });
+        weeks.push({ days, rs, nl: lanes.length, per: days.map(k => (k ? dayT(k) : [])) });
       }
       push({ k: 'pcal', weeks });
     } else all.forEach(o => push({ k: 'ev', tm: md(o.s), l: o.t, r: o.e > o.s ? '~' + md(o.e) : '', dt: 1 }));
@@ -800,7 +805,8 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     x.font = fnt(w, z);
     const seg = [];
     let line = '';
-    for (const ch of [...t]) {
+    /* 이름 끝의 중요 표시(붙는 빈칸 뒤)는 앞 글자와 한 덩어리로: 표시만 다음 줄로 가지 않게 */
+    for (const ch of t.match(/[^]\u00a0[^]$|[^]/gu) || []) {
       if (x.measureText(line + ch).width > max && line) {
         seg.push(line);
         line = ch;

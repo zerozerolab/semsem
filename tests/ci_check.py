@@ -2538,10 +2538,11 @@ def t_receipt_align(b, url):
       return R}"""
     st = {'mevs': {'2026-11-03': ['치과'], '2026-11-05': ['둘째 줄'], '2026-11-07': ['영화 보기', '동네 도서관 큰 책장 정리'], '2026-11-13': ['병원'], '2026-11-24': ['가나다라마바사아자차카'], '2026-11-23': ['가', '나', '다', '라']},
           'mrng': [{'s': '2026-11-04', 'e': '2026-11-06', 't': '집 정리'}, {'s': '2026-11-09', 'e': '2026-11-12', 't': '바다 여행'}, {'s': '2026-11-10', 'e': '2026-11-17', 't': '방 꾸미기'}, {'s': '2026-11-21', 'e': '2026-11-22', 't': '아주 긴 이름의 이틀짜리 주말 일정'}, {'s': '2026-11-23', 'e': '2026-11-24', 't': '이틀 종일 걸리는 큰 이사와 청소'}, {'s': '2026-11-25', 'e': '2026-12-02', 't': '전시'}]}
+    st['items'] = [item(i, d, 'ev', 600 + i, 660 + i, t, mo=True, star=True) for i, (d, t) in enumerate([('2026-11-19', '이른 약속'), ('2026-11-19', '가나다라마바사아자차카타파하'), ('2026-11-19', '동네 도서관 큰 책장 정리하기'), ('2026-11-11', '긴 일정 밑에 여러 줄'), ('2026-11-23', '마')])]  # "한달에 표시"를 켠 하루 일정
     a = App(b, url, st)
     a.ev('fontReady()')
     r = a.ev(js)
-    check('한달 일정 달력: 긴 일정이 없는 날은 첫 줄부터, 있는 날은 바로 밑(용지 다섯 가지)', all(abs(x[1][0] - x[1][1]) < 0.1 and 16 < x[1][0] < 17.5 and x[1][2] == x[1][0] and abs(x[1][3] - x[1][0] - 13) < 0.1 for x in r) and not a.errs, f'{r} {a.errs}')
+    check('한달 일정 달력: 긴 일정이 없는 날은 첫 줄부터, 있는 날은 바로 밑(용지 다섯 가지)', all(abs(x[1][0] - x[1][1]) < 0.1 and 16 < x[1][0] < 17.5 and all(abs(q - x[1][0] - 13) < 0.1 for q in x[1][2:]) for x in r) and not a.errs, f'{r} {a.errs}')
     check('한달 일정 달력: 이름끼리·긴 일정과 안 겹치고 테두리는 달력 선 안, 옆 이름과 틈', all(not x[2] and not x[3] and x[4] >= 0 and x[5] > 2.5 and not x[6] for x in r), str(r))
     a.close()
     # 주간 목록은 숫자의 왼쪽 끝을 할 일 이름과(영어는 요일이 넓어 숫자끼리만), 막대는 숫자의 가운데를. 한달 목록의 날짜도: 9와 10이 섞인 주, 한 자리·두 자리 월과 일이 섞인 목록
@@ -2569,6 +2570,52 @@ def t_receipt_align(b, url):
         check(f'{lang}: 주간 목록은 9와 10이 섞여도 숫자의 왼쪽 끝이{"" if lang == "en" else " 할 일 이름과"} 한 줄, 막대는 숫자의 가운데가 한 줄, 요일과 막대에 안 닿음',
               all(x[1] == x[5] == '9,10,11,12,13,14,15' and x[2] < 0.5 and x[6] < 0.5 and min(x[3], x[7]) > 1.5 and min(x[4], x[8]) > 1.5 and len(x[11]) == 7 and (lang == 'en' or max(map(abs, x[11])) < 0.5) for x in r) and not a.errs, f'{r} {a.errs}')
         check(f'{lang}: 한달 목록의 가운데 점·"~"·점선 끝이 모든 줄에서 한 줄', all(x[9] == [7, 4, 4] and x[10] < 0.01 for x in r), str(r))
+        a.close()
+
+
+# ---------- 14-4. 한달 화면에 보이는 일정은 영수증에도 모두 ----------
+def t_plan_same(b, url):
+    print('[한달 일정 영수증 = 한달 화면]')
+    # 세 종류(긴 일정, 한달에 바로 적은 것, "한달에 표시"를 켠 것)를 따로, 또 한 달에 섞어서. 반복 일정은 켠 그날만, 옆 달 것은 안 나옴
+    mo = lambda i, d, t, s=600, **kw: item(i, d, 'ev', s, s + 60, t, mo=True, **kw)
+    ONE = [mo(1, '2026-11-03', '늦은 산책', 900), mo(2, '2026-11-03', '이른 병원', 540, star=True), mo(3, '2026-11-12', '동네 도서관 큰 책장 정리하기', star=True),
+           mo(4, '2026-11-18', '가나다라마바사아자차카타파하', star=True), mo(5, '2026-11-24', '물 주기', sid='sr1'), item(6, '2026-11-25', 'ev', 600, 660, '물 주기', sid='sr1'),
+           item(7, '2026-11-26', 'ev', 600, 660, '꺼 둔 일정', star=True), mo(8, '2026-12-02', '다음 달 일정'), mo(9, '2026-10-31', '지난달 일정'), mo(10, '2026-11-30', '말일 약속')]
+    SER = [{'sid': 'sr1', 'type': 'ev', 'title': '물 주기', 'start': 600, 'end': 660, 'cat': 'c1', 'star': False, 'r': 'd', 'from': '2026-11-24', 'skip': []}]
+    MEV = {'2026-11-03': ['직접 적은 것'], '2026-11-29': ['가방 사기'], '2026-12-01': ['다음 달 것']}
+    # 긴 일정: 적은 차례와 화면 차례가 다르게. 같은 날 시작(짧은 것을 먼저 적음), 다음 주로 이어지는 것이 더 늦게 시작
+    RNG = [{'s': '2026-11-28', 'e': '2026-12-03', 't': '전시'}, {'s': '2026-11-05', 'e': '2026-11-06', 't': '짧은 정리'}, {'s': '2026-11-05', 'e': '2026-11-07', 't': '긴 정리'}, {'s': '2026-10-28', 'e': '2026-11-01', 't': '지난달부터'},
+           {'s': '2026-11-16', 'e': '2026-11-19', 't': '한 주 안'}, {'s': '2026-11-18', 'e': '2026-11-25', 't': '두 주 여행'}]
+    MANY = {'items': [mo(20 + i, '2026-11-11', f'표시 {n}', 600 + i, star=i == 1) for i, n in enumerate('가나다')], 'mevs': {'2026-11-11': ['적음 하나', '적음 둘', '적음 셋']}, 'mrng': [{'s': '2026-11-10', 'e': '2026-11-13', 't': '여행'}]}
+    js = """()=>{const imp=impC(),R=[],J=JSON.stringify,sq=s=>s.replace(/\\s/g,'');
+      /* 화면: 칸에 그려진 이름(좁은 칸에서 줄이기 전)을 그려진 차례대로. 하루짜리는 날짜, 긴 일정은 시작한 날과 함께 */
+      const wks=[...document.querySelectorAll('.mpp:not(.pg2) .mwk')].map(w=>{const ds=[...w.querySelectorAll('.mc')].map(e=>e.dataset.go||'');
+          return [...w.querySelectorAll('.mbar')].map(e=>e.dataset.mv[0]==='r'?{sp:1,s:mrng[+e.dataset.mv.slice(2)].s,t:e.dataset.t}:{s:ds[+e.dataset.c],t:e.dataset.t+(e.dataset.im||'')})}),
+        by=(a,b)=>a.s<b.s?-1:a.s>b.s?1:0,all=[...new Map(wks.flat().map(o=>[o.s+o.t,o])).values()].sort(by),one=all.filter(o=>!o.sp),rg=all.filter(o=>o.sp),
+        hid=[...document.querySelectorAll('.mpp:not(.pg2) .mmo')].reduce((n,e)=>n+ +e.textContent.slice(1),0);
+      /* "+n"으로 숨은 것까지: 그날 칸의 읽어 주는 이름에는 모두 있음 */
+      const said=[...document.querySelectorAll('.mpp:not(.pg2) .mc[data-go]')].filter(e=>one.some(o=>o.s===e.dataset.go)).map(e=>[e.dataset.go,e.getAttribute('aria-label')]);
+      const P0=CanvasRenderingContext2D.prototype,f=P0.fillText;
+      rcPlan=true;
+      for(const m of ['list','cal']){mPlanForm=m;const L=rcLines('month');let got,want,days;
+        if(m==='list'){const e=L.filter(o=>o.k==='ev').map(o=>[o.tm.split('.').map(q=>q.padStart(2,'0')).join('-'),o.l]);got=J(e);want=J(all.map(o=>[o.s.slice(5),o.t]));days=e}
+        else{const w=(L.find(o=>o.k==='pcal')||{weeks:[]}).weeks;days=w.flatMap(q=>q.days.flatMap((k,i)=>q.per[i].map(t=>[k.slice(5),t])));got=J([days,w.map(q=>q.rs.map(r=>r.t))]);want=J([one.map(o=>[o.s.slice(5),o.t]),wks.slice(0,w.length).map(q=>q.filter(o=>o.sp).map(o=>o.t))])}
+        /* 숨은 것이 있으면 읽어 주는 이름과 견줌: 그날 이름이 같은 차례로 이어져 있음 */
+        const same=hid?said.every(([k,a])=>a.includes(days.filter(o=>o[0]===k.slice(5)&&!rg.some(r=>r.t===o[1])).map(o=>o[1]).join(', '))):got===want;
+        /* 종이에 실제로 찍힌 글자: 이름이 전부 있고, 중요 표시만 따로 떨어진 줄이 없음 */
+        const lost=[];
+        for(const [pn,pp,dw] of [['53','53'],['58','58'],['80','80'],['A6','a4',46],['A5','a4',58]]){paper=pp;const W=dw?Math.round(RW58*dw/58):Math.round(240*rollMM()/48/PRINT_SCALE),sc=dw?Math.round(dw*300/25.4)/W:rollMM()*24/W;
+          const T=[];P0.fillText=function(t){T.push(t);return f.apply(this,arguments)};drawReceipt(W,sc,'month');P0.fillText=f;
+          const txt=sq(T.join(''));[...days.map(q=>q[1]),...rg.map(o=>o.t)].forEach(t=>txt.includes(sq(t))||lost.push(pn+' '+t));T.forEach(t=>sq(t)===imp&&lost.push(pn+' 표시만'))}
+        R.push([m,same,days.length,lost,same?'':got+' / '+want])}
+      rcPlan=false;return [one.length,rg.length,hid,R]}"""
+    for nm, st, n, rows in (('한달에 표시한 것만', {'items': ONE, 'series': SER}, [6, 0, 0], [6, 6]), ('바로 적은 것만', {'mevs': MEV}, [2, 0, 0], [2, 2]), ('긴 일정만', {'mrng': RNG}, [0, 6, 0], [6, 0]),
+                            ('셋이 섞임', {'items': ONE, 'series': SER, 'mevs': MEV, 'mrng': RNG}, [8, 6, 0], [14, 8]), ('칸이 모자라 "+n"으로 숨은 날', MANY, [2, 1, 4], [7, 6])):
+        a = App(b, url, st, before="try{localStorage.setItem('semsem.view','month')}catch(e){}")
+        a.ev('fontReady()')
+        a.ev("sel='2026-11-15';render()")
+        r = a.ev(js)
+        check(f'{nm}: 화면의 일정이 목록·달력 영수증에 같은 순서로 모두(용지 다섯 가지)', r[:3] == n and [x[2] for x in r[3]] == rows and all(x[1] and not x[3] for x in r[3]) and not a.errs, f'{r} {a.errs}')
         a.close()
 
 
@@ -4525,7 +4572,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays, t_clock]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays, t_clock]:
             try:
                 t(b, url)
             except Exception as e:
