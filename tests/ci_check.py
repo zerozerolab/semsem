@@ -4689,6 +4689,29 @@ def t_week_icon(b, url):
     check('한·영·일: 접힘은 아래, 펼침은 위 꺾쇠. 이름표 그대로, 영수증과 크기·높이가 같고 누르는 자리 44px', not bad, '; '.join(bad))
 
 
+def t_week_line(b, url):
+    print('[상단: 화살표와 날짜 줄의 높이]')
+    bad = []
+    for lang in ('ko', 'en', 'ja'):
+        for w in (320, 393, 820):
+            ctx = b.new_context(viewport={'width': w, 'height': 800}, locale='ko-KR', timezone_id='Asia/Seoul')
+            a = App(b, url, ctx=ctx, before=f"try{{localStorage.setItem('semsem.lang','{lang}')}}catch(e){{}}")
+            for v in ('day', 'clock', 'week', 'month'):
+                a.pg.click(f'[data-v={v}]')
+                a.pg.wait_for_timeout(100)
+                r = a.ev("""(()=>{const R=e=>e.getBoundingClientRect(),m=e=>(R(e).top+R(e).bottom)/2,A=['prev','next'].map(i=>m($(i).querySelector('svg'))),
+                  h=document.querySelector('.hd'),c=[...document.querySelectorAll($('week').hidden?'#wkn button':'#week .day b')];
+                  return{n:c.length,d:Math.max(...c.flatMap(e=>A.map(y=>Math.abs(y-m(e))))),b:R(h).bottom-1-Math.max(...c.map(e=>R(e).bottom))}})()""")
+                if v in ('day', 'clock'):
+                    ok = r['n'] == 7 and r['d'] <= .5 and abs(r['b'] - 10.5) <= .5
+                else:
+                    ok = r['n'] == 2 and r['d'] <= .5
+                if not ok:
+                    bad.append(f'{lang} {w} {v} {r}')
+            a.close()
+    check('한·영·일, 폭 세 가지: 화살표 가운데가 날짜 숫자(주간·한달은 글자) 가운데, 날짜 동그라미에서 아래 선까지 10.5', not bad, '; '.join(bad))
+
+
 def t_field_ring(b, url):
     print('[적는 칸의 검은 테두리]')
     ctx = b.new_context(viewport={'width': 393, 'height': 793}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
@@ -5534,7 +5557,7 @@ def main():
     chrome = os.environ.get('CHROME') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None)
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
-        for t in [t_empty, t_many, t_midnight, t_ampm, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
+        for t in [t_empty, t_many, t_midnight, t_ampm, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip, t_week_line,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_order, t_quarter_order_new, t_quarter_order_undo, t_quarter_order_tabs, t_quarter_order_merge, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
                   t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_a4_days, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_week_cols, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_stamp, t_stamp_receipt, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_repeat_pop, t_weekdays, t_clock, t_clock_list]:
             k += 1

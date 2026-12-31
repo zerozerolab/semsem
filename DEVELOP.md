@@ -110,7 +110,7 @@ python3 tests/golden.py . --check /tmp/before.json
 
 ## 올리기
 
-1. 버전 숫자를 하나 올림. `sw.js`의 `CACHE`와 `index.html`의 `?v=` 열두 곳이 늘 같은 숫자여야 함: `sed -i 's/semsem-v63/semsem-v64/; s/?v=63/?v=64/' sw.js index.html`. 안 올리면 쓰던 기기에서 새 파일과 옛 파일이 섞여 화면이 깨질 수 있음(깃허브 페이지의 파일은 브라우저가 10분 동안 들고 있음).
+1. 버전 숫자를 하나 올림. `sw.js`의 `CACHE`와 `index.html`의 `?v=` 열두 곳이 늘 같은 숫자여야 함: `sed -i 's/semsem-v64/semsem-v65/; s/?v=64/?v=65/' sw.js index.html`. 안 올리면 쓰던 기기에서 새 파일과 옛 파일이 섞여 화면이 깨질 수 있음(깃허브 페이지의 파일은 브라우저가 10분 동안 들고 있음).
 2. 앱 파일을 더하거나 뺐으면 `sw.js`의 `FILES`와 `index.html`도 고침.
 3. 동작을 바꿨으면 FEATURES.md도 고침.
 4. 시험을 모두 통과하면 `main`에 올림. 다음에 앱을 열 때 새 버전이 됨.

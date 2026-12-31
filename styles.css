@@ -138,6 +138,11 @@ input:focus-visible {
   display: grid;
   place-items: center;
 }
+/* 하루·시계: 화살표 가운데 = 날짜 동그라미 가운데. 위 여백 1 + 요일 글자 줄 16.5 + 틈 1 + 동그라미 반 14 = 32.5, 화살표 칸 반 22를 뺀 자리 */
+.wkr:has(> .week:not([hidden])) > .nb.ar {
+  align-self: start;
+  margin-top: 10.5px;
+}
 .wkn {
   display: flex;
   justify-content: space-between;
@@ -180,7 +185,7 @@ input:focus-visible {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 0;
-  padding-bottom: 4px;
+  padding: 1px 0 1.5px; /* 탭에서 요일 글자까지 12.5, 동그라미에서 아래 선까지 10.5 */
 }
 .day {
   display: flex;
