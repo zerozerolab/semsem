@@ -35,7 +35,8 @@ function rcLines(vv, fm = 'rc') {
     push({ k: 'hr', c: '-' });
     push({ k: 'mm', l: _t('메모'), t });
   };
-  const v = vv || (rcYear ? 'year' : view);
+  const v = vv || (rcFc ? 'fc' : rcYear ? 'year' : view);
+  if (v === 'fc') return [{ k: 'fc', ls: _t(fcPick()).split('\n'), hi: FC_HI }]; /* 새해 첫날 포춘쿠키(fortune.js): 고리 선과 문구, 새해 인사뿐 */
   if (v === 'year') {
     /* 한 해(쿼터 캘린더) 목록: 시작한 날 순서로 날짜·이름·~마감, 반복은 다음 날짜들, 메모는 이름 밑. 그림은 yearH */
     const all = qcList(),
@@ -769,6 +770,7 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     CW = Math.min(26, (W - P * 2) / 7) /* 한달 달력 한 줄 높이 */,
     SL = 18,
     SZ = 12 /* 한달 기록 목록의 줄 사이와 글씨 */,
+    FK = W / 424 /* 포춘쿠키: 어느 용지에서나 종이 폭에 비례 */,
     DH = 0.707 /* 숫자의 높이(글자 크기의 비율, BIG_D와 같음) */,
     BN_Z = SZ + (SL * 2) / DH /* 큰 숫자의 글자 크기: 위는 목록 첫 줄 숫자의 위, 밑은 셋째 줄 숫자의 밑 */;
   const calLead = o => (new Date(o.y, o.m, 1).getDay() + 6) % 7,
@@ -799,7 +801,8 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     rtr: () => LF,
     g: o => o.h * 0.8,
     stp: () => 64,
-    pcal: o => o.h
+    pcal: o => o.h,
+    fc: o => FK * (189.3 + 36 * (o.ls.length - 1)) - P * 2
   };
   /* 긴 글자는 자르지 않고 다음 줄로 */
   const split = (t, max, w, z) => {
@@ -1430,6 +1433,20 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
         yy += wk.h;
       });
     }
+    else if (o.k === 'fc') {
+      /* 고리 선과 글자는 보이는 부분의 가운데를 종이 가운데에. 종이 위에서 선까지와 새해 인사에서 종이 밑까지(36)를 같게 */
+      const q = FK * 0.2607;
+      x.save();
+      x.translate(W / 2, FK * 53.9);
+      x.scale(q, q);
+      x.translate(0, -41.5);
+      x.lineWidth = 18.69;
+      x.lineCap = x.lineJoin = 'round';
+      x.stroke(new Path2D(FC_LINE));
+      x.restore();
+      o.ls.forEach((l, i) => mid0(l, W / 2, FK * (108.3 + 36 * i), 700, FK * 26));
+      mid0(o.hi, W / 2, FK * (108.3 + 36 * o.ls.length), 500, FK * 20);
+    }
     else if (o.k === 'stp') {
       x.save();
       x.translate(W / 2, cy);
@@ -1661,7 +1678,7 @@ const oriNote = () => {
   if (isSheet()) o.textContent = _t(a4Orient === 'portrait' ? '세로로 인쇄' : '가로로 인쇄');
 };
 function showReceipt() {
-  const dayish = view === 'day' || view === 'clock',
+  const dayish = !rcFc && (view === 'day' || view === 'clock'),
     fm = dayish ? printForm : 'rc',
     a4 = isSheet(),
     multi = dayish && a4,
@@ -1685,7 +1702,7 @@ function showReceipt() {
   pr('rwk', 'w', wkMode);
   pr('rsz', 'z', paper);
   pr('rdi', 'd', diary);
-  $('rcT').textContent = _t(fm === 'flow' ? '타임라인' : fm === 'review' ? '한 일 정리' : '영수증');
+  $('rcT').textContent = _t(rcFc ? '포춘쿠키' : fm === 'flow' ? '타임라인' : fm === 'review' ? '한 일 정리' : '영수증');
   const days = ds.length > 1 ? _t('{0}일 · ', ds.length) : '';
   const wide = rcYear && yrForm === 'pic';
   $('rcw').innerHTML = ''; /* 그리다 멈추면(메모리 부족 등) 앞의 그림이 인쇄·저장되지 않게 먼저 비움 */
@@ -1734,8 +1751,9 @@ function showReceipt() {
     } else if (a4) {
       cvs = a4Pages(forDates(ds, draw));
       a4Orient = cvs._o;
-      $('rzHint').textContent =
-        days + _t('{0}장 · {1}cm씩 나눔 · 점선대로 오리기', cvs.length, DIARY[diary].h / 10);
+      $('rzHint').textContent = rcFc
+        ? dayHint(cvs)
+        : days + _t('{0}장 · {1}cm씩 나눔 · 점선대로 오리기', cvs.length, DIARY[diary].h / 10);
     } else {
       cvs = forDates(ds, draw);
       $('rzHint').textContent = days + _t('{0}mm 용지 폭에 맞춤', paper);
@@ -1746,7 +1764,7 @@ function showReceipt() {
   $('rcw').innerHTML = cvs
     .map(
       (c, i) =>
-        `<img src="${typeof c === 'string' ? c : c.toDataURL('image/png')}" alt="${_t('{0} 이미지 {1}', $('rcT').textContent, i + 1)}">`
+        `<img src="${typeof c === 'string' ? c : c.toDataURL('image/png')}" alt="${rcFc ? `${_t(fcPick()).replace('\n', ' ')} ${FC_HI}` : _t('{0} 이미지 {1}', $('rcT').textContent, i + 1)}">`
     )
     .join('');
   oriNote();
@@ -1867,6 +1885,11 @@ $('rsz').addEventListener('click', e => {
   setPref('daytl.rcz2', paper);
   showReceipt();
 });
+/* 영수증 창 열기 */
+const rcOpen = () => {
+  $('rcSheet').showModal();
+  fontReady().then(showReceipt);
+};
 /* 영수증은 캔버스라 글꼴이 다 받아진 뒤에 그림 */
 const fontReady = () => {
   try {
@@ -1880,12 +1903,12 @@ const fontReady = () => {
 document.addEventListener('click', e => {
   if (e.target.closest('.rcb')) {
     const rb = e.target.closest('.rcb');
+    rcFc = false;
     rcPlan = view === 'month' && rb.dataset.rk === 'plan'; /* 한달 첫 쪽 단추만 중요 일정 영수증 */
     rcYear = rb.dataset.rk === 'year';
     pickDays = [sel];
     pickMo = sel.slice(0, 8) + '01';
-    $('rcSheet').showModal();
-    fontReady().then(showReceipt);
+    rcOpen();
   }
 });
 $('rcClose').onclick = () => $('rcSheet').close();

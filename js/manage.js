@@ -340,7 +340,7 @@ const isIOS = () =>
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 /* 영수증 이미지(data URL)를 PNG 파일로. fetch(data:)는 CSP connect-src에 막히고 사용자 동작도 끊기므로 바로 변환 */
 const rcSrc = (im, i) => rcPrn[i] || im.src /* 눕힌 그림은 종이에 맞게 돌린 것을 내보냄 */,
-  rcName = (imgs, i) => `semsem-${rcYear ? qcY : sel}${imgs.length > 1 ? '-' + (i + 1) : ''}.png`;
+  rcName = (imgs, i) => `semsem-${rcFc ? 'fortune-2027' : rcYear ? qcY : sel}${imgs.length > 1 ? '-' + (i + 1) : ''}.png`;
 const rcFiles = imgs =>
   imgs.map((im, i) => {
     const b = atob(rcSrc(im, i).split(',')[1]),
@@ -389,7 +389,8 @@ $('rcPrint').onclick = async () => {
       iw = rollMM(),
       ims = [...document.querySelectorAll('#rcw img')],
       h = Math.max(...ims.map((q, i) => (rcPrn[i] ? q.naturalWidth / q.naturalHeight : q.naturalHeight / q.naturalWidth))) * iw;
-    ps.textContent = `@page{size:${pw}mm ${Math.ceil(h) + 2}mm;margin:0}@media print{#prt.roll img{width:${iw}mm;height:auto;max-width:none;margin:0 auto;break-after:page}}`;
+    /* 포춘쿠키는 폭보다 짧은 종이라, 프린터가 가로 종이로 보고 돌려 찍지 않게 세로를 폭보다 1mm 길게 */
+    ps.textContent = `@page{size:${pw}mm ${Math.max(Math.ceil(h) + 2, rcFc ? pw + 1 : 0)}mm;margin:0}@media print{#prt.roll img{width:${iw}mm;height:auto;max-width:none;margin:0 auto;break-after:page}}`;
   }
   try {
     window.print();

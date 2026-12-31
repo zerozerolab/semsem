@@ -21,6 +21,7 @@
 | `js/quarter.js` | 쿼터 캘린더 창(한달 큰 제목을 누르면 뜸) |
 | `js/edit.js` | 일정·할 일 적고 고치는 창, 하루 화면 끌어서 옮기기, 분류 편집, 모두 지우기 |
 | `js/print.js` | 영수증: 내용(`rcLines`) → 그리기(`drawReceipt`, 영수증 시계는 `drawClockC`), 눕힌 한 해 그림(`yearH`), A4 배치(`packA4`·`a4Pages`·하루 한 줄 `a4Days`), 영수증 창(`showReceipt`) |
+| `js/fortune.js` | 2027년 1월 1일 하루(`FC_DAY`)만 나오는 포춘쿠키: 단추(`fcBtn`), 문구 고르기(`fcPick`), 과자 창(`fcMake`·`fcOpen`·`fcBreak`), 소리(`fcCrunch`). 종이는 `js/print.js`가 그림 |
 | `js/manage.js` | 관리 창, 백업, 처음 안내, 인쇄·이미지 저장, 쉬는 날 도장, 수면 창 |
 | `js/ics.js` · `js/calin.js` | 캘린더로 보내기(.ics) · 캘린더에서 가져오기 |
 | `js/main.js` | 처음 그리기, 1분마다 새로 고침, 오프라인 캐시 등록 |
@@ -86,7 +87,7 @@
 
 `daytl.slp` — 수면 시간 `{ mode: 'fold'|'off', bed, wake, days: { 날짜: { bed, wake } } }`
 
-작은 설정(없으면 기본값): `semsem.lang` 언어 · `semsem.imp` 중요 표시 모양 · `semsem.view` 보던 화면 · `semsem.intro` 처음 안내 봄 · `semsem.sc` 단축어 받음 · `semsem.qo` 쿼터 캘린더 선을 날짜순으로 한 번 맞춤 · `daytl.wev` 주간 일정 펴기 · 영수증: `daytl.rcz2` 용지, `daytl.rdi` 다이어리 크기, `daytl.rcf` 하루 모양, `daytl.rwk` 주간 모양, `daytl.rmp` 한달 일정 모양, `daytl.ryf` 한 해 모양. 옛 `daytl.rdn`(며칠치)은 지금 안 읽음(남아 있어도 그대로 둠).
+작은 설정(없으면 기본값): `semsem.lang` 언어 · `semsem.imp` 중요 표시 모양 · `semsem.view` 보던 화면 · `semsem.intro` 처음 안내 봄 · `semsem.sc` 단축어 받음 · `semsem.qo` 쿼터 캘린더 선을 날짜순으로 한 번 맞춤 · `semsem.fc` 새해 첫날 포춘쿠키에서 나온 문구(목록에서 몇 번째인지, 백업에는 안 들어감) · `daytl.wev` 주간 일정 펴기 · 영수증: `daytl.rcz2` 용지, `daytl.rdi` 다이어리 크기, `daytl.rcf` 하루 모양, `daytl.rwk` 주간 모양, `daytl.rmp` 한달 일정 모양, `daytl.ryf` 한 해 모양. 옛 `daytl.rdn`(며칠치)은 지금 안 읽음(남아 있어도 그대로 둠).
 
 백업 파일은 위 기록에 `app: 'daytl'`, `v: 1`, `qo: 1`, `exported`, `slp`를 더한 JSON. 옛 백업도 계속 읽혀야 함.
 
@@ -110,7 +111,7 @@ python3 tests/golden.py . --check /tmp/before.json
 
 ## 올리기
 
-1. 버전 숫자를 하나 올림. `sw.js`의 `CACHE`와 `index.html`의 `?v=` 열두 곳이 늘 같은 숫자여야 함: `sed -i 's/semsem-v64/semsem-v65/; s/?v=64/?v=65/' sw.js index.html`. 안 올리면 쓰던 기기에서 새 파일과 옛 파일이 섞여 화면이 깨질 수 있음(깃허브 페이지의 파일은 브라우저가 10분 동안 들고 있음).
+1. 버전 숫자를 하나 올림. `sw.js`의 `CACHE`와 `index.html`의 `?v=` 열세 곳이 늘 같은 숫자여야 함: `sed -i 's/semsem-v64/semsem-v65/; s/?v=64/?v=65/' sw.js index.html`. 안 올리면 쓰던 기기에서 새 파일과 옛 파일이 섞여 화면이 깨질 수 있음(깃허브 페이지의 파일은 브라우저가 10분 동안 들고 있음).
 2. 앱 파일을 더하거나 뺐으면 `sw.js`의 `FILES`와 `index.html`도 고침.
 3. 동작을 바꿨으면 FEATURES.md도 고침.
 4. 시험을 모두 통과하면 `main`에 올림. 다음에 앱을 열 때 새 버전이 됨.

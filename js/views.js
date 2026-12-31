@@ -23,9 +23,9 @@ const STB = on =>
 function sumBar(parts, act = '', rcb = true) {
   return `<div class="sbar"><span class="sv">${parts.map(([k, v, a]) => `<span>${k ? k + ' ' : ''}<strong${a ? ` role="img" aria-label="${a} ${v}"` : ''}>${v}</strong></span>`).join('')}</span><span class="sact">${act}${rcb ? RCB() : ''}</span></div>`;
 }
-/* 하루 윗줄: 이날 짧은 메모 + 영수증. 상자·선 없이 시간표 세로선 위 클립만, 글자는 일정 이름 줄에 맞춤 */
+/* 하루 윗줄: 이날 짧은 메모 + 영수증(새해 첫날에는 그 왼쪽에 포춘쿠키, fortune.js). 상자·선 없이 시간표 세로선 위 클립만, 글자는 일정 이름 줄에 맞춤 */
 const memoBar = () =>
-  `<div class="sbar"><label class="dmw"><svg class="clip" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.2 3.6v4.8a2.2 2.2 0 0 1-4.4 0V3.2a1.4 1.4 0 0 1 2.8 0v5a.6.6 0 0 1-1.2 0V4" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg><input class="dmemo" id="dmemo" maxlength="40" aria-label="${_t('이날 메모')}" autocomplete="off" enterkeyhint="done" value="${esc(dmemos[sel] || '')}"></label><span class="sact">${RCB()}</span></div>`;
+  `<div class="sbar"><label class="dmw"><svg class="clip" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.2 3.6v4.8a2.2 2.2 0 0 1-4.4 0V3.2a1.4 1.4 0 0 1 2.8 0v5a.6.6 0 0 1-1.2 0V4" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg><input class="dmemo" id="dmemo" maxlength="40" aria-label="${_t('이날 메모')}" autocomplete="off" enterkeyhint="done" value="${esc(dmemos[sel] || '')}"></label><span class="sact">${fcBtn()}${RCB()}</span></div>`;
 const STAMP = (cls = '') =>
   `<span class="stamp ${cls}" aria-label="${_t('쉬는 날')}"><i>DAY<br>OFF</i></span>`;
 function renderSum() {

@@ -5,6 +5,7 @@ setInterval(() => {
   /* 한달 그날 창이 열려 있으면 닫은 뒤에(다른 탭 것과 합치면서 줄 번호가 바뀔 수 있어서) */
   if (t !== T && !$('mevSheet')?.open) {
     T = t;
+    fcEnd();
     if (genSeries()) save();
     render();
     return;

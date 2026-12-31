@@ -2519,6 +2519,259 @@ def t_paper(b, url):
         a.close()
 
 
+# ---------- 14-2-0. 새해 첫날 포춘쿠키 ----------
+def t_fortune(b, url):
+    print('[새해 첫날 포춘쿠키: 2027년 1월 1일 하루만]')
+    fast = "{const si=setInterval;window.setInterval=(f,t)=>si(f,t===20000?150:t)}"  # 20초마다 보는 날짜 바뀜을 빨리
+    at = lambda a, t: a.pg.clock.set_fixed_time(t + '+09:00')
+    n = "document.querySelectorAll('.fcb').length"
+    WAIT = 1050  # 누르고 문구가 다 나올 때까지
+    fc = "localStorage.getItem('semsem.fc')"
+
+    # 다른 날에는 흔적도 없음
+    a = App(b, url, {'items': [item(1)]}, before=fast)
+    a.views()
+    a.pg.click('[data-v=day]')
+    r = [a.ev(n), a.ev(fc), a.ev("document.querySelector('#dsum .sact').children.length")]
+    for d in ('2026-12-31T23:59:50', '2027-01-02T00:00:10', '2027-02-01T09:00:00', '2027-11-01T09:00:00', '2028-01-01T00:00:10', '2029-01-01T09:00:00', '2026-01-01T09:00:00'):
+        at(a, d)
+        a.pg.wait_for_timeout(400)
+        a.ev("$('today')?.click();sel=T;render()")
+        r.append(a.ev(n))
+    check('2027년 1월 1일이 아니면 단추도 저장한 것도 없음(12/31 밤, 1/2 0시, 2/1, 11/1, 2028·2029·2026년 1/1)', r == [0, None, 1] + [0] * 7 and a.ev(fc) is None, str(r))
+    a.close()
+
+    # 켜 둔 채 12/31 → 1/1 → 1/2
+    a = App(b, url, {'items': [item(1, '2027-01-01')]}, before=fast + "try{localStorage.getItem('daytl.rcz2')||localStorage.setItem('daytl.rcz2','53')}catch(e){}")
+    at(a, '2026-12-31T23:59:59')
+    a.pg.wait_for_timeout(400)
+    a.ev("sel=T;render()")
+    r = [a.ev(n)]
+    at(a, '2027-01-01T00:00:00')
+    a.pg.wait_for_timeout(400)
+    r.append(a.ev(n))  # 아직 12/31을 보고 있음
+    a.ev("sel=T;render()")
+    r.append(a.ev(n))
+    for v in ('clock', 'week', 'month'):
+        a.pg.click(f'[data-v={v}]')
+        a.pg.wait_for_timeout(100)
+        r.append(a.ev("[...document.querySelectorAll('section:not([hidden]) .fcb')].length"))
+    a.pg.click('[data-v=day]')
+    a.ev("sel='2027-01-02';render()")
+    r.append(a.ev(n))
+    a.ev("sel=T;render()")
+    check('켜 둔 채 1월 1일이 되면 오늘의 하루 화면에만 나옴(12/31·1/2를 볼 때, 시계·주간·한달에는 없음)', r == [0, 0, 1, 0, 0, 0, 0], str(r))
+    before = a.ev(f"localStorage.getItem('{KEY}')")
+    def crack(a):
+        a.pg.click('.fcb')
+        a.pg.wait_for_timeout(100)
+        a.pg.click('#fcCk', position={'x': 60, 'y': 60})
+        a.pg.wait_for_timeout(WAIT)
+
+    def paper(a):
+        crack(a)
+        a.pg.click('#fcPrint')
+        a.pg.wait_for_timeout(300)
+
+    a.pg.click('.fcb')
+    a.pg.wait_for_timeout(300)
+    look = "[$('fcSheet').open,$('fcSay').textContent+'|'+$('fcHi').textContent,getComputedStyle($('fcPrint')).visibility,$('fcCk').getAttribute('aria-label'),+getComputedStyle(document.querySelector('.fcs .w')).opacity,+getComputedStyle(document.querySelector('.fcs .l')).opacity]"
+    st = a.ev(look)
+    got = [a.ev(fc)]
+    a.pg.dblclick('#fcCk', position={'x': 60, 'y': 60})
+    a.pg.wait_for_timeout(WAIT)
+    s2 = a.ev(look)
+    say0 = s2[1].split('|')[0]
+    check('버튼을 누르면 온 고리 선만(문구는 아직 안 정함), 그것을 누르면 둘로 깨지고 문구와 인쇄하기가 나옴. 빠르게 두 번 눌러도 안 닫힘',
+          st == [True, '|', 'hidden', '포춘쿠키', 1, 0] and got == [None] and s2 == [True, say0 + '|Happy New Year!', 'visible', '닫기', 0, 1] and a.ev("FC_SAY.includes($('fcSay').textContent)") and not a.ev("$('rcSheet').open"), f'{st} {got} {s2}')
+    shut = []
+    a.pg.mouse.click(195, 420)
+    a.pg.wait_for_timeout(100)
+    shut.append(a.ev("$('fcSheet').open"))
+    a.pg.click('.fcb')
+    a.pg.mouse.click(195, 100)  # 깨기 전에 바깥
+    a.pg.wait_for_timeout(100)
+    shut.append(a.ev("$('fcSheet').open"))
+    crack(a)
+    a.pg.mouse.click(195, 100)
+    a.pg.wait_for_timeout(100)
+    shut.append(a.ev("$('fcSheet').open"))
+    for broken in (False, True):
+        if broken:
+            crack(a)
+        else:
+            a.pg.click('.fcb')
+        a.pg.keyboard.press('Escape')
+        a.pg.wait_for_timeout(100)
+        shut.append(a.ev("$('fcSheet').open"))
+    a.pg.focus('.fcb')
+    a.pg.keyboard.press('Enter')
+    a.pg.wait_for_timeout(100)
+    a.pg.keyboard.press('Enter')
+    a.pg.wait_for_timeout(WAIT)
+    key = a.ev("$('fcSay').textContent")
+    a.pg.keyboard.press('Tab')
+    a.pg.keyboard.press('Enter')
+    a.pg.wait_for_timeout(300)
+    check('안이나 바깥을 누르거나 Esc로 닫힘. 키보드로도 열고 깨고 인쇄하기까지 감', shut == [False] * 5 and key == say0 and a.ev("[$('fcSheet').open,$('rcSheet').open]") == [False, True], f'{shut} {key}')
+    a.pg.keyboard.press('Escape')
+    paper(a)
+    st = a.ev("[$('rcT').textContent,[...document.querySelectorAll('#rcSheet .rrow')].filter(x=>!x.hidden).map(x=>x.querySelector('span').textContent).join(),$('rcw').querySelectorAll('img').length,FC_SAY.map(s=>s+' Happy New Year!').includes($('rcw').querySelector('img').alt),FC_SAY.length>=20]")
+    check('인쇄하기를 누르면 용지만 고르는 창에 같은 문구의 종이 한 장', st == ['포춘쿠키', '용지', 1, True, True] and a.ev("$('rcw').querySelector('img').alt") == say0 + ' Happy New Year!', str(st))
+    say = a.ev("$('rcw').querySelector('img').alt")
+    pic = a.ev("$('rcw').querySelector('img').src")
+    with a.pg.expect_download() as dl:
+        a.pg.click('#rcSave')
+    name = dl.value.suggested_filename
+    pr = []
+    for z in ('53', '58', '80', 'a4'):
+        a.pg.click(f'#rsz [data-z="{z}"]')
+        a.pg.wait_for_timeout(200)
+        pr.append(a.ev("(()=>{window.print=()=>{};$('rcPrint').onclick();const i=$('rcw').querySelector('img');return [i.alt,i.naturalWidth,$('pgsz').textContent.match(/size:[^;]+/)[0],$('rzHint').textContent]})()"))
+    want = [[say, 1272, 'size:53mm 54mm', '53mm 용지 폭에 맞춤'], [say, 1152, 'size:58mm 59mm', '58mm 용지 폭에 맞춤'], [say, 1728, 'size:80mm 81mm', '80mm 용지 폭에 맞춤'], [say, 2480, 'size:A4 portrait', '1장 · 점선대로 오리기']]
+    check('용지 넷에서 같은 문구로 한 장씩, 저장 이름은 semsem-fortune-2027.png', pr == want and name == 'semsem-fortune-2027.png', f'{pr} {name}')
+    a.pg.click('#rsz [data-z="53"]')
+    a.pg.keyboard.press('Escape')
+
+    # 원래 영수증은 그대로, 다시 눌러도·새로 열어도 같은 문구
+    a.pg.click('#dsum .rcb')
+    a.pg.wait_for_timeout(300)
+    st = a.ev("[$('rcT').textContent,$('rfmW').hidden,$('rcw').querySelector('img').alt,JSON.stringify(rcLines()).includes('27년은'),rcName([1],0)]")
+    check('원래 영수증 창과 내용은 그대로', st == ['영수증', False, '영수증 이미지 1', False, 'semsem-2027-01-01.png'], str(st))
+    a.pg.keyboard.press('Escape')
+    again = []
+    for k in range(6):
+        if k == 3:
+            a.pg.reload()
+            a.pg.wait_for_timeout(400)
+        paper(a)
+        again.append(a.ev("$('rcw').querySelector('img').src") == pic)
+        a.pg.keyboard.press('Escape')
+    check('다시 눌러도, 새로 고쳐도 같은 문구', all(again), str(again))
+    a.open_backup()
+    with a.pg.expect_download() as d:
+        a.pg.click('#bkOut')
+    bk = open(d.value.path(), encoding='utf-8').read()
+    keys = sorted(json.loads(bk))
+    for _ in range(2):
+        a.pg.keyboard.press('Escape')
+        a.pg.wait_for_timeout(100)
+    check('기록 저장과 백업 파일의 모양은 그대로이고 문구는 거기에 안 들어감',
+          a.ev(f"localStorage.getItem('{KEY}')") == before and '27년은' not in bk and 'semsem.fc' not in bk
+          and keys == sorted('app v qo exported items inbox memos dmemos mevs mrng qcal cats series rest slp'.split()), str(keys))
+
+    # 창을 켜 둔 채 1/2: 저절로 닫히고 단추도 없음
+    crack(a)
+    at(a, '2027-01-02T00:00:00')
+    a.pg.wait_for_timeout(500)
+    st0 = a.ev("[$('fcSheet').open,document.querySelectorAll('.fcb').length]")
+    at(a, '2027-01-01T23:00:00')
+    a.pg.wait_for_timeout(400)
+    a.ev("sel=T;render()")
+    paper(a)
+    was = a.ev("$('rcSheet').open")
+    at(a, '2027-01-02T00:00:00')
+    a.pg.wait_for_timeout(500)
+    st = a.ev("[$('rcSheet').open,document.querySelectorAll('.fcb').length]")
+    a.ev("sel=T;render()")
+    check('문구 창이나 종이 창을 켜 둔 채 1월 2일이 되면 창이 닫히고 단추가 없어짐', st0 == st == [False, 0] and was and a.ev(n) == 0 and not a.errs, f'{st} {a.errs}')
+    a.close()
+
+    # 자정 직후 화면이 새로 그려지기 전(최대 20초)에도 못 뽑음
+    a = App(b, url, {'items': []})
+    at(a, '2027-01-01T23:59:59')
+    a.ev("T=ymd(new Date());sel=T;render()")
+    paper(a)
+    at(a, '2027-01-02T00:00:01')
+    a.ev("window.__p=0;window.print=()=>__p++")
+    a.pg.click('#rcPrint')
+    now = "[__p,$('rcSheet').open||$('fcSheet').open,document.querySelectorAll('.fcb').length]"
+    st = [a.ev(now)]
+    at(a, '2027-01-01T23:59:59')
+    a.ev("render()")
+    crack(a)
+    at(a, '2027-01-02T00:00:01')
+    a.pg.click('#fcPrint')
+    a.pg.wait_for_timeout(200)
+    st.append(a.ev(now))
+    at(a, '2027-01-01T23:59:59')
+    a.ev("render()")
+    at(a, '2027-01-02T00:00:01')
+    a.pg.click('.fcb')
+    a.pg.wait_for_timeout(200)
+    st.append(a.ev(now))
+    check('자정이 막 지났으면 인쇄도 새로 뽑기도 안 됨', st == [[0, False, 0]] * 3 and not a.errs, f'{st} {a.errs}')
+    a.close()
+
+    # 고르게 나오는지, 망가진 값, 저장이 막힌 브라우저
+    a = App(b, url, {'items': []})
+    r = a.ev("""(()=>{T='2027-01-01';const c={};for(let i=0;i<FC_SAY.length*300;i++){localStorage.removeItem(FC_KEY);fcMem=null;const s=fcPick();c[s]=(c[s]||0)+1}
+      const bad=['',String(FC_SAY.length),'-1','length','x','2027:3','1.5','null'].map(v=>{localStorage.setItem(FC_KEY,v);fcMem=null;const s=fcPick();return FC_SAY.includes(s)&&fcPick()===s});
+      Storage.prototype.setItem=()=>{throw 1};Storage.prototype.getItem=()=>{throw 1};fcMem=null;const s=fcPick();return [Object.keys(c).length===FC_SAY.length,Math.min(...Object.values(c))>200,bad.every(Boolean),[...Array(20)].every(()=>fcPick()===s)]})()""")
+    check('모든 문구가 고르게 나오고, 저장한 값이 망가졌거나 저장이 막혀도 문구 하나로 정해짐', r == [True, True, True, True], str(r))
+    a.close()
+
+    # 소리가 막히거나 없는 브라우저, 움직임 줄이기
+    for why, pre in (('소리 기능이 없음', 'delete window.AudioContext;delete window.webkitAudioContext;window.AudioContext=undefined'), ('소리가 막힘', "window.AudioContext=class{constructor(){throw new Error('no')}}"),
+                     ('소리를 켜는 것이 거절됨', "window.AudioContext=class{constructor(){this.state='suspended';this.sampleRate=8000}resume(){return Promise.reject(new Error('no'))}createBuffer(a,n){return {getChannelData:()=>new Float32Array(n)}}createBufferSource(){return {connect(){},start(){}}}}")):
+        a = App(b, url, {'items': []}, before=pre)
+        at(a, '2027-01-01T09:00:00')
+        a.ev("T=ymd(new Date());sel=T;render()")
+        crack(a)
+        r = a.ev("[$('fcSheet').open,FC_SAY.includes($('fcSay').textContent)]")
+        check(f'{why}: 그래도 문구는 나오고 오류가 없음', r == [True, True] and not a.errs, f'{r} {a.errs}')
+        a.close()
+    a = App(b, url, {'items': []}, before="window.__s=0;const AC=window.AudioContext;if(AC){const o=AC.prototype.createBufferSource;AC.prototype.createBufferSource=function(){window.__s++;return o.call(this)}}")
+    at(a, '2027-01-01T09:00:00')
+    a.pg.emulate_media(reduced_motion='reduce')
+    a.ev("T=ymd(new Date());sel=T;render()")
+    a.pg.click('.fcb')
+    a.pg.wait_for_timeout(100)
+    r = [a.ev("[document.getAnimations().length,__s]")]
+    a.pg.click('#fcCk', position={'x': 60, 'y': 60})
+    r.append(a.ev("[document.getAnimations().length,__s,+getComputedStyle(document.querySelector('.fct')).opacity,document.querySelectorAll('#fcL').length,document.querySelectorAll('#fcR').length]"))
+    a.pg.wait_for_timeout(WAIT)
+    a.pg.keyboard.press('Escape')
+    crack(a)
+    r.append(a.ev("[document.querySelectorAll('#fcSheet svg').length,document.querySelectorAll('#fcL').length,__s]"))
+    check('움직임 줄이기면 흔들리거나 튀지 않고 바로 나옴. 소리는 깰 때 한 번씩, 다시 열어도 그림이 겹쳐 쌓이지 않음', r == [[0, 0], [0, 1, 1, 1, 1], [1, 1, 2]] and not a.errs, f'{r} {a.errs}')
+    a.close()
+
+    # 줄맞춤: 두 단추의 그림 가운데 높이, 종이의 고리 선과 글자 가운데, 위아래 여백
+    for lang in ('ko', 'en', 'ja'):
+        a = App(b, url, {'items': []}, before=f"try{{localStorage.setItem('semsem.lang','{lang}')}}catch(e){{}}")
+        at(a, '2027-01-01T09:00:00')
+        a.ev("T=ymd(new Date());sel=T;render()")
+        r = a.ev("""(async()=>{await fontReady();const w=[],mm=(z,p)=>p*(z==='a4'?25.4/300:53/1272);let out=0;
+          for(const [z,W,sc] of [['53',276,1272/276],['80',375,1728/375],['a4',198,543/198]]){paper=z;
+            for(let i=0;i<FC_SAY.length;i++){localStorage.setItem(FC_KEY,String(i));const c=drawReceipt(W,sc,'fc'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,row=[];
+              for(let y=0;y<c.height;y++){let a=-1,b=-1;for(let x=0;x<c.width;x++)if(d[(y*c.width+x)*4]<128){if(a<0)a=x;b=x}row.push([a,b])}
+              const ys=row.map((r,y)=>r[0]<0?-1:y).filter(y=>y>=0),cut=ys.findIndex((y,j)=>j&&y-ys[j-1]>c.height*.05),
+                mid=q=>{const g=q.map(y=>row[y]);return (Math.min(...g.map(r=>r[0]))+Math.max(...g.map(r=>r[1]))+1)/2-c.width/2},
+                g=row.filter(r=>r[0]>=0),side=Math.min(...g.map(r=>r[0]),...g.map(r=>c.width-1-r[1]));
+              if(side<c.width*.03)out++;
+              const seg=[];ys.forEach((y,j)=>j&&y-ys[j-1]<3?seg[seg.length-1].push(y):seg.push([y]));if(seg.filter(s=>s.length>c.height*.03).length<3)out++;
+              w.push([Math.max(Math.abs(mm(z,mid(ys.slice(0,cut)))),...seg.filter(s=>s.length>c.height*.03).map(s=>Math.abs(mm(z,mid(s))))),Math.abs(mm(z,ys[0]-(c.height-1-ys[ys.length-1])))])}}
+          const q=s=>document.querySelector(s).getBoundingClientRect(),m=r=>r.top+r.height/2;
+          return [Math.max(...w.map(x=>x[0])),Math.max(...w.map(x=>x[1])),out,Math.abs(m(q('.fcb svg'))-m(q('#dsum .rcb svg')))]})()""")
+        check(f'{lang}: 고리 선·문구·새해 인사가 종이 가운데(0.1mm 안), 위아래 여백 차이 0.8mm 안, 글자가 종이 안, 두 단추 가운데 높이 같음', r[0] < 0.1 and r[1] < 0.8 and r[2] == 0 and r[3] < 0.1, str(r))
+        # 과자 창: 폭 320·375·393·430에서 문구가 창을 안 넘고(한국어 한 줄, 나머지 두 줄), 과자·인쇄하기와 안 겹침
+        bad = []
+        for w in (320, 375, 393, 430):
+            a.pg.set_viewport_size({'width': w, 'height': 700})
+            crack(a)
+            bad += a.ev("""(()=>{const o=[],p=$('fcSay'),was=p.textContent,q=e=>e.getBoundingClientRect(),D=q($('fcSheet')),ck=Math.max(...[...document.querySelectorAll('.fcs .h path')].map(e=>new DOMPoint(3,112).matrixTransform(e.getScreenCTM()).y));
+              const hiOff=()=>{const g=document.createRange();g.selectNodeContents($('fcHi'));const h=q(g);return g.getClientRects().length===1?Math.abs(h.left+h.width/2-D.left-D.width/2):9};if(Math.abs(D.left+D.width/2-innerWidth/2)>.6)o.push('창 가운데');
+              for(const s of FC_SAY){p.textContent=_t(s);const r=document.createRange();r.selectNodeContents(p);const L=new Set([...r.getClientRects()].filter(x=>x.width>1).map(x=>Math.round(x.top))).size,t=r.getBoundingClientRect();
+                if(L!==(LANG==='ko'?1:2)||t.left<D.left+8||t.right>D.right-8||t.top<ck||q($('fcHi')).top<t.bottom-3||q($('fcHi')).bottom>q($('fcPrint')).top+8||hiOff()>.6||Math.abs(t.left+t.width/2-D.left-D.width/2)>.6)o.push([innerWidth,_t(s),L,t.top-ck,q($('fcPrint')).top-t.bottom,t.width])}
+              p.textContent=was;return o})()""")
+            a.pg.keyboard.press('Escape')
+        check(f'{lang}: 과자 창 폭 320·375·393·430에서 문구가 모두 제 줄 수로 들어가고 과자·새해 인사·인쇄하기와 안 겹침', not bad, str(bad[:4]))
+        lab = a.ev("[document.querySelector('.fcb').getAttribute('aria-label'),FC_SAY.every(s=>LANG==='ko'||TR[s])]")
+        check(f'{lang}: 화면 읽기용 이름과 번역이 있음', lab == [{'ko': '포춘쿠키', 'en': 'Fortune cookie', 'ja': 'フォーチュンクッキー'}[lang], True], str(lab))
+        a.close()
+
+
 # ---------- 14-2-1. A4 모아 찍기(하루·시계) ----------
 def t_a4_days(b, url):
     print('[A4 모아 찍기: 달력으로 여러 날, 세로 A4에 하루 한 줄]')
@@ -5559,7 +5812,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_ampm, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip, t_week_line,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_order, t_quarter_order_new, t_quarter_order_undo, t_quarter_order_tabs, t_quarter_order_merge, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_a4_days, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_week_cols, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_stamp, t_stamp_receipt, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_repeat_pop, t_weekdays, t_clock, t_clock_list]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_fortune, t_a4_days, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_week_cols, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_stamp, t_stamp_receipt, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_repeat_pop, t_weekdays, t_clock, t_clock_list]:
             k += 1
             if k % n != i % n:
                 continue

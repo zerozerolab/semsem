@@ -2972,6 +2972,169 @@ html[lang='ja'] .calG li {
   width: 22px;
   height: 22px;
 }
+/* 새해 첫날 포춘쿠키 단추: 고리 선. 자리와 선 굵기는 영수증 버튼과 같음 */
+.fcb {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 30px;
+}
+.fcb svg {
+  width: 28.3px;
+  height: 22px;
+}
+/* 과자 창(js/fortune.js): 가운데 뜨는 흰 네모. 과자가 살짝 흔들리다가, 누르면(.on) 둘로 갈라지고 부스러기가 튀며 문구와 인쇄하기가 나옴 */
+.fcs {
+  position: fixed;
+  inset: 0;
+  width: min(320px, calc(100vw - 48px));
+  height: 290px;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--paper);
+  color: var(--ink);
+  overflow: hidden;
+}
+.fcs::backdrop {
+  background: rgb(0 0 0/0.5);
+}
+#fcCk {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  touch-action: manipulation;
+}
+#fcCk:focus-visible {
+  outline-offset: -6px;
+  border-radius: 22px;
+}
+.fcs svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 232px;
+  overflow: visible;
+}
+.fcs .a {
+  transform: translateY(28px);
+  transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.fcs .h {
+  opacity: 0;
+  transition: transform 0.5s cubic-bezier(0.15, 1.2, 0.3, 1);
+}
+.fcs .c {
+  opacity: 0;
+}
+.fcs:not(.on) .w {
+  animation: fcW 1.6s 0.5s ease-in-out infinite;
+}
+.fcs.on .w {
+  opacity: 0;
+}
+.fcs.on .h {
+  opacity: 1;
+}
+.fcs.on .a {
+  transform: translateY(-25px);
+}
+.fcs.on .l {
+  transform: translate(-20px, 0) rotate(9deg);
+}
+.fcs.on .r {
+  transform: translate(20px, 0) rotate(-9deg);
+}
+.fcs.on .c {
+  animation: fcC 0.6s cubic-bezier(0.2, 0.7, 0.4, 1) forwards;
+}
+/* 문구와 그 밑의 새해 인사. 영어·일본어는 문구가 두 줄. 깨지기 전에는 비어 있고 누르는 것은 밑의 과자가 받음 */
+.fct {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 154px;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+}
+.fcs.on .fct {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.35s 0.22s,
+    transform 0.35s 0.22s;
+}
+#fcSay {
+  margin: 0;
+  font-size: clamp(14.5px, 4.35vw, 17px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 28px;
+  white-space: pre; /* 줄은 정해 둔 자리에서만 바꿈 */
+}
+#fcHi {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 28px;
+}
+html:not([lang='ko']) .fct {
+  top: 146px;
+}
+html:not([lang='ko']) #fcSay {
+  line-height: 25px;
+}
+#fcPrint {
+  position: absolute;
+  inset: auto 0 14px;
+  width: 112px;
+  height: 44px;
+  margin: auto;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  opacity: 0;
+  visibility: hidden;
+}
+.fcs.on #fcPrint {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.35s 0.5s,
+    visibility 0s 0.5s;
+}
+@keyframes fcW {
+  0%,
+  24%,
+  100% {
+    transform: rotate(0);
+  }
+  6%,
+  18% {
+    transform: rotate(-2.5deg);
+  }
+  12% {
+    transform: rotate(2.5deg);
+  }
+}
+@keyframes fcC {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), var(--y));
+  }
+}
 /* 시계 윗줄: 영수증 그림만 있어서 줄을 따로 두지 않고 원 오른쪽 위 빈 모서리에 얹음 */
 #vClock {
   position: relative;
