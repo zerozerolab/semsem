@@ -3,7 +3,7 @@
 // 앱 파일을 고쳐 올릴 때마다 CACHE 숫자를 하나 올림. 새 숫자를 본 기기는 파일을 새로 받아 두고 옛 캐시를 지움.
 // 파일을 더하거나 빼면 FILES도 같이 고침(빠지면 오프라인에서 안 열림. tests/ci_check.py가 확인).
 // 같은 주소를 쓰는 다른 앱의 캐시는 건드리지 않음: semsem- 으로 시작하는 캐시만 정리.
-var CACHE = 'semsem-v63';
+var CACHE = 'semsem-v64';
 var FILES = ['./', 'index.html', 'styles.css',
   'js/i18n.js', 'js/core.js', 'js/views.js', 'js/datepick.js', 'js/quarter.js', 'js/edit.js', 'js/print.js', 'js/manage.js', 'js/ics.js', 'js/calin.js', 'js/main.js', 'manifest.webmanifest', 'semsem-calendar.shortcut',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/maskable-512.png', 'icons/favicon-32.png',

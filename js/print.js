@@ -3,8 +3,8 @@
    파일 지도·저장 모양·시험하는 법은 DEVELOP.md */
 /* 영수증: 지금 보는 화면(하루/주간/한달)을 영수증 이미지로 */
 /* 공통 틀: 어느 영수증이든 머리(날짜 한 줄 · 실선) → 본문 → 메모(점선 아래) → 합계(완료율 숫자, 이름 없음) → 끝 여백.
-   막대와 개수 줄은 하루·시계·주간에만, 한달 기록·타임라인·한 일 정리는 완료율 숫자 한 줄만.
-   실선은 머리·본문·합계 사이와 구역 이름(오전·오후·저녁) 옆, 본문 안을 나누는 선은 점선. 한 것은 어디서나 네모 체크. 이름은 자르지 않고 줄을 바꿈 */
+   막대와 개수 줄은 하루·시계·주간에만, 타임라인·한 일 정리는 완료율 숫자 한 줄만. 한달 기록은 완료율 대신 도장 화면과 같은 큰 숫자와 목록.
+   실선은 머리·본문·합계 사이와 구역 이름(오전·오후·저녁) 옆, 본문 안을 나누는 선은 점선. 한 것은 어디서나 네모 체크. 이름은 자르지 않고 줄을 바꿈(한달 기록의 목록만 화면처럼 한 줄에 …) */
 function rcLines(vv, fm = 'rc') {
   /* 줄 종류: t 글자 / sec 구역 머리 / ev 일정(시각 칸) / td 체크 / fl 타임라인 점 / pb 막대 / nl 이름 이어 쓰기 / dl 요일과 이름
      mm 메모 / cnt 개수 한 줄 / hr 구분선 / g 여백. fm: 하루의 모양(rc 영수증 · flow 타임라인 · review 한 일 정리) */
@@ -264,23 +264,19 @@ function rcLines(vv, fm = 'rc') {
       push({ k: 'pcal', weeks });
     } else all.forEach(o => push({ k: 'ev', tm: md(o.s), l: o.t, r: o.e > o.s ? '~' + md(o.e) : '', dt: 1 }));
   } else {
-    /* 한달: 달력 한 장(다 한 날만 검정 원, 화면과 같은 날. 화면은 회색) + 합계. 범례 없음 */
+    /* 한달 기록: 도장 화면에 보이는 그대로(고른 것을 한 날이 큰 숫자, 밑에 큰 숫자와 목록). 회색 대신 크기와 굵기로 */
     const y = d.getFullYear(),
       m = d.getMonth(),
-      nd = new Date(y, m + 1, 0).getDate(),
-      pre = `${y}-${p2(m + 1)}-`,
-      tds = items.filter(i => i.date.startsWith(pre) && i.type === 'td'),
-      dn = tds.filter(t => t.done).length,
-      days = [];
-    for (let dd = 1; dd <= nd; dd++) {
-      const k = pre + p2(dd),
-        t = tds.filter(i => i.date === k);
-      days.push({ k, dd, x: new Date(y, m, dd), n: t.length, dn: t.filter(i => i.done).length });
-    }
+      rows = stampRows(y, m),
+      cur = stampCur(rows);
     head(D_.ym(y, m));
-    push({ k: 'cal', days });
+    push({ k: 'cal', y, m, on: cur[1] });
     G(4);
-    summary(null, dn, tds.length);
+    SUM = () => {
+      G(8);
+      push({ k: 'sml', n: cur[1].size, its: rows.map(r => ({ l: stampName(r[0]), n: r[1].size, b: r === cur })) });
+      G(4);
+    };
   }
   const daily = v === 'day' || v === 'clock';
   if (daily && fm !== 'rc') G(5);
@@ -770,10 +766,17 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     x = cv.getContext('2d');
   const fnt = (w, z) => `${w} ${z}px ${F}`;
   const CS = (W - P * 2) / 372,
-    CW = Math.min(26, (W - P * 2) / 7); /* 한달 달력 한 줄 높이 */
+    CW = Math.min(26, (W - P * 2) / 7) /* 한달 달력 한 줄 높이 */,
+    SL = 18,
+    SZ = 12 /* 한달 기록 목록의 줄 사이와 글씨 */,
+    DH = 0.707 /* 숫자의 높이(글자 크기의 비율, BIG_D와 같음) */,
+    BN_Z = SZ + (SL * 2) / DH /* 큰 숫자의 글자 크기: 위는 목록 첫 줄 숫자의 위, 밑은 셋째 줄 숫자의 밑 */;
+  const calLead = o => (new Date(o.y, o.m, 1).getDay() + 6) % 7,
+    calDays = o => new Date(o.y, o.m + 1, 0).getDate();
   const H = {
     clk: () => Math.round(372 * CS),
-    cal: o => 16 + Math.ceil((((o.days[0].x.getDay() + 6) % 7) + o.days.length) / 7) * CW,
+    cal: o => 16 + Math.ceil((calLead(o) + calDays(o)) / 7) * CW,
+    sml: o => Math.max(o.its.length, 3) * SL,
     t: o => (o.big ? 24 : o.sm ? 15 : 17),
     big: () => 26,
     sec: () => 19,
@@ -1065,6 +1068,25 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
     txt(t, 0, 0, 'left', w, z * 20);
     x.restore();
   };
+  /* 숫자를 밑선 B에. 보이는 부분의 왼쪽 끝(al 0)·가운데(0.5)·오른쪽 끝(1)을 X에. mid0처럼 스무 배로 그려 줄임 */
+  const numAt = (t, X, B, w, z, al) => {
+    const k = yhInk(t, z, w);
+    x.save();
+    x.translate(X - k.w * al - k.l, B);
+    x.scale(0.05, 0.05);
+    x.font = fnt(w, z * 20);
+    x.textAlign = 'left';
+    x.fillText(t, 0, 0);
+    x.restore();
+  };
+  /* 폭을 넘는 이름은 끝을 …로 */
+  const cutW = (t, max, w, z) => {
+    x.font = fnt(w, z);
+    if (x.measureText(t).width <= max) return t;
+    const c = [...t];
+    while (c.length > 1 && x.measureText(c.join('').trimEnd() + '…').width > max) c.pop();
+    return c.join('').trimEnd() + '…';
+  };
   /* 보이는 부분의 왼쪽 끝을 X에(글자마다 다른 왼쪽 빈 자리를 뺌) */
   const txL = (t, X, Y, w, z) => txt(t, X - yhInk(t, z, w).l, Y, 'left', w, z);
   /* 날짜를 세로로 맞춘 목록(dt): 월은 점 왼쪽, 일은 점 오른쪽에 붙여 가운데 점과 "~", 점선 끝이 모든 줄에서 한 줄에 옴.
@@ -1161,7 +1183,7 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
       sh = o.in ? IN : 0,
       cy = y + (h + up) / 2;
     /* 요일 줄 바로 다음에서는 자르지 않음(요일만 따로 남지 않게) */ const cut =
-      (['ev', 'sec', 'hr', 'big', 'clk', 'cal', 'wb', 'wr', 'fl', 'rth', 'rtr', 'dl'].includes(o.k) ||
+      (['ev', 'sec', 'hr', 'big', 'clk', 'cal', 'sml', 'wb', 'wr', 'fl', 'rth', 'rtr', 'dl'].includes(o.k) ||
         (o.k === 'pb' && !o.wide) ||
         (o.k === 't' && o.c)) &&
       !(hold && ['wb', 'wr'].includes(o.k)) &&
@@ -1318,25 +1340,47 @@ function drawReceipt(W = 240, sc = 1.6, vv, fm) {
       x.restore();
     } else if (o.k === 'clk') drawClockC(x, P, y, CS);
     else if (o.k === 'cal') {
-      /* 한달 달력(월요일 시작): 다 한 날만 검정 원, 나머지는 숫자만. 오늘은 밑줄 */
+      /* 한달 기록 달력(월요일 시작): 한 날은 크게, 나머지는 작게, 오늘은 테두리 동그라미. 가운데는 화면(mStamp)처럼 획이 몰린 만큼 시각 보정 */
       const cw = (W - P * 2) / 7,
-        lead = (o.days[0].x.getDay() + 6) % 7,
-        r = Math.min(9.5, cw / 2 - 3);
-      [1, 2, 3, 4, 5, 6, 0].forEach((w, i) => txt(WD[w], P + cw * i + cw / 2, y + 6, 'center', 600, 9.5));
-      o.days.forEach((q, i) => {
-        const j = lead + i,
+        lead = calLead(o),
+        big = Math.min(16, cw * 0.6);
+      [1, 2, 3, 4, 5, 6, 0].forEach((w, i) => mid0(WD[w], P + cw * i + cw / 2, y + 6, 600, 9.5));
+      for (let dd = 1; dd <= calDays(o); dd++) {
+        const j = lead + dd - 1,
           X = P + cw * (j % 7) + cw / 2,
           Y = y + 16 + CW * Math.floor(j / 7) + CW / 2,
-          all = q.n && q.dn === q.n;
-        if (all) {
-          x.beginPath();
-          x.arc(X, Y, r, 0, Math.PI * 2);
-          x.fill();
-        }
-        x.fillStyle = all ? '#fff' : '#000';
-        txt(String(q.dd), X, Y, 'center', q.k === T ? 800 : 700, 9.5);
-        x.fillStyle = '#000';
-        if (q.k === T) x.fillRect(X - 5, Y + r + 2.2, 10, 1.2);
+          k = ymd(new Date(o.y, o.m, dd)),
+          z = o.on.has(k) ? big : 8.5,
+          t = String(dd);
+        numAt(t, X - mInk(t, 500, F).g * M_MASS * z, Y + (DH * z) / 2, 500, z, 0.5);
+        if (k !== T) continue;
+        x.beginPath();
+        x.arc(X, Y, Math.min(12.3, cw / 2 - 0.8), 0, Math.PI * 2);
+        x.stroke();
+      }
+    } else if (o.k === 'sml') {
+      /* 왼쪽 큰 숫자(화면과 같은 모양), 오른쪽 목록. 고른 줄만 굵게. 목록 앞은 가장 넓은 30을 기준으로 늘 같은 자리 */
+      const q = BN_Z / 1000,
+        lx = P + bigLay(30).w * q + (W - P * 2) * 0.09,
+        b0 = y + (SL + DH * SZ) / 2,
+        nw = yhInk('30', SZ, 800).w + 8;
+      x.save();
+      x.translate(P, b0 + SL * 2);
+      x.scale(q, q);
+      let at = 0;
+      bigLay(o.n).p.forEach(([X, d]) => {
+        x.translate(X - at, 0);
+        at = X;
+        x.fill(new Path2D(d));
+      });
+      x.restore();
+      o.its.forEach((r, i) => {
+        const w = r.b ? 800 : 500,
+          l = cutW(r.l, W - P - lx - nw, w, SZ);
+        x.font = fnt(w, SZ);
+        x.textAlign = 'left';
+        x.fillText(l, lx - yhInk(l, SZ, w).l, b0 + SL * i);
+        numAt(String(r.n), W - P, b0 + SL * i, w, SZ, 1);
       });
     }
     else if (o.k === 'pcal') {

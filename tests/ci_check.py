@@ -2725,8 +2725,8 @@ def t_receipt_frame(b, url):
     check('영수증 9가지의 머리와 끝 여백: 날짜 한 줄과 실선, 바로 구역 선이 오는 하루·한 일 정리는 실선 없음', len(r) == 9 and all(x['k'][:8] == ('t,g,sec,' if n in ('하루', '한 일 정리') else 't,hr,g,' + x['k'][7:8]) and x['end'] == '[{"k":"g","h":8}]' for n, x in r.items()), str(r))
     check('메모가 없는 날은 메모 줄 없이 바로 완료율, 손글씨 칸 없음', not a.ev("(()=>{const m=dmemos;dmemos={};const r=['rc','flow','review'].some(f=>rcLines('day',f).some(x=>x.k==='mm'||x.k==='wl'));dmemos=m;return r})()"))
     check('바코드·No.·말줄임이 어디에도 없음', not [n for n, x in r.items() if x['code'] or x['no'] or x['dots']], str(r))
-    check('완료율 막대는 하루·시계·주간에만, 한달 일정에는 완료율 없음',
-          [n for n, x in r.items() if x['bar']] == ['하루', '시계', '주간 목록', '주간 막대'] and [n for n, x in r.items() if not x['big']] == ['한달 일정 달력', '한달 일정 목록'], str(r))
+    check('완료율 막대는 하루·시계·주간에만, 한달 영수증 셋에는 완료율 없음',
+          [n for n, x in r.items() if x['bar']] == ['하루', '시계', '주간 목록', '주간 막대'] and [n for n, x in r.items() if not x['big']] == ['한달 일정 달력', '한달 일정 목록', '한달 기록'], str(r))
     t = a.ev(f"({run})((L,c,t)=>t.split('\\n'))")
     check('제목은 가운데 날짜 한 줄: 하루 네 가지는 월·일·요일, 주간은 기간, 한달은 연·월',
           [t[k][0] for k in t] == ['11월 29일 일요일'] * 4 + ['11.23 – 11.29'] * 2 + ['2026년 11월'] * 3 and not [x for v in t.values() for x in v if re.search('RECEIPT|PLAN|발행', x)], str([v[0] for v in t.values()]))
@@ -2847,7 +2847,7 @@ def t_percent_only(b, url):
     print('[완료율: 이름 없이 퍼센트만]')
     st = {'items': [item(1, title='가', done=True), item(2, title='나', done=True), item(3, title='다'), item(4, typ='ev', end=660, title='라')]}
     # 합계 줄에 숫자만, 보이는 오른쪽 끝이 실선 끝과 같은지(찍힌 점으로 잼)
-    js = """(w)=>{const out=[];for(const pp of ['53','58','80'])for(const [v,f] of [['day','rc'],['day','flow'],['day','review'],['clock','rc'],['week','rc'],['month','rc']]){paper=pp;const W=Math.round(240*rollMM()/48/PRINT_SCALE),sc=rollMM()*24/W,P=rollPad(),C=CanvasRenderingContext2D.prototype,o=C.fillText,T=[];
+    js = """(w)=>{const out=[];for(const pp of ['53','58','80'])for(const [v,f] of [['day','rc'],['day','flow'],['day','review'],['clock','rc'],['week','rc']]){paper=pp;const W=Math.round(240*rollMM()/48/PRINT_SCALE),sc=rollMM()*24/W,P=rollPad(),C=CanvasRenderingContext2D.prototype,o=C.fillText,T=[];
       C.fillText=function(t,x,y){T.push([String(t),x,y,this.font]);return o.apply(this,arguments)};const cv=drawReceipt(W,sc,v,f);C.fillText=o;
       const q=T.filter(t=>/^\\d+%$/.test(t[0])),y=q[0]?.[2],d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;let r=-1,l=1e9;
       for(let v=Math.round((y-15)*sc);v<(y+1)*sc;v++)for(let u=0;u<cv.width;u++)if(d[(v*cv.width+u)*4]<128){r=Math.max(r,u);l=Math.min(l,u)}
@@ -2857,12 +2857,7 @@ def t_percent_only(b, url):
         a.ev('fontReady()')
         r = a.ev(f"({js})({json.dumps(w)})")
         bad = [x for x in r if x[2] != 1 or abs(x[3]) > 0.5 or not x[4] or x[5]]
-        check(f'{lang}: 영수증 합계는 퍼센트 숫자만, 오른쪽 끝이 실선 끝(용지 셋, 여섯 가지)', len(r) == 18 and not bad, str(bad))
-        a.ev("setView('month');mGo(1)")
-        a.pg.wait_for_timeout(450)
-        r = a.ev("""(()=>{const S=[...document.querySelectorAll('.pg2 .sv>span')],T=S.map(e=>e.textContent),B=e=>e.getBoundingClientRect(),n=S.map(e=>B(e.querySelector('strong')));const g=document.createRange();g.selectNodeContents(S[1]);
-          return[T.length,T[2],S[2].querySelector('strong').getAttribute('aria-label'),+(n[2].left-n[1].right).toFixed(1),+(g.getBoundingClientRect().left-n[0].right).toFixed(1),n[0].top===n[2].top]})()""")
-        check(f'{lang}: 한달 둘째 쪽도 퍼센트만(화면 읽기 이름은 남음), 사이 간격은 옆 줄과 같음', r[0] == 3 and r[1] == '67%' and r[2] == f'{w} 67%' and r[5] and abs(r[3] - 18) < 1.5 and not a.errs, f'{r} {a.errs}')
+        check(f'{lang}: 영수증 합계는 퍼센트 숫자만, 오른쪽 끝이 실선 끝(용지 셋, 다섯 가지)', len(r) == 15 and not bad, str(bad))
         a.close()
 
 
@@ -3062,17 +3057,17 @@ def t_month_stamp(b, url):
                     a.pg.tap('.mstp')
                     a.pg.wait_for_timeout(300)
                 s, r = a.pg.evaluate(INKS, [base64.b64encode(a.pg.screenshot()).decode(), 6])
-                e = a.ev("(()=>{const g=document.querySelector('#vMonth .mg').getBoundingClientRect(),z=document.querySelector('#vMonth .mal')?.getBoundingClientRect(),v=document.querySelector('#vMonth .sbar .sv')?.lastElementChild.getBoundingClientRect();return[g.right,g.left,z?[z.right-g.right,z.left-v.right,z.top+z.height/2-v.top-v.height/2]:null,mPg,document.querySelector('.mstp').getAttribute('aria-pressed'),document.documentElement.scrollWidth<=innerWidth]})()")
+                e = a.ev("(()=>{const g=document.querySelector('#vMonth :is(.mg,.smg)').getBoundingClientRect();return[g.right,mPg,document.querySelector('.mstp').getAttribute('aria-pressed'),document.documentElement.scrollWidth<=innerWidth]})()")
                 g = {'위': round(s[1] - r[1], 2), '밑': round(s[3] - r[3], 2), '오른쪽 끝': round(r[2] - e[0], 2), '사이': round(r[0] - s[2], 2)}
                 L.append([w, lang, pg, g, s[4], r[4]])
                 # 그림은 누르면 가는 달력: 일정 달력에서는 도장(손잡이가 있음), 도장 달력에서는 달력(점 다섯)
                 k = a.ev("(()=>{const s=document.querySelector('.mstp svg'),p=[...s.querySelectorAll('path')].map(p=>p.getAttribute('d'));return[s.querySelectorAll('rect').length,Math.max(...p.map(d=>(d.match(/M/g)||[]).length))]})()")
                 if k != [1, 5 if pg else 1]:
                     bad.append(f'{w} {lang} {pg} 그림이 다름 {k}')
-                if abs(g['위']) > 0.2 or abs(g['밑']) > 0.2 or abs(g['오른쪽 끝']) > 0.35 or not 17 <= g['사이'] <= 21.5 or e[3:] != [pg, 'true' if pg else 'false', True] or (pg and (abs(e[2][0]) > 0.1 or e[2][1] < 10 or abs(e[2][2]) > 1)) or (not pg and e[2]):
+                if abs(g['위']) > 0.2 or abs(g['밑']) > 0.2 or abs(g['오른쪽 끝']) > 0.35 or not 17 <= g['사이'] <= 21.5 or e[1:] != [pg, 'true' if pg else 'false', True]:
                     bad.append(f'{w} {lang} {pg} {g} {e}')
             a.close()
-    check('폭 네 가지·세 언어: 도장(달력) 그림과 영수증의 위·밑선이 한 줄, 영수증 오른쪽 끝은 달력 끝, 도장 달력에서는 달력 그림으로 바뀜, "다 함"은 윗줄에서 달력 오른쪽 끝에 맞음', not bad, '; '.join(bad[:4]) or '')
+    check('폭 네 가지·세 언어: 도장(달력) 그림과 영수증의 위·밑선이 한 줄, 영수증 오른쪽 끝은 달력 끝, 도장 달력에서는 달력 그림으로 바뀜', not bad, '; '.join(bad[:4]) or '')
     print('    잰 값(폭, 언어, 쪽, 차이, 칠한 넓이 도장·영수증):', L[0], L[1])
     a = turn_open(b, url)
     r = [a.ev('[mPg,!!document.querySelector(".mpp.pg2"),document.querySelectorAll("#vMonth .mdots").length]')]
@@ -3083,7 +3078,7 @@ def t_month_stamp(b, url):
     a.pg.tap('.mstp')
     r.append(a.ev('[mPg,!!document.querySelector(".mpp.pg2"),sel]'))
     a.pg.tap('.mstp')
-    a.pg.tap('.pg2 .mc[data-go="2026-12-03"]')
+    a.pg.tap('.pg2 .smd[data-go="2026-12-03"]')
     r.append(a.ev('[mPg,sel,!!$("mevSheet")?.open]'))
     a.pg.tap('.mstp')
     a.pg.tap('[data-v=week]')
@@ -4247,7 +4242,7 @@ def t_month_move(b, url):
 
 # 한달 숫자·요일·일정 이름만 검게 남기고 찍은 그림에서 잰 어긋남(px). 첫 쪽: 그려진 모양의 왼쪽 끝이 칸 왼쪽에서 4.4(긴 일정 이름도), 둘째 쪽: 숫자의 가운데가 요일의 가운데
 MID_CSS = """#vMonth *{color:transparent!important;-webkit-text-fill-color:transparent!important;background:none!important;border-color:transparent!important;box-shadow:none!important;text-decoration:none!important}
-#vMonth .mh span,#vMonth .mc:not(.x) .md,#vMonth .mbar.m1,#vMonth .mbar.sp i{color:#000!important;-webkit-text-fill-color:#000!important}#vMonth .mtop::after,#vMonth .mc::before,#vMonth .mc::after{display:none!important}"""
+#vMonth .mh span,#vMonth .mc:not(.x) .md,#vMonth .smd span,#vMonth .mbar.m1,#vMonth .mbar.sp i{color:#000!important;-webkit-text-fill-color:#000!important}#vMonth .mtop::after,#vMonth .mc::before,#vMonth .mc::after{display:none!important}"""
 MID_JS = """async ([png,pg,Z])=>{const im=new Image();im.src='data:image/png;base64,'+png;await im.decode();const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;
 const x=cv.getContext('2d');x.drawImage(im,0,0);const P=document.querySelector('.mpp');
 const ink=(r,a,b)=>{const X=Math.max(0,Math.round((r.left-a)*Z)),w=Math.round((r.right+b)*Z)-X,h=Math.round(r.height*Z),d=x.getImageData(X,Math.round(r.top*Z),w,h).data;let lo=1e9,hi=-1;
@@ -4263,7 +4258,8 @@ const eye=(ch,f)=>{const v=document.createElement('canvas');v.width=v.height=600
 const g=u=>Math.min((n.findIndex(c=>c>(b-t+1)*u)-a)/300,.143);return .3*(g(.15)+g(.2))*parseFloat(f.fontSize)};
 P.querySelectorAll('.mbar.m1,.mbar.sp i').forEach(e=>{if(!e.textContent)return;const m=e.closest('.mbar'),k=at(e)[0],to=N[m.closest('.mwk').offsetTop+'/'+m.dataset.c];R.push(['이름 '+e.textContent,to==null?+(k-C[+m.dataset.c]-4.4+eye(e.textContent[0],getComputedStyle(e))).toFixed(2):+(k-to+eye([...e.textContent][0],getComputedStyle(e))).toFixed(2)])});return R}
 const H=[...P.querySelectorAll('.mh span')].map(e=>mid(e,2,-1));
-return[...P.querySelectorAll('.mc:not(.x)')].map(c=>{const n=c.querySelector('.md');return[n.textContent,+(mid(n,5,5)-H[parseInt(c.style.gridColumnStart)-1]).toFixed(2)]})}"""
+const D=[...P.querySelectorAll('.smd')],o=parseInt(D[0].style.gridColumnStart)-1;
+return D.map((c,i)=>{const n=c.querySelector('span');return[n.textContent,+(mid(n,5,5)-H[(o+i)%7]).toFixed(2)]})}"""
 
 
 def t_week_move(b, url):
@@ -4432,7 +4428,7 @@ def t_month_mid(b, url):
                 a.pg.wait_for_timeout(120)
                 r = a.pg.evaluate(MID_JS, [base64.b64encode(a.pg.screenshot()).decode(), pg, 6])
                 st.evaluate('e=>e.remove()')
-                off = [x for x in r if not abs(x[1]) <= (0.6 if pg else 0.3)]  # 6배 화면의 한 점은 0.17
+                off = [x for x in r if not abs(x[1]) <= (0.9 if pg else 0.3)]  # 6배 화면의 한 점은 0.17. 둘째 쪽은 획이 몰린 만큼 눈맞춤이 있음(작은 숫자)
                 if off or len(r) != (30 if pg else 7 + 30 + len(nm) + 2):
                     bad.append(f'{w} {pg + 1}쪽 {len(r)} {off[:4]}')
                 if not pg:
@@ -4458,14 +4454,14 @@ def t_month_mid(b, url):
             for pg in (0, 1):
                 a.ev(f"mPg=0;sel='{d}';setView('month');mGo({pg});scrollTo(0,9999)")
                 a.pg.wait_for_timeout(420)
-                r = a.ev("""(pg=>{const P=document.querySelector('.mpp'),q=s=>P.querySelector(s)?.getBoundingClientRect(),k=[...P.querySelectorAll('.mwk')],z=k.at(-1).getBoundingClientRect().bottom,
+                r = a.ev("""(pg=>{const P=document.querySelector('.mpp'),q=s=>P.querySelector(s)?.getBoundingClientRect(),k=[...P.querySelectorAll('.mwk')],g=q('.smg'),z=pg?g.bottom:k.at(-1).getBoundingClientRect().bottom,
                   hit=(s,n)=>[...P.querySelectorAll(s)].every(e=>{const r=e.getBoundingClientRect();return[.1,.5,.9].every(u=>[.1,.5,.9].every(v=>{const x=r.left+r.width*u,y=r.top+r.height*v,t=document.elementFromPoint(x,y);return x>=innerWidth||y>=innerHeight||!t||e.contains(t)}))}),
-                  D=q('.mtl svg'),a=q('.mstp'),c=q('.rcp');return{wk:k.length,dot:Math.round(D.top+D.height/2-z),day:pg?0:Math.round(q('.mday .mdt b').top-z),rc:[a.width,a.height,c.width,c.height,c.left-a.right].map(v=>Math.round(v*10)/10),hit:hit('.mstp')&&hit('.rcp')&&(pg||hit('.mday .mdt'))}})(%d)""" % pg)
-                dist.add(r['dot'])
+                  D=q('.mtl svg'),a=q('.mstp'),c=q('.rcp');return{wk:pg?Math.round(g.height/42):k.length,dot:Math.round(D.top+D.height/2-z),day:pg?0:Math.round(q('.mday .mdt b').top-z),rc:[a.width,a.height,c.width,c.height,c.left-a.right].map(v=>Math.round(v*10)/10),hit:hit('.mstp')&&hit('.rcp')&&(pg||hit('.mday .mdt'))}})(%d)""" % pg)
+                dist.add((pg, r['dot']))
                 if r['wk'] != wk or r['rc'] != [40, 44, 40, 44, 0] or not r['hit'] or r['day'] > 38:
                     bad.append(f'{d} {w} {pg + 1}쪽 {r}')
     check('4·5·6주 달, 폭 세 가지: 도장·영수증·그날 제목이 가깝고 누르는 자리가 안 겹침', not bad, '; '.join(bad[:3]))
-    check('두 달력 모두 도장·영수증이 달력에서 같은 거리', len(dist) == 1, str(dist))
+    check('도장·영수증은 달력마다 주 수와 상관없이 달력에서 같은 거리(일정 13, 도장 27)', dist == {(0, 13), (1, 27)}, str(dist))
     a.ev("mPg=0;sel='2026-05-05';setView('month')")
     a.pg.wait_for_timeout(200)
     r = a.ev("(()=>{const c=document.querySelector('.mpp .mc[data-go=\"2026-05-05\"]'),n=c.querySelector('.md').getBoundingClientRect(),h=c.querySelector('.mhol').getBoundingClientRect(),m=c.closest('.mwk').querySelector('.mbar.m1').getBoundingClientRect(),C=c.getBoundingClientRect();return[Math.round(h.left-n.right),Math.abs(m.left-C.left-4)<2,c.querySelector('.mhol').scrollWidth<=c.querySelector('.mhol').clientWidth+1]})()")
@@ -4489,56 +4485,123 @@ def t_month_ring(b, url):
     print('[한달: 원 안 숫자]')
     ctx = b.new_context(viewport={'width': 393, 'height': 850}, device_scale_factor=3, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
     a = App(b, url, {'items': [item(d, date=f'2026-11-{d:02d}', done=True) for d in range(1, 31)]}, ctx=ctx)
-    # 원의 가운데와 그 안 숫자 모양의 가운데가 얼마나 어긋나는지(첫 쪽은 검은 원에 흰 숫자, 둘째 쪽은 연한 회색 원에 검은 숫자). 오늘 할 일을 다 했어도 원이 있어야 함
-    js = """async ([png,pg,Z])=>{const im=new Image();im.src='data:image/png;base64,'+png;await im.decode();const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const x=cv.getContext('2d');x.drawImage(im,0,0);
-      return[...document.querySelector('.mpp').querySelectorAll('.mc:not(.x)')].filter(c=>pg||c.classList.contains('today')).map(c=>{const n=c.querySelector('.md'),r=n.getBoundingClientRect(),R=r.width/2-(pg?2.6:.7),cx=r.left+r.width/2,cy=r.top+r.height/2,X=Math.round(r.left*Z),Y=Math.round(r.top*Z),W=Math.round(r.width*Z);
-      const d=x.getImageData(X,Y,W,W).data,a=[1e9,-1,1e9,-1];let k=0,t=0;for(let i=0;i<W*W;i++){const u=(i%W+.5+X)/Z,v=((i/W|0)+.5+Y)/Z;if((u-cx)**2+(v-cy)**2>R*R)continue;t++;const p=d[i*4];if(pg?p>190&&p<240:p<80)k++;if(pg?p<115:p>150)a[0]=Math.min(a[0],u),a[1]=Math.max(a[1],u),a[2]=Math.min(a[2],v),a[3]=Math.max(a[3],v)}
+    # 원의 가운데와 그 안 숫자 모양의 가운데가 얼마나 어긋나는지(검은 원에 흰 숫자). 오늘 할 일을 다 했어도 원이 있어야 함
+    js = """async ([png,Z])=>{const im=new Image();im.src='data:image/png;base64,'+png;await im.decode();const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const x=cv.getContext('2d');x.drawImage(im,0,0);
+      return[...document.querySelector('.mpp').querySelectorAll('.mc.today')].map(c=>{const n=c.querySelector('.md'),r=n.getBoundingClientRect(),R=r.width/2-.7,cx=r.left+r.width/2,cy=r.top+r.height/2,X=Math.round(r.left*Z),Y=Math.round(r.top*Z),W=Math.round(r.width*Z);
+      const d=x.getImageData(X,Y,W,W).data,a=[1e9,-1,1e9,-1];let k=0,t=0;for(let i=0;i<W*W;i++){const u=(i%W+.5+X)/Z,v=((i/W|0)+.5+Y)/Z;if((u-cx)**2+(v-cy)**2>R*R)continue;t++;const p=d[i*4];if(p<80)k++;if(p>150)a[0]=Math.min(a[0],u),a[1]=Math.max(a[1],u),a[2]=Math.min(a[2],v),a[3]=Math.max(a[3],v)}
       return[n.textContent,+((a[0]+a[1])/2-cx).toFixed(2),+((a[2]+a[3])/2-cy).toFixed(2),k/t>.5]})}"""
-    shot = lambda pg: a.pg.evaluate(js, [base64.b64encode(a.pg.screenshot()).decode(), pg, 3])
+    shot = lambda: a.pg.evaluate(js, [base64.b64encode(a.pg.screenshot()).decode(), 3])
     a.ev("mPg=0;sel='2026-11-04';setView('month')")
     a.pg.wait_for_timeout(300)
-    r = shot(0)
+    r = shot()
     for d in ('01', '10', '11', '21', '31'):  # 오늘이 다른 날일 때도
         a.ev(f"T='2026-{'12' if d == '31' else '11'}-{d}';sel=T;render();sel=T.slice(0,8)+'05';render()")
         a.pg.wait_for_timeout(200)
-        r += shot(0)
+        r += shot()
     bad = [x for x in r if abs(x[1]) > .7 or abs(x[2]) > .5 or not x[3]]
     check('첫 쪽 오늘은 할 일을 다 해도 검은 원이 있고, 숫자가 원 가운데', len(r) == 6 and not bad, str(r))
-    a.ev(f"T='{TODAY}';sel='2026-11-04';render();mGo(1)")
-    a.pg.wait_for_timeout(450)
-    r = shot(1)
-    bad = [x for x in r if abs(x[1]) > .7 or abs(x[2]) > .3 or not x[3]]
-    check('둘째 쪽 다 한 날 1~30이 모두 원 가운데(위아래 0.3px 안)', len(r) == 30 and not bad and not a.errs, f'{bad} {a.errs}')
-    # 이어서 다 한 날은 한 덩어리: 사이에 틈이 없고, 안 한 날·쉬는 날·주가 바뀌는 곳·달의 끝에서는 끊김
-    a.ev("items=items.filter(i=>!['05','15'].includes(i.date.slice(8)));items.push({id:'n5',type:'td',date:'2026-11-05',start:600,end:600,title:'빨래',cat:'c1',done:false,parent:null});rest={'2026-11-20':true};sel='2026-11-18';render()")
-    a.pg.wait_for_timeout(300)
-    js = """async ([png,Z])=>{const im=new Image();im.src='data:image/png;base64,'+png;await im.decode();const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const x=cv.getContext('2d');x.drawImage(im,0,0);const W=[...document.querySelectorAll('.mpp .mwk')],o=[];
-      W.forEach(w=>{const c=[...w.querySelectorAll('.mc')];for(let i=0;i<6;i++){if(c[i].classList.contains('x'))continue;const a=c[i].querySelector('.md').getBoundingClientRect(),b=c[i+1].querySelector('.md').getBoundingClientRect(),X=Math.ceil(a.right*Z),N=Math.floor(b.left*Z)-X;let full=1,none=1;
-        for(const y of [a.top+2,a.top+a.height/2,a.bottom-2]){const d=x.getImageData(X,Math.round(y*Z),N,1).data,v=[...Array(N)].map((_,k)=>d[k*4]);if(v.some(p=>Math.abs(p-224)>3))full=0;if(v.some(p=>p<236))none=0}
-        o.push([c[i].textContent,full?1:none?0:-1])}});return o}"""
-    r = dict(a.pg.evaluate(js, [base64.b64encode(a.pg.screenshot()).decode(), 3]))
-    want = {str(d): int(d % 7 != 1 and not {d, d + 1} & {5, 15, 20, 31}) for d in range(2, 31) if d % 7 != 1}
-    got = {k: r.get(k) for k in want}
-    # 고른 날은 둘째 쪽에서 표시하지 않음. 오늘은 검은 테두리 동그라미: 다 한 날 원과 가운데가 같고 1px 작으며, 다 했는지와 상관없이 하나뿐
-    r = a.ev("""(()=>{const c=q=>document.querySelector('.mpp.pg2 .mc[data-go="2026-11-'+q+'"]'),o=[];
-      for(const q of ['18','20','05']){sel='2026-11-'+q;render();const s=getComputedStyle(c(q));o.push(s.backgroundColor)}
-      for(const q of ['01','05','11','18','20']){T='2026-11-'+q;sel=T;render();const n=c(q).querySelector('.md').getBoundingClientRect(),g=c(q).querySelector('.mtd circle'),v=g.getBoundingClientRect(),k=+g.getAttribute('r')*2+parseFloat(getComputedStyle(g).strokeWidth),d=(a,b)=>Math.abs(a-b)<.05;
-        o.push([document.querySelectorAll('.mtd').length,d((n.left+n.right)/2,(v.left+v.right)/2),d((n.top+n.bottom)/2,(v.top+v.bottom)/2),Math.round((n.width-k)*100)/100,getComputedStyle(c(q).querySelector('.mtop'),'::after').display,getComputedStyle(c(q).querySelector('.md')).fontWeight])}
-      return o})()""")
-    a.ev(f"T='{TODAY}';sel='2026-11-18';render()")
-    check('둘째 쪽: 고른 날 상자 없음, 오늘은 다 한 날 원과 가운데가 같은 검은 테두리(지름 1px 작게)', r == ['rgba(0, 0, 0, 0)'] * 3 + [[1, True, True, 1, 'none', '600']] * 5, str(r))
-    check('둘째 쪽: 이어서 다 한 날은 틈 없이 한 덩어리, 안 한 날·쉬는 날·주가 바뀌는 곳에서 끊김', got == want and not a.errs, f'{ {k: (got[k], want[k]) for k in want if got[k] != want[k]} } {a.errs}')
-    # 글자가 놓이는 높이가 다른 브라우저(아이폰은 숫자가 더 아래)여도 재서 맞춤: 줄 높이를 억지로 밀어 봄. 카드의 작은 원도 같음
-    mid = """()=>[['.mc:not(.x) .md'],['.tkd .q:not(.all)']].map(([q])=>{const e=document.querySelector('.pg2 '+q),f=getComputedStyle(e),g=document.createRange();g.selectNodeContents(e.firstChild);const r=e.getBoundingClientRect();
+    check('오류 없음', not a.errs, str(a.errs))
+    a.close()
+
+
+# 도장 달력의 그려진 자리(px): 숫자마다 [글자, 가로(요일 가운데에서), 세로(줄 가운데에서)], 오늘 고리 [가로, 세로, 지름], 큰 숫자 [왼쪽, 위, 밑], 목록 첫 줄 글자 위, 셋째 줄 수 밑, 줄마다 수의 오른쪽 끝
+STAMP_JS = """async ([png,Z])=>{const im=new Image();im.src='data:image/png;base64,'+png;await im.decode();const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const x=cv.getContext('2d');x.drawImage(im,0,0);
+const P=document.querySelector('.mpp.pg2'),B=e=>e.getBoundingClientRect(),ink=(l,t,r,b,lim=150)=>{const X=Math.round(l*Z),Y=Math.round(t*Z),w=Math.round(r*Z)-X,h=Math.round(b*Z)-Y,d=x.getImageData(X,Y,w,h).data,o=[1e9,1e9,-1,-1];for(let i=0;i<w*h;i++)if(d[i*4]<lim){const u=i%w,v=i/w|0;o[0]=Math.min(o[0],u);o[1]=Math.min(o[1],v);o[2]=Math.max(o[2],u+1);o[3]=Math.max(o[3],v+1)}return o.map((v,i)=>(v+(i%2?Y:X))/Z)},n=v=>+v.toFixed(2);
+const H=[...P.querySelectorAll('.mh span')].map(e=>{const r=B(e),k=ink(r.left,r.top,r.right,r.bottom);return(k[0]+k[2])/2}),D=[...P.querySelectorAll('.smd')],o=parseInt(D[0].style.gridColumnStart)-1,g=P.querySelector('.mtd');
+const days=D.map((c,i)=>{const r=B(c),m=(r.top+r.bottom)/2,s=B(c.querySelector('span')),k=ink(Math.max(r.left,s.left-1),m-11,Math.min(r.right,s.right+1),m+11,190);return[c.textContent,c.classList.contains('ok'),n((k[0]+k[2])/2-H[(o+i)%7]),n((k[1]+k[3])/2-m)]});
+let ring=null;if(g){const c=g.closest('.smd'),r=B(c),k=ink(r.left-1,r.top,r.right+1,r.bottom),i=D.indexOf(c);ring=[n((k[0]+k[2])/2-H[(o+i)%7]),n((k[1]+k[3])/2-(r.top+r.bottom)/2),n(k[2]-k[0])]}
+const R=[...P.querySelectorAll('.smr')].map(e=>{const a=B(e.firstChild),b=B(e.lastChild);return[ink(a.left-1,a.top,a.right,a.bottom,190),ink(b.left-1,b.top,b.right+1,b.bottom,190)]}),b=B(P.querySelector('.smb svg')),k=ink(b.left-1,b.top-3,b.right+2,b.bottom+3),L=B(P.querySelector('.smg'));
+return{days,ring,big:[n(k[0]-L.left),n(k[1]),n(k[3])],top:n(R[0][0][1]),low:R[2]?n(R[2][1][3]):null,right:R.map(v=>n(L.right-v[1][2])),row:[...P.querySelectorAll('.smr')].map(e=>n(B(e).height)),wide:document.documentElement.scrollWidth<=innerWidth}}"""
+
+
+def t_stamp(b, url):
+    print('[한달: 도장 달력의 숫자와 목록]')
+    long_ = '베란다 화분에 물 주기 그리고 창문 닫기'
+    L = [item(100 * i + d, date=f'2026-11-{d:02d}', title=t, done=True) for i, (t, n) in enumerate([(long_, 29), ('산책', 24), ('빨래', 12), ('독서', 9), ('청소', 7), ('요리', 5), ('운동', 4), ('전화', 2)]) for d in range(1, n + 1)]
+    bad = []
+    for w in (320, 375, 393, 430):
+        for lang in ('ko', 'en', 'ja'):
+            ctx = b.new_context(viewport={'width': w, 'height': 850}, device_scale_factor=6, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+            a = App(b, url, {'items': L}, ctx=ctx, before=f"try{{localStorage.setItem('semsem.lang','{lang}')}}catch(e){{}}")
+            a.pg.tap('[data-v=month]')
+            a.pg.tap('.mstp')
+            a.pg.wait_for_timeout(300)
+            r = a.pg.evaluate(STAMP_JS, [base64.b64encode(a.pg.screenshot()).decode(), 6])
+            far = [x for x in r['days'] if abs(x[2]) > 1.1 or abs(x[3]) > .35]
+            if far or r['ring'] is None or abs(r['ring'][0]) > .3 or abs(r['ring'][1]) > .3 or abs(r['ring'][2] - 35) > .4 or abs(r['big'][0]) > .4 or abs(r['big'][1] - r['top']) > 2 or abs(r['big'][2] - r['low']) > 1.2 or max(r['right']) > 1.5 or set(r['row']) != {29} or len(r['row']) != 7 or not r['wide'] or a.errs:
+                bad.append(f'{w} {lang} {far[:4]} {({k: v for k, v in r.items() if k != "days"})} {a.errs}')
+            a.close()
+    check('폭 네 가지·세 언어: 숫자는 요일 글자와 줄의 가운데, 오늘 고리도 같은 가운데(지름 35), 큰 숫자의 왼쪽은 달력 끝·위는 첫 줄·밑은 셋째 줄, 수의 오른쪽 끝은 달력 끝, 줄은 29', not bad, '; '.join(bad[:3]))
+    # 누르기
+    a = turn_open(b, url, extra={'items': [*L, *[item(900 + d, date=f'2026-10-{d:02d}', title='산책', done=True) for d in range(1, 5)], item(950, date='2026-11-20', title='편지')], 'rest': {'2026-11-05': True}})
+    st = "[document.querySelector('.smr[aria-pressed=true]')?.innerText.replace(/\\s+/g,' '),document.querySelectorAll('.smd.ok').length,document.querySelector('.smb')?.querySelectorAll('path').length]"
+    a.pg.tap('.mstp')
+    r = [a.ev(st)]
+    for t in ('.smr:nth-of-type(3)', '#prev', '#prev', '#next', '#next', '.smr:nth-of-type(5)'):
+        a.pg.tap(t)
+        a.pg.wait_for_timeout(450)
+        r.append(a.ev(st))
+    want = [['모두 완료 27', 27, 2], ['산책 24', 24, 2], ['산책 4', 4, 1], ['모두 완료 0', 0, 1], ['산책 4', 4, 1], ['산책 24', 24, 2], ['독서 9', 9, 1]]
+    check('목록을 누르면 그것을 한 날이 커지고 큰 숫자도 그 수. 쉬는 날·덜 한 날은 모두 완료로 안 셈. 달을 넘겨도 고른 것 그대로(그 달에 없으면 모두 완료)', r == want and not a.errs, f'{r} {a.errs}')
+    a.pg.tap('.mstp')
+    a.pg.tap('.mstp')
+    r = a.ev(st)
+    n = a.ev("[...document.querySelectorAll('.smr>span')].map(e=>e.textContent)")
+    check('도장 달력을 새로 열면 모두 완료. 목록은 3일 이상 한 것을 많이 한 순서로 여섯까지', r[0] == '모두 완료 27' and n == ['모두 완료', long_, '산책', '빨래', '독서', '청소', '요리'] and not a.errs, f'{r} {n} {a.errs}')
+    a.ev("document.querySelectorAll('.smr')[2].focus()")
+    a.pg.keyboard.press('Enter')
+    r = a.ev("[document.activeElement.innerText.replace(/\\s+/g,' '),document.activeElement.getAttribute('aria-pressed')]")
+    check('자판으로 눌러도 바뀌고 초점은 그 줄에', r == ['산책 24', 'true'] and not a.errs, f'{r} {a.errs}')
+    # 글자가 놓이는 높이가 다른 브라우저(아이폰은 숫자가 더 아래)여도 재서 맞춤: 줄 높이를 억지로 밀어 봄
+    mid = """()=>['.smd.ok span','.smd:not(.ok) span'].map(q=>{const e=document.querySelector(q),f=getComputedStyle(e),g=document.createRange();g.selectNodeContents(e);const r=e.parentNode.getBoundingClientRect();
       return Math.round((g.getBoundingClientRect().top+mBase(f)-mInk('0',f.fontWeight,f.fontFamily).h*parseFloat(f.fontSize)-(r.top+r.bottom)/2)*100)/100})"""
-    a.ev("items.forEach((i,n)=>i.title=n%2?'가':'나');renderMonth()")
     r = [a.ev(mid)]
     for sh in ('3px', '-3px'):
-        a.ev(f"document.head.insertAdjacentHTML('beforeend','<style id=sh>.pg2 .md,.pg2 .q{{line-height:calc(22px + {sh})!important}}</style>');mBsM.clear();renderMonth()")
+        a.ev(f"document.head.insertAdjacentHTML('beforeend','<style id=sh>.smd span{{padding-top:max(0px,{sh});padding-bottom:max(0px,calc(-1*{sh}))}}</style>');renderMonth()")
         r.append(a.ev(mid))
         a.ev("$('sh').remove()")
-    check('숫자 높이는 브라우저가 놓은 줄을 재서 맞춤(줄이 3px 밀려도 가운데)', all(abs(v) < .1 for x in r for v in x) and not a.errs, f'{r} {a.errs}')
+    check('숫자 높이는 브라우저가 놓은 줄을 재서 맞춤(글자가 밀려도 가운데)', all(abs(v) < .1 for x in r for v in x) and not a.errs, f'{r} {a.errs}')
     a.close()
+    # 기록 없는 달
+    a = turn_open(b, url, extra={'items': [], 'mevs': {}, 'mrng': []})
+    a.pg.tap('.mstp')
+    r = [a.ev(st), a.ev("!!document.querySelector('.smn')")]
+    check('기록 없는 달은 0과 안내 한 줄', r == [['모두 완료 0', 0, 1], True] and not a.errs, f'{r} {a.errs}')
+    a.close()
+
+
+# 도장 영수증: [화면과 같은지(한 날·목록·고른 줄·큰 숫자), 용지마다 잰 값]. 잰 값은 그려진 점으로(영수증 단위):
+# 옆으로 넘친 만큼, 날짜 숫자가 요일 글자·줄의 가운데에서 벗어난 만큼, 큰 숫자의 왼쪽·위(첫 줄 수)·밑(셋째 줄 수), 수의 오른쪽 끝, 말줄임한 이름 수
+STAMP_RC = """()=>{const q=s=>[...document.querySelectorAll('.mpp.pg2 '+s)],L=rcLines(),c=L.find(o=>o.k==='cal'),m=L.find(o=>o.k==='sml'),J=JSON.stringify;
+const same=[J([...c.on].map(k=>+k.slice(8)).sort((a,b)=>a-b))===J(q('.smd.ok').map(e=>+e.textContent)),J(m.its.map(i=>[i.l,i.n,i.b]))===J(q('.smr').map(e=>[e.firstChild.textContent,+e.lastChild.textContent,e.getAttribute('aria-pressed')==='true'])),m.n===c.on.size,!L.some(o=>o.k==='big')];
+const C=CanvasRenderingContext2D.prototype,f=C.fillText,lead=(new Date(c.y,c.m,1).getDay()+6)%7,nd=new Date(c.y,c.m+1,0).getDate(),out=[];
+for(const [pp,dd] of [['53'],['58'],['80'],['a4','a5'],['a4','a6']]){paper=pp;if(dd)diary=dd;const a4=isSheet(),W=a4?Math.round(RW58*DIARY[diary].w/58):Math.round(240*rollMM()/48/PRINT_SCALE),sc=2400/W,P=rollPad();let dots=0;
+C.fillText=function(t){dots+=/…$/.test(t);return f.apply(this,arguments)};const cv=drawReceipt(W,sc);C.fillText=f;
+const w=cv.width,d=cv.getContext('2d').getImageData(0,0,w,cv.height).data,ink=(l,t,r,b)=>{const X=Math.max(0,Math.round(l*sc)),Y=Math.round(t*sc),R=Math.min(w,Math.round(r*sc)),B=Math.min(cv.height,Math.round(b*sc)),o=[1e9,1e9,-1,-1];for(let v=Y;v<B;v++)for(let u=X;u<R;u++)if(d[(v*w+u)*4]<128){o[0]=Math.min(o[0],u);o[1]=Math.min(o[1],v);o[2]=Math.max(o[2],u+1);o[3]=Math.max(o[3],v+1)}return o.map(v=>v/sc)};
+const cw=(W-P*2)/7,ch=Math.min(26,cw),y0=P+38.8,all=ink(0,0,W,cv.height/sc),H=[0,1,2,3,4,5,6].map(i=>{const k=ink(P+cw*i,y0,P+cw*(i+1),y0+13);return(k[0]+k[2])/2});let dx=0,dy=0;
+for(let i=1;i<=nd;i++){const j=lead+i-1,X=P+cw*(j%7+.5),Y=y0+16+ch*((j/7|0)+.5),t=ymd(new Date(c.y,c.m,i))===T,k=ink(X-(t?8.7:cw/2),Y-(t?6.2:ch/2-.5),X+(t?8.7:cw/2),Y+(t?6.2:ch/2-.5));dx=Math.max(dx,Math.abs((k[0]+k[2])/2-H[j%7]));dy=Math.max(dy,Math.abs((k[1]+k[3])/2-Y))}
+const y1=y0+16+ch*Math.ceil((lead+nd)/7)+19.6,n=m.its.map((_,i)=>ink(W-P-17,y1+18*i,W,y1+18*i+18)),b=ink(0,y1-2,P+64,y1+54),v=x=>+x.toFixed(2);
+out.push([pp+(dd||''),v(Math.max(P-all[0],all[2]-(W-P))),v(dx),v(dy),v(Math.abs(b[0]-P)),v(Math.abs(b[1]-n[0][1])),n[2]?v(Math.abs(b[3]-n[2][3])):0,v(Math.max(...n.map(k=>Math.abs(k[2]-(W-P))))),dots])}
+return[same,out]}"""
+
+
+def t_stamp_receipt(b, url):
+    print('[도장 영수증: 화면 그대로]')
+    long_ = '베란다 화분에 물 주기 그리고 창문 닫기'
+    L = [item(100 * i + d, date=f'2026-11-{d:02d}', title=t, done=True) for i, (t, n) in enumerate([(long_, 29), ('산책', 24), ('빨래', 12), ('독서', 9), ('청소', 7), ('요리', 5), ('운동', 4), ('전화', 2)]) for d in range(1, n + 1)]
+    bad = []
+    for lang in ('ko', 'en', 'ja'):
+        for name, its in (('일곱 줄·6주', L), ('기록 없음', [])):
+            a = turn_open(b, url, lang=lang, extra={'items': its, 'mevs': {}, 'mrng': [], 'rest': {'2026-11-05': True}})
+            a.ev('fontReady()')
+            a.pg.tap('.mstp')
+            for i in ((0, 2, 4) if its else (0,)):
+                a.ev(f"document.querySelectorAll('.smr')[{i}].click()")
+                same, out = a.ev(STAMP_RC)
+                if not all(same) or len(out) != 5 or any(x[1] > .3 or x[2] > 1 or x[3] > .7 or x[4] > .3 or x[5] > .7 or x[6] > .9 or x[7] > .4 or x[8] != (1 if its and x[0] != '80' else 0) for x in out) or a.errs:
+                    bad.append(f'{lang} {name} {i} {same} {out} {a.errs}')
+            a.close()
+    check('세 언어·용지 다섯 가지: 고른 줄·한 날·큰 숫자가 화면과 같고, 숫자는 요일과 줄의 가운데, 큰 숫자는 첫 줄~셋째 줄, 수의 끝은 실선 끝, 긴 이름만 한 줄에 …', not bad, '; '.join(bad[:3]))
 
 
 def t_week_icon(b, url):
@@ -5410,7 +5473,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_order, t_quarter_order_new, t_quarter_order_undo, t_quarter_order_tabs, t_quarter_order_merge, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_a4_days, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_week_cols, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_repeat_pop, t_weekdays, t_clock, t_clock_list]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_a4_days, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_week_cols, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_stamp, t_stamp_receipt, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_repeat_pop, t_weekdays, t_clock, t_clock_list]:
             k += 1
             if k % n != i % n:
                 continue

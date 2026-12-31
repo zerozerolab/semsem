@@ -164,8 +164,7 @@ const TR = {
   '덤프에 적기': ['Jot it down', 'とりあえず書く'],
   적기: ['Add', '追加'],
   '모두 보기': ['Show all', 'すべて表示'],
-  '다 함': ['All done', '全部済'],
-  예정: ['Upcoming', '予定'],
+  '모두 완료': ['All done', 'すべて完了'],
   함: ['Done', 'した'],
   없음: ['None', 'なし'],
   '이번 달 많이 한 것': ['Most done this month', '今月よくしたこと'],
@@ -180,7 +179,6 @@ const TR = {
   오전: ['Morning', '午前'],
   오후: ['Afternoon', '午後'],
   '저녁|구간': ['Evening', '夜'],
-  '안 함|트래커': ['Missed', 'してない'],
   '기록 없음': ['Nothing recorded', '記録なし'],
   요일별: ['By day', '曜日別'],
   '중요한 일 적기': ['Add an important event', '大事なことを書く'],
@@ -540,7 +538,6 @@ function applyLang(root) {
 /* 자주 쓰는 말(목록 안에서 t라는 이름이 겹치지 않게 미리 만들어 둠) */
 const T_DONE = _t('완료'),
   T_UNDO = _t('완료 취소'),
-  T_NOT = _t('안 함|트래커'),
   T_DEL = n => _t('{0} 삭제', n);
 /* 글꼴: 일본어는 한자·가나를 일본 글꼴로(한국 글꼴로 나오면 한자 모양이 다름) */
 const PF =
