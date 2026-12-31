@@ -95,6 +95,7 @@ function genSeries() {
           end: sr.end,
           cat: sr.cat,
           star: sr.star,
+          ...(sr.nt ? { nt: true } : {}),
           done: false,
           parent: null
         });
@@ -136,6 +137,14 @@ const DRE = {
     v = +v;
     return Number.isFinite(v) ? Math.max(0, Math.min(1440, Math.round(v))) : 0;
   };
+/* 시간 미정 할 일(nt): 날짜만 정한 것. 시각 칸은 늘 9시로 채워 둠: nt를 모르는 옛 버전에서도 사라지지 않고 그날 9시 할 일로 보이게.
+   일정에 딸리지 않음 */
+const NT_AT = 540;
+const ntSet = (o, on) => {
+  if (!on) return delete o.nt, o;
+  delete o.row;
+  return Object.assign(o, { nt: true, start: NT_AT, end: NT_AT, parent: null });
+};
 const cleanItem = i => {
   if (!i || typeof i !== 'object' || !S(i.id) || !DRE.test(i.date) || (i.type !== 'ev' && i.type !== 'td'))
     return null;
@@ -157,6 +166,7 @@ const cleanItem = i => {
   if (i.sid) o.sid = S(i.sid, 40);
   if (Number.isFinite(+i.row) && i.row != null) o.row = Math.max(0, Math.min(50, Math.round(+i.row)));
   if (i.type === 'td' && i.ord != null && Number.isFinite(+i.ord)) o.ord = Math.max(0, Math.min(999, Math.round(+i.ord))); /* 주간·한달에서 끌어 바꾼 할 일 순서(그날 안) */
+  if (i.nt && i.type === 'td') ntSet(o, true);
   return o;
 };
 /* 쿼터 캘린더 항목의 색 번호(0~9). 화면은 모두 검정이라 안 그리지만, 저장·백업 모양을 그대로 두려고 남김.
@@ -279,6 +289,7 @@ const cleanAll = o => {
         end: M(x.end),
         cat: S(x.cat, 20) || 'c1',
         star: !!x.star,
+        ...(x.nt && x.type === 'td' ? { nt: true, start: NT_AT, end: NT_AT } : {}),
         r: x.r,
         from: x.from,
         until: x.until || undefined,
@@ -376,7 +387,7 @@ const canonSlp = o => {
 /* 하나짜리 값: 한쪽만 바뀌었으면 그쪽, 둘 다 바뀌었으면 합치는 법(f), 없으면 나중 쪽 */
 const mix = (b, m, t, mine, f) =>
   eqJ(m, t) || eqJ(m, b) ? t : eqJ(t, b) ? m : f && m !== undefined && t !== undefined ? f(b, m, t, mine) : mine ? m : t;
-const M_TIME = ['type', 'date', 'start', 'end', 'parent']; /* 같이 움직이는 값: 섞지 않고 한쪽 것으로 */
+const M_TIME = ['type', 'date', 'start', 'end', 'parent', 'nt']; /* 같이 움직이는 값: 섞지 않고 한쪽 것으로 */
 const mixRec = (b, m, t, mine) => {
   const o = {},
     pick = L => mix(L.map(k => b?.[k] ?? null), L.map(k => m[k] ?? null), L.map(k => t[k] ?? null), mine),
@@ -384,7 +395,7 @@ const mixRec = (b, m, t, mine) => {
   new Set([...Object.keys(t), ...Object.keys(m)]).forEach(k => {
     const i = tm ? M_TIME.indexOf(k) : -1,
       v = i >= 0 ? tm[i] : k === 'skip' ? [...new Set([...t[k], ...m[k]])] : mix(b?.[k], m[k], t[k], mine);
-    if (v !== undefined) o[k] = v;
+    if (v !== undefined && !(k === 'nt' && !v)) o[k] = v;
   });
   return o;
 };

@@ -79,8 +79,16 @@ document.querySelectorAll('.tin').forEach(box => {
     if (b.value.length === 1) b.value = p2(+b.value);
   });
 });
+/* 할 일의 시각 칸이 비었으면 시간 미정 */
+const noTm = () => kind === 'td' && [...$('fS').querySelectorAll('input')].every(x => x.value === '');
 function setKind(k) {
   kind = k;
+  $('wN').hidden = k !== 'td';
+  if (k === 'ev' && getT('fS') == null) {
+    /* 시간 없던 할 일을 일정으로: 시각이 있어야 해서 9시부터 한 시간 */
+    setT('fS', NT_AT);
+    setT('fE', NT_AT + 60);
+  }
   setTimeout(syncPar);
   $('kind')
     .querySelectorAll('.chip')
@@ -109,13 +117,18 @@ function updRows() {
   $('dTx').textContent = v ? `${D_.md(+v.slice(5, 7) - 1, +v.slice(8))} ${WDS[pd(v).getDay()]}` : '—';
   const s = getT('fS'),
     en = getT('fE');
-  $('tTx').textContent = s == null ? '—' : kind === 'ev' ? `${hm(s)} – ${en == null ? '' : hm(en)}` : hm(s);
+  $('tTx').textContent = noTm() ? _t('미정') : s == null ? '—' : kind === 'ev' ? `${hm(s)} – ${en == null ? '' : hm(en)}` : hm(s);
 }
 const openTm = o => {
   $('tmW').hidden = !o;
   $('tRow').setAttribute('aria-expanded', o);
 };
 $('tRow').onclick = () => openTm($('tmW').hidden);
+$('noT').onclick = () => {
+  $('fS').querySelectorAll('input').forEach(x => (x.value = ''));
+  updRows();
+  openTm(false);
+};
 $('fD').addEventListener('change', updRows);
 ['fS', 'fE'].forEach(id => $(id).addEventListener('input', updRows));
 const PAN = { subP: 'sRow' };
@@ -193,6 +206,7 @@ function openSheet(it, p) {
   $('fD').value = p.date;
   setT('fS', p.start);
   setT('fE', p.end);
+  if (p.nt) $('noT').onclick();
   const sr0 = srOf(it),
     r0 = repOf(it);
   repDays = r0.repDays;
@@ -379,7 +393,7 @@ const fail = t => {
   kbShow($('err'));
 };
 /* 있는 일정·할 일을 새 값으로 바꿈. 고치는 창의 저장과 한달에서 끌어 옮기기(views.js mMoveApply)가 같이 씀 */
-function itChange(it0, { kind, title, date, s, en, cat, parent, star, mo }) {
+function itChange(it0, { kind, title, date, s, en, cat, parent, star, mo, nt }) {
   const tm0 = it0.start !== s || it0.date !== date,
     d0 = it0.date,
     s0 = it0.start,
@@ -388,6 +402,7 @@ function itChange(it0, { kind, title, date, s, en, cat, parent, star, mo }) {
   if (mo) it0.mo = true;
   else delete it0.mo;
   if (tm0) delete it0.row;
+  ntSet(it0, nt);
   if (d0 !== date) delete it0.ord; /* 다른 날로 옮기면 그날 맨 밑(시각 순) */
   /* 반복 중 하루만 날짜를 옮기면 원래 날짜에는 다시 만들지 않음 */
   if (it0.sid && d0 !== date) {
@@ -420,7 +435,7 @@ const srStopAll = (sid, d) => {
 const wdFrom = (date, w) => addD(date, (w - wdOf(date) + 7) % 7);
 /* 규칙을 date부터 바꿈: 뒤에 만들어 둔 날은 지우고(이미 한 것은 남김) 새 규칙으로 다시 만들게 함. 새로 쓰는 규칙들을 돌려줌.
    매주의 요일만 더하고 뺄 때 그대로 둔 요일은 건드리지 않음 */
-function srTurn(sr, { kind, title, date, s, en, cat, star, repSel, repDays }) {
+function srTurn(sr, { kind, title, date, s, en, cat, star, repSel, repDays, nt }) {
   const key = srKey(sr.sid),
     G = series.filter(x => srKey(x.sid) === key),
     keep = repSel === 'w' ? srLive(sr.sid).filter(x => x.r === 'w' && repDays.includes(wdOf(x.from))) : [],
@@ -452,7 +467,7 @@ function srTurn(sr, { kind, title, date, s, en, cat, star, repSel, repDays }) {
         const from = wdFrom(addD(date, 1), w),
           sid = key + '.' + from;
         let x = G.find(q => q.sid === sid);
-        if (!x) series.push((x = { sid, type: kind, title, start: s, end: en, cat, star, r: 'w', from, skip: [] }));
+        if (!x) series.push((x = { sid, type: kind, title, start: s, end: en, cat, star, ...(nt ? { nt } : {}), r: 'w', from, skip: [] }));
         Object.assign(x, { r: 'w', from }); /* 끝나 있던 것을 다시 쓸 때 */
         on.push(x);
         fresh.push(x);
@@ -469,7 +484,7 @@ function srTurn(sr, { kind, title, date, s, en, cat, star, repSel, repDays }) {
 }
 /* 바꾼(또는 새로 적은) 것의 반복 규칙을 맞추고 모자란 날을 만듦 */
 function itSeries(it0, v) {
-  const { kind, title, date, s, en, cat, star, repSel, repDays, until } = v,
+  const { kind, title, date, s, en, cat, star, repSel, repDays, until, nt } = v,
     sr = srOf(it0);
   if (sr) {
     const mate = i => i.sid && srKey(i.sid) === srKey(sr.sid);
@@ -483,12 +498,14 @@ function itSeries(it0, v) {
       series.filter(mate).forEach(x => {
         if (!on.includes(x)) return until && srStop(x, addD(until, -1)); /* 전에 뺀 요일도 새 기간을 안 넘게 */
         Object.assign(x, { type: kind, title, start: s, end: en, star });
+        if (nt) x.nt = true;
+        else delete x.nt;
         if (until) x.until = until;
         else delete x.until;
       });
       items.forEach(i => {
         if (mate(i) && i.date > date) {
-          Object.assign(i, { type: kind, title, start: s, end: kind === 'td' ? s : en, star });
+          ntSet(Object.assign(i, { type: kind, title, start: s, end: kind === 'td' ? s : en, star }), nt);
         }
       });
       /* 기간이 줄면 그 뒤 것은 지움(이미 한 것은 남김) */
@@ -507,6 +524,7 @@ function itSeries(it0, v) {
         end: en,
         cat,
         star,
+        ...(nt ? { nt } : {}),
         r: repSel,
         from,
         skip: [],
@@ -522,6 +540,8 @@ $('form').addEventListener('submit', e => {
     date = $('fD').value;
   let s = getT('fS');
   let en = getT('fE');
+  const nt = noTm();
+  if (nt) s = NT_AT;
   if (!title) return fail(_t('제목을 입력해 주세요'));
   if (!date || s == null) return openTm(true), fail(_t('날짜와 시각을 정해 주세요'));
   const until = repSel && repEnd ? $('fRepTo').value : '';
@@ -534,10 +554,10 @@ $('form').addEventListener('submit', e => {
   /* 할 일은 시각으로 소속이 정해짐: 그 시각을 품은 일정(가장 짧은 것) 아래로 */
   const op =
     par && items.find(i => i.id === par && i.type === 'ev' && i.date === date && i.start <= s && i.end > s);
-  const parent = kind === 'td' ? (op ? op.id : hostAt(date, s, editId)) : null;
+  const parent = kind === 'td' && !nt ? (op ? op.id : hostAt(date, s, editId)) : null;
   const star = $('fStar').getAttribute('aria-pressed') === 'true',
     mo = kind === 'ev' && $('fMo').getAttribute('aria-checked') === 'true';
-  const v = { kind, title, date, s, en, cat, parent, star, mo, repSel, repDays, until };
+  const v = { kind, title, date, s, en, cat, parent, star, mo, repSel, repDays, until, nt };
   /* 추가를 안 누르고 적어만 둔 세부 할 일도 같이 저장 */
   const sub = kind === 'ev' ? $('subI').value.trim().slice(0, 200) : '';
   if (sub) draftSubs.push({ title: sub, done: false });
@@ -547,7 +567,7 @@ $('form').addEventListener('submit', e => {
     it0 = items.find(i => i.id === editId);
     itChange(it0, v);
   } else {
-    it0 = { id: uid(), type: kind, title, date, start: s, end: en, cat, done: false, parent, star, ...(mo ? { mo } : {}) };
+    it0 = { id: uid(), type: kind, title, date, start: s, end: en, cat, done: false, parent, star, ...(mo ? { mo } : {}), ...(nt ? { nt } : {}) };
     items.push(it0);
   }
   if (kind === 'ev')
@@ -813,6 +833,7 @@ function dragStart() {
   if (lifted) {
     lifted.classList.add('lift');
     document.body.classList.add('ibdrag');
+    if (drag.chip) document.body.classList.add('dtdrag');
     let a = $('dav');
     if (!a) {
       a = document.createElement('div');
@@ -900,13 +921,25 @@ function dragMove(cy) {
       '24px',
       'calc(52% + 4px)'
     );
-  } else if (d.mode === 'ib') {
+  } else if (d.mode === 'ib' || d.mode === 'nt') {
     /* 들기만 하고 안 옮기면 놓아도 그대로 */ if (!d.mv) {
       if (Math.hypot(lastCX - d.x0, cy - d.y0) < 16) {
         d.a = null;
         return;
       }
       d.mv = true;
+    }
+    /* 옆 글자("덤프"/"오늘") 위: 그쪽으로 옮길 자리. 글자가 작아서 둘레까지 넉넉히 받음 */
+    const tg = document.querySelector('#dump .dt[aria-pressed="false"]'),
+      tr = tg.getBoundingClientRect();
+    d.to = lastCX > tr.left - 14 && lastCX < tr.right + 24 && cy > tr.top - 16 && cy < tr.bottom + 16;
+    tg.classList.toggle('hot', d.to);
+    $('dav').textContent = d.to ? _t((d.mode === 'nt' ? '덤프' : ntDay()) + '로 · {0}', d.it.title) : d.it.title;
+    moveAv(lastCX, cy);
+    if (d.to) {
+      d.a = null;
+      $('ghost')?.remove();
+      return;
     }
     const hb = $('week').getBoundingClientRect().bottom;
     if (cy < hb) {
@@ -961,10 +994,27 @@ function autoScroll() {
   }
   requestAnimationFrame(autoScroll);
 }
+/* 덤프 → 보고 있는 날(시간 미정) / 그날 → 덤프. 덤프에는 글만 남으므로 날짜·중요 표시·분류는 빠지고, 반복은 그날 것만 뺌. 4초 동안 되돌리기 */
+function ntMove(it, day) {
+  const before = JSON.stringify({ mevs, mrng, n: syncN, items, series, inbox });
+  if (day) {
+    inbox = inbox.filter(i => i.id !== it.id);
+    items.push(ntSet({ id: uid(), type: 'td', date: sel, title: it.title, cat: cats[0].id, done: false }, true));
+  } else {
+    const s = it.sid && series.find(x => x.sid === it.sid);
+    if (s) (s.skip = s.skip || []).push(it.date);
+    items = items.filter(i => i.id !== it.id);
+    inbox.push({ id: uid(), title: it.title, done: false });
+  }
+  save();
+  render();
+  mUndoShow(before);
+}
 $('dump').addEventListener('pointerdown', e => {
   const c = e.target.closest('.dchip');
   if (!c || e.button > 0 || e.target.closest('.cx')) return;
-  const it = inbox.find(i => i.id === c.dataset.dp);
+  const nt = dumpTab === 'nt',
+    it = nt ? items.find(i => i.id === c.dataset.id) : inbox.find(i => i.id === c.dataset.dp);
   if (!it) return;
   drag = {
     x0: e.clientX,
@@ -972,7 +1022,7 @@ $('dump').addEventListener('pointerdown', e => {
     m0: 0,
     on: false,
     touch: e.pointerType !== 'mouse',
-    mode: 'ib',
+    mode: nt ? 'nt' : 'ib',
     it,
     chip: c
   };
@@ -986,6 +1036,20 @@ $('dump').addEventListener(
   { passive: false }
 );
 $('dump').addEventListener('click', e => {
+  if (dragJustEnded) return (dragJustEnded = false);
+  const dt = e.target.closest('[data-dt]');
+  if (dt) {
+    if (dt.dataset.dt === dumpTab) return;
+    const on = document.activeElement === $('dpi');
+    dumpTab = dt.dataset.dt;
+    dumpFull = null;
+    if ($('chips')) $('chips').scrollTop = 0;
+    renderDump();
+    if (on) $('dpi').focus({ preventScroll: true });
+    return;
+  }
+  if (e.target.closest('[data-ck]')) ntHold();
+  if (tapItem(e)) return;
   if (e.target.closest('#dmore')) {
     dumpOpen = !dumpOpen;
     dumpFull = null;
@@ -1005,30 +1069,40 @@ $('dump').addEventListener('click', e => {
   }
   const x = e.target.closest('[data-dpx]');
   if (x) {
-    inbox = inbox.filter(i => i.id !== x.dataset.dpx);
+    const before = JSON.stringify({ mevs, mrng, n: syncN, items, series, inbox });
+    if (dumpTab === 'nt') {
+      /* 반복이면 이날 것만 */
+      const it = items.find(i => i.id === x.dataset.dpx),
+        s = it?.sid && series.find(q => q.sid === it.sid);
+      if (s) (s.skip = s.skip || []).push(it.date);
+      items = items.filter(i => i !== it);
+    } else inbox = inbox.filter(i => i.id !== x.dataset.dpx);
     save();
     render();
+    mUndoShow(before, '지움');
   }
 });
 $('dump').addEventListener('submit', e => {
   e.preventDefault();
   const v = $('dpi').value.trim();
   if (!v) return;
-  inbox.push({ id: uid(), title: v, done: false });
+  $('dpi').value = '';
+  if (dumpTab === 'nt') items.push(ntSet({ id: uid(), type: 'td', date: sel, title: v, cat: cats[0].id, done: false }, true));
+  else inbox.push({ id: uid(), title: v, done: false });
   save();
   render();
   if (dumpOpen) $('chips').scrollTop = 1e5;
   $('dpi').focus({ preventScroll: true });
 });
 /* 적기를 눌러도 적는 칸의 초점이 그대로: 자판이 내려갔다 다시 뜨지 않게 */
-$('dump').addEventListener('mousedown', e => e.target.closest('[type=submit]') && document.activeElement === $('dpi') && e.preventDefault());
+$('dump').addEventListener('mousedown', e => e.target.closest('[type=submit],[data-dt]') && document.activeElement === $('dpi') && e.preventDefault());
 window.addEventListener('pointermove', e => {
   if (!drag) return;
   const dx = e.clientX - drag.x0,
     dy = e.clientY - drag.y0;
   if (!drag.on) {
     if (drag.touch) {
-      if (Math.hypot(dx, dy) > (drag.mode === 'ib' || drag.el ? 14 : 8)) {
+      if (Math.hypot(dx, dy) > (drag.chip || drag.el ? 14 : 8)) {
         clearTimeout(drag.timer);
         drag = null;
       }
@@ -1063,13 +1137,19 @@ function dragEnd(cancel) {
   drag = null;
   if (d.chip || d.el) {
     (d.chip || d.el).classList.remove('lift');
-    document.body.classList.remove('ibdrag');
+    document.body.classList.remove('ibdrag', 'dtdrag');
+    document.querySelector('#dump .dt.hot')?.classList.remove('hot');
     const a = $('dav');
     if (a) a.hidden = true;
   }
   const g = $('ghost');
   if (g) g.remove();
   $('tl').classList.remove('dragging');
+  if (d.on && d.chip) {
+    dragJustEnded = true;
+    setTimeout(() => (dragJustEnded = false), 400);
+  }
+  if (d.on && !cancel && d.to) return ntMove(d.it, d.mode === 'ib');
   if (!d.on || cancel || d.a == null) return;
   dragJustEnded = true;
   setTimeout(() => (dragJustEnded = false), 400);
@@ -1097,6 +1177,12 @@ function dragEnd(cancel) {
         i.end = i.start;
       }
     });
+    save();
+    render();
+  } else if (d.mode === 'nt') {
+    ntSet(d.it, false);
+    if (d.ev) Object.assign(d.it, { type: 'ev', start: d.a, end: d.b, parent: null });
+    else Object.assign(d.it, { start: d.a, end: d.a, parent: hostY(d.y) || hostAt(sel, d.a, null), row: rowY(d.y) });
     save();
     render();
   } else if (d.mode === 'ib') {
