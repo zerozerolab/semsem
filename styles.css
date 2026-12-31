@@ -1312,22 +1312,51 @@ dialog:focus {
 .tin {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 2px;
-  padding: 0 6px;
 }
+.tm2 .tin {
+  padding: 0;
+}
+/* 칸 안의 오전·오후: 누르면 바뀜. 오른쪽에 가는 선 */
+.tin .ap {
+  position: relative;
+  flex: none;
+  align-self: stretch;
+  width: 58px;
+  font-size: 17px;
+  white-space: nowrap;
+}
+.tin .ap::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 10px);
+  right: 0;
+  width: 1px;
+  height: 20px;
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+}
+.tin .ap:focus-visible {
+  outline-offset: -5px;
+  border-radius: var(--r);
+}
+/* 시와 분이 남은 폭을 반씩. 콜론에 붙여 한 자리 시(9)와 두 자리 시(10)의 콜론과 분이 같은 자리 */
 .tin input {
-  width: 2.2ch;
+  flex: 1 1 0;
+  width: 0;
+  height: 44px;
   min-width: 0;
   border: 0;
   background: transparent;
   font: inherit;
   font-size: 17px;
   font-weight: 700;
-  text-align: center;
+  text-align: left;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
   padding: 0;
+}
+.tin .ap + input {
+  text-align: right;
 }
 .tin input:focus {
   outline: none;

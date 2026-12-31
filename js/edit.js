@@ -7,22 +7,57 @@ let kind = 'ev',
   editId = null,
   armed = false,
   draftSubs = []; /* draftSubs: 새 일정을 저장하기 전에 적어둔 세부 할 일 */
-/* 시각: 돌리는 휠 대신 숫자 입력 (시:분, 24시간) */
+/* 시각: 돌리는 휠 대신 숫자 입력 (오전·오후 | 시:분). 적는 칸만 12시간이고 저장하는 값(0시부터 몇 분)과 다른 화면의 시각은 24시간 그대로.
+   칸(.tin)에 붙는 표시: pm 오후(1)인지 / end 하루의 끝(24:00)인지. 보이는 것은 0시와 같은 "오전 12:00"이라 따로 적어 둠 / own 오전·오후를 손으로 고르고 아직 시를 안 적음 */
+const AP = [_t('오전|시각'), _t('오후|시각')];
+function setAp(box, pm) {
+  const b = box.querySelector('.ap');
+  box.dataset.pm = +pm;
+  b.textContent = AP[+pm];
+  b.setAttribute('aria-label', _t('{0} {1}, 누르면 {2}', _t(box.id === 'fS' ? '시작' : '종료'), AP[+pm], AP[+!pm]));
+}
 function setT(id, m) {
-  const [a, b] = $(id).querySelectorAll('input');
-  a.value = p2(Math.floor(m / 60) % 24 === 0 && m >= 1440 ? 24 : Math.floor(m / 60));
+  const box = $(id),
+    [a, b] = box.querySelectorAll('input'),
+    h = Math.floor(m / 60);
+  a.value = h % 12 || 12;
   b.value = p2(m % 60);
+  Object.assign(box.dataset, { end: +(h === 24), own: 0 });
+  setAp(box, h % 24 >= 12);
 }
 function getT(id) {
-  const [a, b] = $(id).querySelectorAll('input');
+  const box = $(id),
+    [a, b] = box.querySelectorAll('input');
   if (a.value === '') return null;
-  const h = +a.value,
-    mi = b.value === '' ? 0 : +b.value;
-  if (isNaN(h) || isNaN(mi) || h > 24 || mi > 59 || (h === 24 && mi > 0)) return null;
+  let h = +a.value;
+  const mi = b.value === '' ? 0 : +b.value;
+  if (isNaN(h) || isNaN(mi) || h > 24 || mi > 59) return null;
+  if (h > 0 && h <= 12) h = (h % 12) + 12 * +box.dataset.pm;
+  if (h === 0 && mi === 0 && +box.dataset.end) h = 24;
   return h * 60 + mi;
 }
+/* 다 적은 시를 12시간으로 바꿔 둠. 1~11은 지금 오전·오후 그대로. 0·13~24는 24시간으로 읽고, 12는 낮 12시(24시간으로 적던 것과 같게).
+   오전·오후를 손으로 고른 바로 뒤에 적은 12만 고른 쪽 그대로 */
+function hourIn(box) {
+  const a = box.querySelector('input'),
+    h = +a.value;
+  if (a.value === '' || h > 24) return;
+  if (h === 0 || h > 12 || (h === 12 && !+box.dataset.own)) setAp(box, h >= 12 && h < 24);
+  Object.assign(box.dataset, { end: +(h === 24), own: 0 });
+  a.value = h % 12 || 12;
+}
 document.querySelectorAll('.tin').forEach(box => {
-  const [a, b] = box.querySelectorAll('input');
+  const [a, b] = box.querySelectorAll('input'),
+    ap = box.querySelector('.ap');
+  setAp(box, false);
+  /* 시각을 적다가 눌러도 초점과 자판은 그대로 */
+  ap.addEventListener('mousedown', e => box.contains(document.activeElement) && e.preventDefault());
+  ap.onclick = () => {
+    if (a.value === '0') hourIn(box);
+    setAp(box, !+box.dataset.pm);
+    Object.assign(box.dataset, { end: 0, own: 1 });
+    updRows();
+  };
   [a, b].forEach(el => {
     el.addEventListener('focus', () => el.select());
     el.addEventListener('input', () => {
@@ -30,13 +65,15 @@ document.querySelectorAll('.tin').forEach(box => {
     });
   });
   a.addEventListener('input', () => {
-    if (a.value.length === 2 || +a.value > 2) b.focus();
+    if (a.value.length < 2 && +a.value < 2) return; /* 0·1은 한 자리 더 기다림 */
+    hourIn(box);
+    b.focus();
   });
   b.addEventListener('keydown', e => {
     if (e.key === 'Backspace' && b.value === '') a.focus();
   });
   a.addEventListener('blur', () => {
-    if (a.value.length === 1) a.value = p2(+a.value);
+    if (a.value === '0') hourIn(box);
   });
   b.addEventListener('blur', () => {
     if (b.value.length === 1) b.value = p2(+b.value);

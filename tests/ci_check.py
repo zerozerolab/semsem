@@ -182,6 +182,68 @@ def t_midnight(b, url):
     a.close()
 
 
+def t_ampm(b, url):
+    print('[적는 창: 오전·오후]')
+    its = [item(1, typ='ev', start=1380, end=1440, title='자정까지'), item(2, typ='ev', start=0, end=30, title='자정부터'),
+           item(3, typ='ev', start=690, end=720, title='낮 12시까지'), item(4, typ='ev', start=720, end=780, title='낮 12시부터'),
+           item(5, start=1439), item(6, start=0), item(7, start=1440)]
+    shown = """[...document.querySelectorAll('#fS,#fE')].map(x=>x.querySelector('.ap').textContent+' '+[...x.querySelectorAll('input')].map(i=>i.value).join(':'))"""
+    a = App(b, url, {'items': its})
+    r, had = [], a.ev('items.map(i=>[i.id,i.start,i.end])')
+    for i in range(1, 8):
+        a.ev(f"openSheet(items.find(i=>i.id==='ci{i}'));openTm(true)")
+        r.append(a.ev(shown))
+        a.pg.click('#sheet button[type=submit]')
+    check('밤 12시·낮 12시가 오전 12:00·오후 12:00으로 보임', r[:4] == [['오후 11:00', '오전 12:00'], ['오전 12:00', '오전 12:30'], ['오전 11:30', '오후 12:00'], ['오후 12:00', '오후 1:00']]
+          and [x[0] for x in r[4:]] == ['오후 11:59', '오전 12:00', '오전 12:00'], str(r))
+    now = a.ev('items.map(i=>[i.id,i.start,i.end])')
+    check('열어서 그대로 저장하면 시각이 안 바뀜(0시와 24시도)', now == had, str(now))
+    # 자판으로 적기: 시 칸을 누르고 숫자를 이어서. 앞은 처음 시각, 뒤는 저장되는 분
+    new = "$('sheet').close();openSheet(null,{type:'td',date:sel,start:%d,end:%d,cat:'c1',parent:null});openTm(true)"
+    bad = []
+    for m, keys, want in ((540, '9', 540), (540, '1105', 665), (540, '14', 840), (540, '1430', 870), (900, '930', 1290), (900, '0930', 1290), (900, '1405', 845), (900, '11', 1380),
+                          (540, '1200', 720), (900, '1200', 720), (900, '0015', 15), (540, '1859', 1139), (1290, '1000', 1320), (540, '2', 120)):
+        a.ev(new % (m, m))
+        a.pg.locator('#fS input').first.click()
+        a.pg.keyboard.type(keys)
+        got = a.ev("getT('fS')")
+        bad += [[m, keys, want, got]] if got != want + (0 if len(keys) > 2 else m % 60) else []
+    check('자판으로 이어 적으면 24시간으로 적은 것도 맞는 오전·오후로', not bad, str(bad))
+    a.ev(new % (900, 960))
+    ap = a.pg.locator('#fS .ap')
+    r = [ap.get_attribute('aria-label')]
+    a.pg.locator('#fS input').first.click()
+    ap.click()
+    r += [a.ev("getT('fS')"), ap.get_attribute('aria-label'), a.ev("document.activeElement===$('fS').querySelector('input')"), a.ev("$('tTx').textContent")]
+    a.pg.keyboard.type('12')
+    r.append(a.ev("getT('fS')"))
+    check('오후를 누르면 오전으로(초점은 그대로), 바로 뒤에 적은 12는 밤 12시', r == ['시작 오후, 누르면 오전', 180, '시작 오전, 누르면 오후', True, '03:00', 0], str(r))
+    # 종료가 시작보다 빠르면 저장이 안 되고, 종료 오전 12:00은 그날 끝
+    a.ev("$('sheet').close();openSheet(items.find(i=>i.id==='ci3'));openTm(true)")
+    ap.click()
+    a.pg.click('#sheet button[type=submit]')
+    r = [a.ev("$('sheet').open&&!$('err').hidden"), a.ev("items.find(i=>i.id==='ci3').start")]
+    a.pg.locator('#fE .ap').click()
+    a.pg.click('#sheet button[type=submit]')
+    r += [a.ev("$('sheet').open"), a.ev("(i=>[i.start,i.end])(items.find(i=>i.id==='ci3'))")]
+    check('종료가 시작보다 빠르면 저장이 막히고 기록은 그대로, 종료 오전 12:00은 그날 끝', r == [True, 690, False, [1410, 1440]] and not a.errs, f'{r} {a.errs}')
+    a.close()
+    # 자리: 폭과 언어가 달라도 칸 안에 들어가고, 한 자리 시와 두 자리 시의 콜론이 칸 안 같은 자리
+    bad = []
+    for w in (320, 390, 430):
+        for lang in ('ko', 'en', 'ja'):
+            ctx = b.new_context(viewport={'width': w, 'height': 844}, locale='ko-KR', timezone_id='Asia/Seoul')
+            a = App(b, url, {'items': its}, ctx=ctx, before=f"localStorage.setItem('semsem.lang','{lang}');")
+            a.ev("openSheet(items.find(i=>i.id==='ci1'));setT('fS',1430);setT('fE',545);openTm(true);document.fonts.ready.then(()=>0)")
+            a.pg.wait_for_timeout(300)
+            r = a.ev("""[...document.querySelectorAll('#fS,#fE')].map(x=>{const g=e=>{const r=document.createRange();r.selectNodeContents(e);return r.getBoundingClientRect()},b=x.getBoundingClientRect(),p=x.querySelector('.ap'),t=g(p),q=p.getBoundingClientRect(),
+              i=[...x.querySelectorAll('input')];return[t.left-q.left,q.right-t.right,i.every(e=>e.scrollWidth<=e.clientWidth),b.right-i[1].getBoundingClientRect().right,g(x.querySelector('span')).left-b.left,q.width,q.height,b.right<=innerWidth]})""")
+            if any(x[0] < 6 or x[1] < 6 or not x[2] or x[3] < -.1 or x[5] < 44 or x[6] < 44 or not x[7] for x in r) or abs(r[0][4] - r[1][4]) > .5:
+                bad.append([w, lang, r])
+            a.close()
+    check('폭 320·390·430과 세 언어에서 글자가 칸 안에 있고 콜론이 같은 자리', not bad, str(bad))
+
+
 def t_long(b, url):
     print('[경계: 긴 글]')
     long = '가' * 500
@@ -5472,7 +5534,7 @@ def main():
     chrome = os.environ.get('CHROME') or ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None)
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
-        for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
+        for t in [t_empty, t_many, t_midnight, t_ampm, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_order, t_quarter_order_new, t_quarter_order_undo, t_quarter_order_tabs, t_quarter_order_merge, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
                   t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_a4_days, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_week_cols, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_stamp, t_stamp_receipt, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_repeat_pop, t_weekdays, t_clock, t_clock_list]:
             k += 1
