@@ -16,7 +16,7 @@
 | --- | --- |
 | `js/i18n.js` | 한·영·일 번역표(`TR`)와 `_t()`, 날짜 글씨(`D_`), 기기 설정 읽고 쓰기(`getPref`·`setPref`) |
 | `js/core.js` | 날짜 도구, 반복 만들기, 읽은 값 정리(`cleanAll`), 저장(`save`·`saveSlp`), 여러 탭 합치기, 되돌리기 |
-| `js/views.js` | 네 화면 그리기: 하루(`renderTL`), 시계(`renderClock`, 원은 `clockFace`), 주간(`renderWeekView`), 한달(`renderMonth`). 한달 그날 창과 주간·한달 끌기, 자판이 뜰 때 창 자리(`kb…`)와 덤프·주간 메모 줄 자리(`up…`) |
+| `js/views.js` | 네 화면 그리기: 하루(`renderTL`, 밑의 덤프 칸은 `renderDump`), 시계(`renderClock`, 원은 `clockFace`), 주간(`renderWeekView`), 한달(`renderMonth`). 한달 그날 창과 주간·한달 끌기, 자판이 뜰 때 창 자리(`kb…`)와 덤프·주간 메모 줄 자리(`up…`) |
 | `js/datepick.js` | 날짜 고르는 흰 달력(`dpOpen`). 앱의 날짜 칸은 모두 이것을 씀: 버튼에 `data-dpf="입력 칸 id"`를 붙이면 누를 때 뜨고, 고르면 그 입력 칸 값이 바뀌고 `change`가 남. 기기 기본 달력(`input type=date`)은 바탕색을 웹에서 못 바꿔서 안 씀. 쿼터 캘린더의 반복 "직접 고르기"는 여러 날(`many`)을 고름 |
 | `js/quarter.js` | 쿼터 캘린더 창(한달 큰 제목을 누르면 뜸) |
 | `js/edit.js` | 일정·할 일 적고 고치는 창, 하루 화면 끌어서 옮기기, 분류 편집, 모두 지우기 |
@@ -37,7 +37,7 @@
 
 | 칸 | 모양 |
 | --- | --- |
-| `items` | 일정·할 일 `{ id, type: 'ev'\|'td', date: 'YYYY-MM-DD', start, end, title, cat, done, parent }`. 시각은 0시부터 몇 분인지. `parent`는 딸린 일정의 id. 있을 때만: `star` 중요, `mo` 한달에 표시, `sid` 반복 규칙, `cal` 캘린더에서 가져옴, `row` 일정 안의 줄, `ord` 그날 할 일 순서 |
+| `items` | 일정·할 일 `{ id, type: 'ev'\|'td', date: 'YYYY-MM-DD', start, end, title, cat, done, parent }`. 시각은 0시부터 몇 분인지. `parent`는 딸린 일정의 id. 있을 때만: `star` 중요, `mo` 한달에 표시, `sid` 반복 규칙, `cal` 캘린더에서 가져옴, `row` 일정 안의 줄, `ord` 그날 할 일 순서, `nt` 시간 미정 할 일(아래) |
 | `series` | 반복 규칙 `{ sid, type, title, start, end, cat, star, r: 'd'\|'wd'\|'we'\|'w', from, until, skip: [날짜] }`. 90일치를 `items`로 미리 만들어 둠. 요일을 여러 개 고른 것은 아래 "요일 여러 개 반복" |
 | `inbox` | 덤프 `{ id, title, done }` |
 | `dmemos` · `memos` | 날짜별 메모 · 주간 메모(그 주 월요일 날짜) |
@@ -58,6 +58,19 @@
 - 묶음에서 지금 쓰는 요일은 가장 늦게까지 이어지는 규칙들(`srLive`). 뺀 요일은 지우지 않고 `until`을 하루라도 더 일찍 끝냄: 지우면 옛 백업을 합칠 때 되살아남.
 - 고치기는 `itSeries`·`srTurn`(edit.js), 지금 값 읽기는 `repOf`(core.js), 백업 합치기는 `bkApply`의 `mates`(manage.js).
 - 다른 판(앱스토어판 등)으로 옮길 때도 같은 모양으로 저장할 것. 묶음을 모르는 판에서도 기록은 안 사라지고 요일마다 따로 고쳐질 뿐임.
+
+**시간 미정 할 일** — 날짜만 정한 할 일은 `nt: true`. 시각이 있는 할 일에는 이 칸이 없음. 반복 규칙(`series`)에도 같은 칸이 붙음.
+
+```
+{ id: 'abc', type: 'td', date: '2026-12-02', start: 540, end: 540, nt: true, parent: null, … }
+```
+
+- `start`·`end`는 늘 9시(`NT_AT`, core.js)로 채움. 비우면 이 칸을 모르는 판이 0시로 읽어 수면 시간에 걸치기 때문. 모르는 판에서는 그날 9시 할 일로 보이고, 거기서 다시 저장하면 `nt`만 빠지고 할 일은 남음.
+- 켜고 끄는 것은 `ntSet` 한 곳. 켜면 일정에 안 딸리고(`parent` 없음) 줄(`row`)도 없음. `hostAt`으로 일정을 찾기 전에 `nt`인지 먼저 볼 것.
+- 두 탭 합치기에서는 시각과 한 묶음(`M_TIME`)이라 한쪽의 "시각 정함"과 다른 쪽의 "시간 미정"이 섞이지 않음.
+- 하루 화면에서는 덤프 칸(`renderDump`, views.js)에서 `dumpTab`으로 덤프(`ib`)와 그날 것(`nt`)을 바꿔 그림. 줄 맞춤은 `dumpInk`: 글자 폭이 아니라 그려진 끝으로 재서 맞춤. 둘 사이를 옮기는 것은 `ntMove`(edit.js).
+- 시각 순으로 늘어놓을 때는 `tdTime`: 시간 없는 것이 맨 앞.
+- 다른 판(앱스토어판 등)으로 옮길 때도 같은 모양으로 저장할 것.
 
 **쿼터 캘린더 묶음** — 여기도 새 칸이나 새 값이 없음. 날짜를 직접 여러 개 고른 항목과, 반복하는 날마다 따로 적은 메모는 `qcal`의 보통 항목으로 하나씩 두고 `id`의 점 앞을 같게 해서 묶음.
 

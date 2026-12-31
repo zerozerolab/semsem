@@ -4930,6 +4930,141 @@ def t_dump_drag(b, url):
     a.close()
 
 
+# 덤프 칸 줄 맞춤: 화면 그림에서 글자 점의 끝을 잼. h 머리 글자 앞, e "모두 보기" 끝, c 둥근 칸 [앞, 끝], f 적는 칸 앞·적기 끝, i 칸 안의 앞(첫 칸·둘째 칸·적는 칸), g 틈(머리 글자 밑-둥근 칸, 둥근 칸-적는 칸), n "오늘" 앞, d 덤프 칸 높이
+DUMP_JS = """async([png,z])=>{const im=new Image();im.src='data:image/png;base64,'+png;await im.decode();const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);
+  const ink=(l,t,r,b,k=140)=>{l=Math.floor(l*z);t=Math.ceil(t*z);const w=Math.floor(r*z)-l,h=Math.floor(b*z)-t,d=x.getImageData(l,t,w,h).data;let a=1e9,e=-1,v=-1;for(let i=0;i<d.length;i+=4)if(d[i]<k){const p=i/4%w;a=Math.min(a,p);e=Math.max(e,p);v=Math.max(v,Math.floor(i/4/w))}return {l:(l+a)/z,r:(l+e+1)/z,b:(t+v+1)/z}};
+  const R=q=>(q.nodeType?q:document.querySelector(q)).getBoundingClientRect(),f=v=>Math.round(v*100)/100,D=R('.dh'),on=R('.dt[data-dt=ib]'),nt=R('.dt[data-dt=nt]'),m=R('#dmore'),g=[...document.querySelectorAll('.dg')].slice(0,2).map(R),P=R('#dpi'),B=R('#dpf button');
+  const h=ink(on.left-3,D.top,on.left+30,D.bottom,190),e=ink(m.left,D.top,innerWidth,D.bottom),t=ink(nt.left-3,D.top,nt.right,D.bottom,190);
+  return {h:f(h.l),e:f(e.r),c:[f(g[0].left),f(g[1].right)],f:[f(P.left),f(B.right)],i:[...g.map(q=>f(ink(q.left+5,q.top+9,q.left+40,q.bottom-9).l-q.left)),f(ink(P.left+4,P.top+4,P.left+40,P.bottom-4,200).l-P.left)],g:[f(g[0].top-h.b),f(P.top-g[1].bottom)],n:f(t.l),d:f(R('#dump').height)}}"""
+
+
+def t_untimed(b, url):
+    print('[하루: 덤프 칸의 오늘(시간 미정 할 일)]')
+    nt = lambda i, title, **kw: item(i, title=title, start=540, nt=True, **kw)
+    dp = lambda n: [{'id': f'd{i}', 'title': ['우표 사기', '겨울 이불 꺼내기', '사진 인화'][i % 3], 'done': False} for i in range(n)]
+    st = "[[...document.querySelectorAll('.dt')].map(e=>e.innerText+(e.getAttribute('aria-pressed')==='true'?'*':'')).join(),[...document.querySelectorAll('#chips .dg')].map(e=>e.querySelector('.dchip').innerText+(e.classList.contains('done')?'(함)':'')).join()]"
+    # 줄 맞춤
+    bad = []
+    for w in (320, 375, 393, 430):
+        for lang in ('ko', 'en', 'ja'):
+            at = set()
+            for n in (5, 12):
+                ctx = b.new_context(viewport={'width': w, 'height': 850}, device_scale_factor=4, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+                a = App(b, url, {'items': [nt(i, t) for i, t in enumerate(['택배 보내기', '서류 내기', '건전지 사기'])], 'inbox': dp(n)}, ctx=ctx, before=f"try{{localStorage.setItem('semsem.lang','{lang}')}}catch(e){{}}")
+                for k in ('ib', 'nt'):
+                    a.pg.click(f'[data-dt={k}]')
+                    a.pg.wait_for_timeout(100)
+                    r = a.pg.evaluate(DUMP_JS, [base64.b64encode(a.pg.screenshot()).decode(), 4])
+                    at.add((r['n'], r['d']))
+                    x = [r['h'] - 16, r['c'][0] - 16, r['f'][0] - 16, r['e'] - w + 16, r['c'][1] - w + 16, r['f'][1] - w + 16] + [v - 13 for v in r['i']]
+                    if max(map(abs, x)) > .5 or abs(r['g'][1] - 8) > .3 or (lang == 'ko' and abs(r['g'][0] - 8) > .6) or a.errs:
+                        bad.append(f'{w} {lang} {n} {k} {r} {a.errs}')
+                a.close()
+            if len({v[1] for v in at}) != 1 or max(v[0] for v in at) - min(v[0] for v in at) > .3:
+                bad.append(f'{w} {lang} 자리가 밀림 {at}')
+    check('폭 네 가지·세 언어: 왼쪽·오른쪽 끝과 칸 안의 앞이 한 줄, 틈이 같음, 눌러 바꾸거나 덤프가 두 자리가 돼도 "오늘"과 높이가 그대로', not bad, '; '.join(bad[:3]))
+    # 바꾸기 · 체크 · 적기
+    a = App(b, url, {'items': [nt(1, '택배'), nt(2, '서류'), nt(3, '전구')], 'inbox': dp(1)})
+    r = [a.ev(st)]
+    a.pg.fill('#dpi', '적던 글')
+    a.pg.click('[data-dt=nt]')
+    r += [a.ev(st), a.ev("[$('dpi').value,$('dpi').placeholder,document.activeElement.id]")]
+    a.pg.fill('#dpi', '')
+    a.ev('document.activeElement.blur()')
+    a.pg.click('#chips .ck')
+    r += [a.ev(st)]
+    a.pg.wait_for_timeout(1200)
+    r += [a.ev(st)]
+    a.pg.fill('#dpi', '우유')
+    a.pg.click('#dpf button')
+    r += [a.ev("items.filter(i=>i.title==='우유').map(i=>[i.type,i.nt,i.start,i.date===T,i.parent])"), a.ev('[inbox.length,document.activeElement.id]')]
+    a.pg.click('#next')
+    a.pg.wait_for_timeout(200)
+    r += [a.ev(st), a.ev("$('dpi').placeholder")]
+    want = [['덤프 1*,오늘 3', '우표 사기'], ['덤프 1,오늘 3*', '택배,서류,전구'], ['적던 글', '오늘 할 일 적기', 'dpi'], ['덤프 1,오늘 2*', '택배(함),서류,전구'], ['덤프 1,오늘 2*', '서류,전구,택배(함)'], [['td', True, 540, True, None]], [1, 'dpi'], ['덤프 1,이날 0*', ''], '이날 할 일 적기']
+    check('처음은 덤프. 바꿔도 적던 글과 초점 그대로, 체크하면 잠시 뒤 뒤로, 적으면 그날 것, 다른 날은 "이날"', r == want and not a.errs, f'{r} {a.errs}')
+    a.close()
+    # 끌기: 시간표 오른쪽은 할 일(일정 안이면 그 일정 것), 왼쪽은 일정. 옆 글자에 놓으면 덤프와 그날 사이
+    a = App(b, url, {'items': [item(9, typ='ev', start=600, end=660), nt(1, '택배', star=True), nt(2, '서류'), nt(3, '전구', star=True)], 'inbox': dp(1)})
+
+    def pull(x, y):
+        c = a.pg.locator('#chips .dchip').first.bounding_box()
+        a.pg.mouse.move(c['x'] + 10, c['y'] + 15)
+        a.pg.mouse.down()
+        for i in range(1, 13):
+            a.pg.mouse.move(c['x'] + 10 + (x - c['x'] - 10) * i / 12, c['y'] + 15 + (y - c['y'] - 15) * i / 12)
+            a.pg.wait_for_timeout(16)
+        see = a.ev("[document.querySelector('.dt.hot')?.dataset.dt||'',getComputedStyle($('dpf')).visibility,getComputedStyle(document.querySelector('.dh')).visibility]")
+        a.pg.mouse.up()
+        a.pg.wait_for_timeout(500)
+        return see
+
+    def to(k):
+        q = a.pg.locator(f'[data-dt={k}]').bounding_box()
+        return pull(q['x'] + q['width'] / 2, q['y'] + 8)
+
+    a.pg.click('[data-dt=nt]')
+    got = []
+    for x in (300, 80):
+        a.ev('scrollTo(0,0)')
+        got.append(pull(x, a.ev("$('tl').getBoundingClientRect().top+yAt(615)")))
+    got += [a.ev("items.filter(i=>i.id!=='ci9'&&!i.nt).map(i=>[i.title,i.type,i.start>=600&&i.start<660,i.parent])")]
+    check('시간표에 놓으면 시각이 생김: 오른쪽은 그 일정의 할 일, 왼쪽은 일정', got == [['', 'hidden', 'visible']] * 2 + [[['택배', 'td', True, 'ci9'], ['서류', 'ev', True, None]]] and not a.errs, f'{got} {a.errs}')
+    r = [to('ib'), a.ev("[inbox.map(i=>i.title).join(),items.filter(i=>i.nt).length,$('mUndo').hidden]")]
+    a.pg.click('#mUndo button')
+    r += [a.ev("[inbox.length,items.filter(i=>i.nt).map(i=>[i.title,i.star]),$('mUndo').hidden]")]
+    a.pg.click('[data-dt=ib]')
+    r += [to('nt'), a.ev("[inbox.length,items.filter(i=>i.nt).map(i=>[i.title,i.date===T,i.start])]")]
+    want = [['ib', 'hidden', 'visible'], ['우표 사기,전구', 0, False], [1, [['전구', True]], True], ['nt', 'hidden', 'visible'], [0, [['전구', True, 540], ['우표 사기', True, 540]]]]
+    check('옆 글자에 놓으면 덤프와 오늘 사이를 옮기고, 되돌리면 중요 표시까지 전대로', r == want and not a.errs, f'{r} {a.errs}')
+    a.close()
+    # ✕: 양쪽 같은 자리, 되돌리기
+    a = App(b, url, {'items': [nt(1, '택배')], 'inbox': dp(2)})
+    q = "[inbox.map(i=>i.title).join(),items.filter(i=>i.nt).map(i=>i.title).join(),document.querySelector('#mUndo span')?.textContent]"
+    x = "Math.round(document.querySelector('.dg .cx svg').getBoundingClientRect().left*10)/10"
+    r, at = [], []
+    for k in ('ib', 'nt'):
+        a.pg.click(f'[data-dt={k}]')
+        at.append(a.ev(x))
+        a.pg.click('.dg .cx')
+        r.append(a.ev(q))
+        a.pg.click('#mUndo button')
+        r.append(a.ev(q)[:2])
+    want = [['겨울 이불 꺼내기', '택배', '지움'], ['우표 사기,겨울 이불 꺼내기', '택배'], ['우표 사기,겨울 이불 꺼내기', '', '지움'], ['우표 사기,겨울 이불 꺼내기', '택배']]
+    check('덤프와 오늘의 ✕는 같은 자리이고, 지운 것은 되돌릴 수 있음', r == want and at[0] == at[1] and not a.errs, f'{r} {at} {a.errs}')
+    a.close()
+    # 적는 창
+    a = App(b, url, {'items': [item(9, typ='ev', start=540, end=660)]})
+    a.pg.click('#add')
+    r = [a.ev("$('wN').hidden")]
+    a.pg.click('[data-k=td]')
+    a.pg.fill('#fT', '우표 사기')
+    a.pg.click('#tRow')
+    a.pg.click('#noT')
+    r += [a.ev("[$('tTx').textContent,$('tmW').hidden]")]
+    a.pg.click('#form .acts .pri')
+    r += [a.ev("items.filter(i=>i.type==='td').map(i=>[i.title,i.nt,i.start,i.parent])")]
+    a.pg.click('[data-dt=nt]')
+    a.pg.click('#chips .dchip')
+    r += [a.ev("$('tTx').textContent")]
+    a.pg.click('#tRow')
+    a.pg.fill('#fS input', '10')
+    a.pg.click('#form .acts .pri')
+    r += [a.ev("items.filter(i=>i.type==='td').map(i=>['nt' in i,i.start%720,i.parent])"), a.ev(st)]
+    check('적는 창: 할 일에만 "시간 미정", 저장하면 "오늘"에 보이고 시각을 적으면 시간표로', r[:4] == [True, ['미정', True], [['우표 사기', True, 540, None]], '미정'] and r[4][0][:2] == [False, 600] and r[5] == ['덤프 0,오늘 0*', ''] and not a.errs, f'{r} {a.errs}')
+    a.close()
+    # 저장 · 두 탭 · 영수증 · 가져오기
+    a = App(b, url, {'items': [nt(1, '택배'), item(2, title='우유', start=480)], 'inbox': [{'id': 'd1', 'title': '이미 적은 것', 'done': False}]})
+    r = a.ev("""(()=>{const A=canonAll(stNow()),B=JSON.parse(JSON.stringify(A)),C=JSON.parse(JSON.stringify(A));delete B.items[0].nt;B.items[0].start=B.items[0].end=840;C.items[0].title='소포';
+      const m=[true,false].map(k=>mixAll(A,B,C,k).items[0]).map(i=>[i.title,i.start,'nt' in i]);
+      const L=rcLines('day','rc').filter(o=>o.k==='ev').map(o=>[o.l,o.tm]);
+      const s=cinSort(cTxt('td|아니요|2026-12-02 00:00|서류\\ntd|아니요|2026-12-02 14:30|전화\\ntd|아니요||메모\\ntd|아니요|2026-12-03 00:00|이미 적은 것','2026-11-29','2026-12-31'));
+      return [m,L,s.add.map(e=>[e.type,e.title,e.date,e.start,!!e.nt]),s.old]})()""")
+    want = [[['소포', 840, False]] * 2, [['택배', ''], ['우유', '08:00']], [['td', '서류', '2026-12-02', 540, True], ['td', '전화', '2026-12-02', 870, False], ['ib', '메모', '2026-11-29', 0, False]], 1]
+    check('두 탭에서 시각과 이름을 따로 고쳐도 둘 다 남음, 영수증 맨 위, 가져오기에서 날짜만 있는 할 일은 그날로', r == want and not a.errs, f'{r} {a.errs}')
+    a.close()
+
+
 OLD_SW = """var CACHE = 'semsem-v1', FILES = ['./', 'index.html', 'styles.css', 'js/main.js', 'js/quarter.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
@@ -5559,7 +5694,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_ampm, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip, t_week_line,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_order, t_quarter_order_new, t_quarter_order_undo, t_quarter_order_tabs, t_quarter_order_merge, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_a4_days, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_week_cols, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_stamp, t_stamp_receipt, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_repeat_pop, t_weekdays, t_clock, t_clock_list]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_a4_days, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_week_cols, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_stamp, t_stamp_receipt, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_untimed, t_update, t_repeat_pop, t_weekdays, t_clock, t_clock_list]:
             k += 1
             if k % n != i % n:
                 continue

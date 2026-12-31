@@ -61,7 +61,7 @@ function rcLines(vv, fm = 'rc') {
   } else if (v === 'day' || v === 'clock') {
     const day = items.filter(i => i.date === sel),
       evs = day.filter(i => i.type === 'ev').sort((a, b) => a.start - b.start),
-      tds = day.filter(i => i.type === 'td'),
+      tds = day.filter(i => i.type === 'td').sort((a, b) => !!b.nt - !!a.nt),
       em = new Set(evs.map(e => e.id));
     const dn = tds.filter(t => t.done).length,
       dd = fm === 'rc' ? null : dayData();
@@ -100,8 +100,12 @@ function rcLines(vv, fm = 'rc') {
     }
     const rows = [
       ...evs.map(e => ({ a: e.start, e })),
-      ...tds.filter(t => !t.parent || !em.has(t.parent)).map(t => ({ a: t.start, t }))
+      ...tds.filter(t => !t.parent || !em.has(t.parent)).map(t => ({ a: t.nt ? -1 : t.start, t }))
     ].sort((x, y) => x.a - y.a);
+    /* 시간 미정 할 일: 날짜 밑 맨 위에, 시각 칸은 비움 */
+    const un = fm === 'rc' ? tds.filter(t => t.nt) : [];
+    un.forEach((t, i) => push({ k: 'ev', tm: '', l: nm(t), box: t.done, lite: 1, in: v === 'day', up: v === 'day' && i > 0 }));
+    if (un.length) G(9);
     const secs = [
       [_t('오전'), 0, 720],
       [_t('오후'), 720, 1080],
@@ -1458,7 +1462,7 @@ function dayData() {
   const evs = items
     .filter(i => i.date === sel && i.type === 'ev' && !(slp.mode !== 'off' && isSleepEv(i)))
     .sort((a, b) => a.start - b.start);
-  const tds = items.filter(i => i.date === sel && i.type === 'td').sort((a, b) => a.start - b.start),
+  const tds = items.filter(i => i.date === sel && i.type === 'td').sort(tdTime),
     ids = new Set(evs.map(e => e.id));
   return { evs, tds, loose: tds.filter(t => !t.parent || !ids.has(t.parent)) };
 }

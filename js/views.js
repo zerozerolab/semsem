@@ -98,7 +98,7 @@ const nmImp = i =>
     : '');
 function renderTL() {
   /* '수면·잠·취침'으로 적은 일정은 수면 띠와 합침 */
-  const dayAll = items.filter(i => i.date === sel),
+  const dayAll = items.filter(i => i.date === sel && !i.nt),
     isSl = isSleepEv;
   const slE = slp.mode === 'off' ? [] : dayAll.filter(isSl);
   const sd = slpOf(sel);
@@ -413,7 +413,7 @@ function clockFace(order, slP) {
 function renderClock() {
   const day = items.filter(i => i.date === sel),
     evs = layoutEv(day.filter(i => i.type === 'ev')),
-    tds = day.filter(i => i.type === 'td').sort((a, b) => a.start - b.start);
+    tds = day.filter(i => i.type === 'td').sort(tdTime);
   /* 수면: 하루 화면과 같은 규칙. '수면·잠'으로 적은 일정은 합치고, 다른 일정과 겹치는 시간은 뺀 나머지만 한 칸으로 */
   const { slE, slP } = slpSlots(evs);
   /* 겹치는 일정은 시계에서 한 칸으로 묶음: 가장 긴 일정 이름 + '외 n' */
@@ -445,13 +445,13 @@ function renderClock() {
   const evIds = new Set(evs.map(e => e.id)),
     rows = [
       ...evs.map(e => ({ e, s: e.start })),
-      ...tds.filter(t => !t.parent || !evIds.has(t.parent)).map(t => ({ t, s: t.start }))
+      ...tds.filter(t => !t.parent || !evIds.has(t.parent)).map(t => ({ t, s: t.nt ? -1 : t.start }))
     ].sort((a, b) => a.s - b.s || (a.e ? -1 : 1));
   s += rows.length
     ? `<ul class="log">${rows
         .map(r => {
           if (r.t)
-            return `<li class="lo"><span class="lt">${hm(r.t.start)}</span><div class="cs">${chip(r.t)}</div></li>`;
+            return `<li class="lo"><span class="lt">${r.t.nt ? '' : hm(r.t.start)}</span><div class="cs">${chip(r.t)}</div></li>`;
           const e = r.e,
             sub = tds.filter(t => t.parent === e.id);
           return `<li><span class="lt">${hm(e.start)}–${hm(e.end)}</span><div class="lb2"><button class="ln" data-id="${esc(e.id)}">${esc(nm(e))}</button>${sub.length ? `<div class="cs">${sub.map(chip).join('')}</div>` : ''}</div></li>`;
@@ -500,7 +500,51 @@ function renderWeekView() {
 }
 /* 덤프 두 칸 배치: 긴 글은 말줄임(…). 누른 글(dumpFull)만 한 줄을 다 써서 끝까지 보임 */
 let dumpFull = null;
+/* 덤프 칸의 ✕. 글자 대신 선으로 그려 끝을 칸 안쪽 줄에 맞춤 */
+const DX = '<svg viewBox="0 0 8 8"><path d="m.4.4 7.2 7.2m0-7.2L.4 7.6" fill="none" stroke="currentColor"/></svg>';
+/* 덤프 칸은 둘을 눌러 바꿔 봄: 'ib' 덤프(날짜 없음) / 'nt' 보고 있는 날의 시간 미정 할 일. 켜면 늘 덤프부터 */
+let dumpTab = 'ib',
+  ntOrd = null /* 방금 체크한 것이 바로 뒤로 튀지 않게 잠깐 지키는 차례 */,
+  ntT = 0;
+/* 오늘을 보면 "오늘", 다른 날을 보면 "이날" */
+const ntDay = () => (sel === T ? '오늘' : '이날');
+const ntList = k => {
+  const L = items.filter(i => i.nt && i.date === k).sort((a, b) => !!a.done - !!b.done || tdOrder(a, b)),
+    o = ntOrd && ntOrd.k === k && ntOrd.ids,
+    at = i => (o.indexOf(i.id) + 1 || 1e9);
+  return o ? L.sort((a, b) => at(a) - at(b)) : L;
+};
+const ntHold = () => {
+  ntOrd = { k: sel, ids: ntList(sel).map(i => i.id) };
+  clearTimeout(ntT);
+  ntT = setTimeout(() => {
+    ntOrd = null;
+    if (view === 'day' && dumpTab === 'nt' && !drag && document.activeElement !== $('dpi')) renderDump();
+  }, 900);
+};
+/* 덤프 칸 줄 맞춤: 글자 폭이 아니라 그려진 끝으로. 머리 글자 앞 = 칸 앞, "모두 보기" 끝 = 칸 끝, 칸 안의 글자·네모·적는 칸 글자의 앞이 한 줄(칸 앞에서 DUMP_IN) */
+const DUMP_IN = 13;
+function dumpInk() {
+  const off = (e, t, end) => {
+    const f = getComputedStyle(e),
+      k = mInk(end ? t.slice(-1) : t[0], f.fontWeight, f.fontFamily);
+    return (end ? 2 * k.o - k.l : -k.l) * parseFloat(f.fontSize);
+  };
+  const set = (e, p, v) => e && (e.style[p] = v.toFixed(2) + 'px');
+  const d = $('dump'),
+    h = d.querySelector('.dt'),
+    m = $('dmore'),
+    q = d.querySelector('.em'),
+    i = $('dpi');
+  if (!h) return;
+  set(h, 'marginLeft', off(h, h.textContent));
+  if (m?.textContent) set(m, 'marginRight', off(m, m.textContent, true));
+  if (q) set(q, 'marginLeft', off(q, q.textContent));
+  d.querySelectorAll('.dchip').forEach(e => e.textContent && set(e, 'marginLeft', off(e, e.textContent)));
+  set(i, 'paddingLeft', DUMP_IN + off(i, i.placeholder));
+}
 function dumpLay() {
+  if (dumpTab === 'nt') return; /* 이름을 누르면 고치는 창이라 펴지 않음 */
   document.querySelectorAll('#chips .dg').forEach(g => {
     const t = g.firstChild,
       cut = t.scrollWidth > t.clientWidth + 1;
@@ -514,10 +558,19 @@ function renderDump() {
   d.hidden = !on;
   document.body.classList.toggle('dd', on);
   if (!on) return;
-  const L = inbox.filter(i => !i.done),
-    keep = $('chips') ? $('chips').scrollTop : 0;
+  const nt = dumpTab === 'nt',
+    I = inbox.filter(i => !i.done),
+    N = ntList(sel),
+    L = nt ? N : I,
+    dn = ntDay(),
+    keep = $('chips') ? $('chips').scrollTop : 0,
+    txt = $('dpi')?.value || '';
   document.body.classList.toggle('dopen', dumpOpen);
-  d.innerHTML = `<div class="dh">${_t('덤프 {0}', L.length)}<button class="dmore" id="dmore" hidden></button></div>${L.length ? `<div class="chips${dumpOpen ? ' open' : ''}" id="chips">${L.map(t => `<span class="dg"><span class="dchip" data-dp="${esc(t.id)}">${esc(t.title)}</span><button class="cx" data-dpx="${esc(t.id)}" aria-label="${esc(T_DEL(t.title))}">✕</button></span>`).join('')}</div>` : `<div class="em">${_t('생각나는 할 일을 일단 적어 두세요')}</div>`}<form id="dpf"><input class="fld" id="dpi" placeholder="${_t('덤프에 적기')}" autocomplete="off" enterkeyhint="done"><button class="btn" type="submit">${_t('적기')}</button></form>`;
+  /* 덤프 수가 두 자리가 돼도 옆 글자가 안 밀리게 두 자리만큼 자리를 비워 둠(data-w) */
+  const tab = (k, t, w) => `<button class="dt" data-dt="${k}" aria-pressed="${dumpTab === k}"${w ? ` data-w="${w}"` : ''}>${t}</button>`;
+  d.innerHTML = `<div class="dh">${tab('ib', _t('덤프 {0}', I.length), _t('덤프 {0}', '0'.repeat(Math.max(2, String(I.length).length))))}${tab('nt', _t(dn + ' {0}', N.filter(i => !i.done).length))}<button class="dmore" id="dmore" hidden></button></div>${L.length ? `<div class="chips${dumpOpen ? ' open' : ''}" id="chips">${L.map(t => nt ? `<span class="dg nt${t.done ? ' done' : ''}"><button class="ck" data-ck="${esc(t.id)}" aria-label="${t.done ? T_UNDO : T_DONE}">${CHK}</button><button class="dchip" data-id="${esc(t.id)}">${nmImp(t)}</button><button class="cx" data-dpx="${esc(t.id)}" aria-label="${esc(T_DEL(t.title))}">${DX}</button></span>` : `<span class="dg"><span class="dchip" data-dp="${esc(t.id)}">${esc(t.title)}</span><button class="cx" data-dpx="${esc(t.id)}" aria-label="${esc(T_DEL(t.title))}">${DX}</button></span>`).join('')}</div>` : `<div class="em${I.length + N.length ? ' tall' : ''}">${_t(nt ? '시간을 안 정한 할 일을 적어 두세요' : '생각나는 할 일을 일단 적어 두세요')}</div>`}<form id="dpf"><input class="fld" id="dpi" placeholder="${_t(nt ? dn + ' 할 일 적기' : '덤프에 적기')}" autocomplete="off" enterkeyhint="done"><button class="btn" type="submit">${_t('적기')}</button></form>`;
+  $('dpi').value = txt;
+  dumpInk();
   dumpLay();
   if ($('chips')) {
     $('chips').classList.toggle('scr', dumpOpen && $('chips').scrollHeight > $('chips').clientHeight + 2);
@@ -530,6 +583,7 @@ function renderDump() {
       const over = ch.scrollHeight > ch.clientHeight + 2;
       mo.hidden = !(over || dumpOpen);
       mo.textContent = dumpOpen ? _t('접기') : _t('모두 보기');
+      dumpInk();
     }
   });
   if (upE) upChk(); /* 적던 칸이 새로 그려지며 초점이 없어졌으면 내림 */
@@ -1377,7 +1431,7 @@ function mMovePaint() {
 const mvIt = mv => (mv.startsWith('i:') ? items.find(i => i.id === mv.slice(2)) : null);
 const mvUntil = it => repOf(it).until;
 function mMoveIt(it, date) {
-  const v = { kind: it.type, title: it.title, date, s: it.start, en: it.end, cat: it.cat, parent: it.type === 'td' ? hostAt(date, it.start, it.id) : null, star: !!it.star, mo: !!it.mo, ...repOf(it) };
+  const v = { kind: it.type, title: it.title, date, s: it.start, en: it.end, cat: it.cat, parent: it.type === 'td' && !it.nt ? hostAt(date, it.start, it.id) : null, nt: !!it.nt, star: !!it.star, mo: !!it.mo, ...repOf(it) };
   itChange(it, v);
   itSeries(it, v);
 }
@@ -1419,7 +1473,7 @@ function mNote(t) {
   clearTimeout(mUndo);
   mUndo = setTimeout(() => (u.hidden = true), 2500);
 }
-function mUndoShow(before) {
+function mUndoShow(before, t = '옮김') {
   clearTimeout(mUndo);
   let u = $('mUndo');
   if (before && JSON.parse(before).n !== syncN) return; /* 다른 탭 기록이 막 섞였으면 통째로 되돌리지 않음 */
@@ -1435,6 +1489,7 @@ function mUndoShow(before) {
       mevs = o.mevs;
       mrng = o.mrng;
       if (o.items) ({ items, series } = o);
+      if (o.inbox) inbox = o.inbox;
       save();
       if (view === 'month') renderMonth();
       else render();
@@ -1442,8 +1497,9 @@ function mUndoShow(before) {
     });
   }
   u.dataset.b = before;
-  u.innerHTML = `<span>${_t('옮김')}</span><button type="button">${_t('되돌리기')}</button>`;
+  u.innerHTML = `<span>${_t(t)}</span><button type="button">${_t('되돌리기')}</button>`;
   u.hidden = false;
+  u.style.bottom = view === 'day' ? innerHeight - document.querySelector('.dock').getBoundingClientRect().top + 10 + 'px' : ''; /* 하루에서는 덤프 칸 위에 */
   mUndo = setTimeout(() => (u.hidden = true), 4000);
 }
 /* 기간 적기: 칸을 꾹 누른 뒤(0.3초) 끌기. 그냥 옆으로 밀면 달 넘기기, 위아래는 스크롤. 꾹 누르기 전에 움직이면 끌기 아님.
@@ -1830,7 +1886,11 @@ document.addEventListener('pointercancel', e => e.pointerType !== 'touch' && mOr
 /* 주간 칸·한달 그날 목록의 할 일 순서 바꾸기: 0.3초 꾹 누르고 위아래로 끌기(그날 창 순서 바꾸기와 같은 느낌).
    주간에서는 다른 날 칸에 놓으면 그날로 옮김(tWk…). 시각은 그대로 두고 순서 값(ord)만 바꿈. 순서 값이 없는 할 일은 시각 순으로 그 밑에 */
 function tdOrder(a, b) {
-  return (a.ord ?? 1e9) - (b.ord ?? 1e9) || a.start - b.start;
+  return (a.ord ?? 1e9) - (b.ord ?? 1e9) || tdTime(a, b);
+}
+/* 시각 순. 시간 없는 것은 맨 앞 */
+function tdTime(a, b) {
+  return !!b.nt - !!a.nt || a.start - b.start;
 }
 const TD_ORDSEL = '#vWeek .wl li[data-tid], #vMonth .mpp:not(.pg2) .m2r[data-tid]';
 let tOrdP = null,
@@ -2768,6 +2828,7 @@ if (document.fonts && document.fonts.ready)
     if (view === 'clock') renderClock();
     mInkM.clear();
     mBsM.clear();
+    if (view === 'day') dumpInk();
     if (view === 'month') (mMid(), mInd());
   });
 $('vClock').addEventListener('click', e => {

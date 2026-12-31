@@ -251,7 +251,7 @@ const c24 = l => {
   });
   return p.join('|');
 };
-/* 미리 알림 한 줄 = td|완료 여부|날짜 시각(없으면 빈칸)|제목. 시각이 있으면 시간표에, 없으면 덤프에 */
+/* 미리 알림 한 줄 = td|완료 여부|날짜 시각(없으면 빈칸)|제목. 시각이 있으면 시간표에, 날짜만 있으면(0시 0분으로 옴) 그날 시간 미정 할 일로, 날짜도 없으면 덤프에 */
 const TLN = new RegExp(`^\\s*td\\|([^|]*)\\|\\s*(?:${C1})?\\s*\\|\\s*(.*\\S)\\s*$`),
   DONE = /^\s*(1|yes|true|예|네|참|はい)\s*$/i;
 const cTxt = (txt, a, b) => {
@@ -266,9 +266,9 @@ const cTxt = (txt, a, b) => {
         d = t[2] && cYmd(+t[2], +t[3], +t[4]),
         at = t[2] ? +t[5] * 60 + +t[6] : 0;
       L.list.push(
-        d && at
-          ? { k: cHash(['td', d, at, title].join('|')), type: 'td', date: d, start: at, end: at, title }
-          : { k: cHash('ib|' + title), type: 'ib', date: d || a, start: 0, end: 0, title }
+        d
+          ? { k: cHash(['td', d, at, title].join('|')), type: 'td', date: d, start: at || NT_AT, end: at || NT_AT, title, ...(at ? {} : { nt: true }) }
+          : { k: cHash('ib|' + title), type: 'ib', date: a, start: 0, end: 0, title }
       );
       return;
     }
@@ -306,7 +306,7 @@ const cinSort = L => {
   L.list.forEach(e => {
     if (seen.has(e.k)) return;
     seen.add(e.k);
-    if (e.type && (e.type === 'ib' ? some.has(e.title) : todo.has([e.date, e.start, e.title].join('|')))) {
+    if (e.type && (e.type === 'ib' ? some.has(e.title) : todo.has([e.date, e.start, e.title].join('|')) || (e.nt && inbox.some(i => i.title.trim() === e.title)))) {
       old++;
       return;
     }
@@ -362,7 +362,7 @@ const cinUI = () => {
   $('cinL').innerHTML = all
     .map(
       (e, i) =>
-        `<li><label><input type="checkbox" data-i="${i}" checked><span>${e.type === 'ib' ? _t('덤프') : md(e.date) + ' ' + hm(e.start)}</span>${e.type ? '<i aria-label="' + _t('할 일') + '"></i>' : ''}<b>${esc(e.title)}</b></label></li>`
+        `<li><label><input type="checkbox" data-i="${i}" checked><span>${e.type === 'ib' ? _t('덤프') : md(e.date) + (e.nt ? '' : ' ' + hm(e.start))}</span>${e.type ? '<i aria-label="' + _t('할 일') + '"></i>' : ''}<b>${esc(e.title)}</b></label></li>`
     )
     .join('');
   $('cinL').scrollTop = 0;
@@ -501,6 +501,7 @@ $('cinGo').onclick = () => {
           cat: okCat(),
           done: false,
           parent: null,
+          ...(e.nt ? { nt: true } : {}),
           cal: e.cal
         })
   );
