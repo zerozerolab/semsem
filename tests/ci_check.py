@@ -3057,17 +3057,17 @@ def t_month_stamp(b, url):
                     a.pg.tap('.mstp')
                     a.pg.wait_for_timeout(300)
                 s, r = a.pg.evaluate(INKS, [base64.b64encode(a.pg.screenshot()).decode(), 6])
-                e = a.ev("(()=>{const g=document.querySelector('#vMonth .mg').getBoundingClientRect(),z=document.querySelector('#vMonth .pg2l')?.getBoundingClientRect();return[g.right,g.left,z?z.left:null,mPg,document.querySelector('.mstp').getAttribute('aria-pressed'),document.documentElement.scrollWidth<=innerWidth]})()")
+                e = a.ev("(()=>{const g=document.querySelector('#vMonth .mg').getBoundingClientRect(),z=document.querySelector('#vMonth .mal')?.getBoundingClientRect(),v=document.querySelector('#vMonth .sbar .sv')?.lastElementChild.getBoundingClientRect();return[g.right,g.left,z?[z.right-g.right,z.left-v.right,z.top+z.height/2-v.top-v.height/2]:null,mPg,document.querySelector('.mstp').getAttribute('aria-pressed'),document.documentElement.scrollWidth<=innerWidth]})()")
                 g = {'위': round(s[1] - r[1], 2), '밑': round(s[3] - r[3], 2), '오른쪽 끝': round(r[2] - e[0], 2), '사이': round(r[0] - s[2], 2)}
                 L.append([w, lang, pg, g, s[4], r[4]])
                 # 그림은 누르면 가는 달력: 일정 달력에서는 도장(손잡이가 있음), 도장 달력에서는 달력(점 다섯)
                 k = a.ev("(()=>{const s=document.querySelector('.mstp svg'),p=[...s.querySelectorAll('path')].map(p=>p.getAttribute('d'));return[s.querySelectorAll('rect').length,Math.max(...p.map(d=>(d.match(/M/g)||[]).length))]})()")
                 if k != [1, 5 if pg else 1]:
                     bad.append(f'{w} {lang} {pg} 그림이 다름 {k}')
-                if abs(g['위']) > 0.2 or abs(g['밑']) > 0.2 or abs(g['오른쪽 끝']) > 0.35 or not 17 <= g['사이'] <= 21.5 or e[3:] != [pg, 'true' if pg else 'false', True] or (pg and abs(e[2] - e[1]) > 0.1):
+                if abs(g['위']) > 0.2 or abs(g['밑']) > 0.2 or abs(g['오른쪽 끝']) > 0.35 or not 17 <= g['사이'] <= 21.5 or e[3:] != [pg, 'true' if pg else 'false', True] or (pg and (abs(e[2][0]) > 0.1 or e[2][1] < 10 or abs(e[2][2]) > 1)) or (not pg and e[2]):
                     bad.append(f'{w} {lang} {pg} {g} {e}')
             a.close()
-    check('폭 네 가지·세 언어: 도장(달력) 그림과 영수증의 위·밑선이 한 줄, 영수증 오른쪽 끝은 달력 끝, 도장 달력에서는 달력 그림으로 바뀜', not bad, '; '.join(bad[:4]) or '')
+    check('폭 네 가지·세 언어: 도장(달력) 그림과 영수증의 위·밑선이 한 줄, 영수증 오른쪽 끝은 달력 끝, 도장 달력에서는 달력 그림으로 바뀜, "다 함"은 윗줄에서 달력 오른쪽 끝에 맞음', not bad, '; '.join(bad[:4]) or '')
     print('    잰 값(폭, 언어, 쪽, 차이, 칠한 넓이 도장·영수증):', L[0], L[1])
     a = turn_open(b, url)
     r = [a.ev('[mPg,!!document.querySelector(".mpp.pg2"),document.querySelectorAll("#vMonth .mdots").length]')]
@@ -4484,10 +4484,10 @@ def t_month_ring(b, url):
     print('[한달: 원 안 숫자]')
     ctx = b.new_context(viewport={'width': 393, 'height': 850}, device_scale_factor=3, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
     a = App(b, url, {'items': [item(d, date=f'2026-11-{d:02d}', done=True) for d in range(1, 31)]}, ctx=ctx)
-    # 원(검정)의 가운데와 그 안 흰 숫자 모양의 가운데가 얼마나 어긋나는지. 오늘 할 일을 다 했어도 원이 있어야 함
+    # 원의 가운데와 그 안 숫자 모양의 가운데가 얼마나 어긋나는지(첫 쪽은 검은 원에 흰 숫자, 둘째 쪽은 연한 회색 원에 검은 숫자). 오늘 할 일을 다 했어도 원이 있어야 함
     js = """async ([png,pg,Z])=>{const im=new Image();im.src='data:image/png;base64,'+png;await im.decode();const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const x=cv.getContext('2d');x.drawImage(im,0,0);
       return[...document.querySelector('.mpp').querySelectorAll('.mc:not(.x)')].filter(c=>pg||c.classList.contains('today')).map(c=>{const n=c.querySelector('.md'),r=n.getBoundingClientRect(),R=r.width/2-.7,cx=r.left+r.width/2,cy=r.top+r.height/2,X=Math.round(r.left*Z),Y=Math.round(r.top*Z),W=Math.round(r.width*Z);
-      const d=x.getImageData(X,Y,W,W).data,a=[1e9,-1,1e9,-1];let k=0,t=0;for(let i=0;i<W*W;i++){const u=(i%W+.5+X)/Z,v=((i/W|0)+.5+Y)/Z;if((u-cx)**2+(v-cy)**2>R*R)continue;t++;const p=d[i*4];if(p<80)k++;if(p>150)a[0]=Math.min(a[0],u),a[1]=Math.max(a[1],u),a[2]=Math.min(a[2],v),a[3]=Math.max(a[3],v)}
+      const d=x.getImageData(X,Y,W,W).data,a=[1e9,-1,1e9,-1];let k=0,t=0;for(let i=0;i<W*W;i++){const u=(i%W+.5+X)/Z,v=((i/W|0)+.5+Y)/Z;if((u-cx)**2+(v-cy)**2>R*R)continue;t++;const p=d[i*4];if(pg?p>190&&p<240:p<80)k++;if(pg?p<115:p>150)a[0]=Math.min(a[0],u),a[1]=Math.max(a[1],u),a[2]=Math.min(a[2],v),a[3]=Math.max(a[3],v)}
       return[n.textContent,+((a[0]+a[1])/2-cx).toFixed(2),+((a[2]+a[3])/2-cy).toFixed(2),k/t>.5]})}"""
     shot = lambda pg: a.pg.evaluate(js, [base64.b64encode(a.pg.screenshot()).decode(), pg, 3])
     a.ev("mPg=0;sel='2026-11-04';setView('month')")
@@ -4504,6 +4504,20 @@ def t_month_ring(b, url):
     r = shot(1)
     bad = [x for x in r if abs(x[1]) > .7 or abs(x[2]) > .3 or not x[3]]
     check('둘째 쪽 다 한 날 1~30이 모두 원 가운데(위아래 0.3px 안)', len(r) == 30 and not bad and not a.errs, f'{bad} {a.errs}')
+    # 이어서 다 한 날은 한 덩어리: 사이에 틈이 없고, 안 한 날·쉬는 날·주가 바뀌는 곳·달의 끝에서는 끊김
+    a.ev("items=items.filter(i=>!['05','15'].includes(i.date.slice(8)));items.push({id:'n5',type:'td',date:'2026-11-05',start:600,end:600,title:'빨래',cat:'c1',done:false,parent:null});rest={'2026-11-20':true};sel='2026-11-18';render()")
+    a.pg.wait_for_timeout(300)
+    js = """async ([png,Z])=>{const im=new Image();im.src='data:image/png;base64,'+png;await im.decode();const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const x=cv.getContext('2d');x.drawImage(im,0,0);const W=[...document.querySelectorAll('.mpp .mwk')],o=[];
+      W.forEach(w=>{const c=[...w.querySelectorAll('.mc')];for(let i=0;i<6;i++){if(c[i].classList.contains('x'))continue;const a=c[i].querySelector('.md').getBoundingClientRect(),b=c[i+1].querySelector('.md').getBoundingClientRect(),X=Math.ceil(a.right*Z),N=Math.floor(b.left*Z)-X;let full=1,none=1;
+        for(const y of [a.top+2,a.top+a.height/2,a.bottom-2]){const d=x.getImageData(X,Math.round(y*Z),N,1).data,v=[...Array(N)].map((_,k)=>d[k*4]);if(v.some(p=>Math.abs(p-224)>3))full=0;if(v.some(p=>p<236))none=0}
+        o.push([c[i].textContent,full?1:none?0:-1])}});return o}"""
+    r = dict(a.pg.evaluate(js, [base64.b64encode(a.pg.screenshot()).decode(), 3]))
+    want = {str(d): int(d % 7 != 1 and not {d, d + 1} & {5, 15, 20, 31}) for d in range(2, 31) if d % 7 != 1}
+    got = {k: r.get(k) for k in want}
+    # 고른 날이 다 한 날이면 회색 네모 대신 그 동그라미만 진하게
+    r = a.ev("(()=>{const g=q=>{const e=document.querySelector('.mpp.pg2 .mc[data-go=\"2026-11-'+q+'\"]');return[getComputedStyle(e).backgroundColor,getComputedStyle(e.querySelector('.md')).backgroundColor]},on=g('18'),no=g('17');sel='2026-11-20';render();const off=g('20');return[on[0],on[1]!==no[1],off[0]!==on[0]]})()")
+    check('둘째 쪽: 고른 날이 다 한 날이면 동그라미만 진하게, 아니면 회색 네모', r == ['rgba(0, 0, 0, 0)', True, True], str(r))
+    check('둘째 쪽: 이어서 다 한 날은 틈 없이 한 덩어리, 안 한 날·쉬는 날·주가 바뀌는 곳에서 끊김', got == want and not a.errs, f'{ {k: (got[k], want[k]) for k in want if got[k] != want[k]} } {a.errs}')
     # 글자가 놓이는 높이가 다른 브라우저(아이폰은 숫자가 더 아래)여도 재서 맞춤: 줄 높이를 억지로 밀어 봄. 카드의 작은 원도 같음
     mid = """()=>[['.mc:not(.x) .md'],['.tkd .q:not(.all)']].map(([q])=>{const e=document.querySelector('.pg2 '+q),f=getComputedStyle(e),g=document.createRange();g.selectNodeContents(e.firstChild);const r=e.getBoundingClientRect();
       return Math.round((g.getBoundingClientRect().top+mBase(f)-mInk('0',f.fontWeight,f.fontFamily).h*parseFloat(f.fontSize)-(r.top+r.bottom)/2)*100)/100})"""

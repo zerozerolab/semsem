@@ -1136,34 +1136,6 @@ dialog:focus {
 .mc.on {
   box-shadow: inset 0 0 0 1.5px var(--ink);
 }
-.mlg {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 8px;
-  font-size: 11px;
-}
-.mlg span {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.mlg .md {
-  width: 11px;
-  height: 11px;
-  font-size: 0;
-}
-.mlg .md.part {
-  border-width: 1px;
-}
-.mlg .md.rest {
-  width: 9px;
-  height: 9px;
-  margin: 0 2px;
-  box-shadow:
-    0 0 0 1px var(--paper),
-    0 0 0 2px var(--ink);
-}
 .trk {
   margin-top: 16px;
 }
@@ -3457,27 +3429,6 @@ html[lang='ja'] .calG li {
   opacity: 0.35;
   text-decoration: line-through;
 }
-.mlg.mk-n2 .md {
-  width: auto;
-  height: 15px;
-  padding: 0 4px;
-  font-size: 10px;
-  font-style: normal;
-  display: inline-flex;
-  align-items: center;
-  border-radius: 4px;
-  margin: 0;
-}
-.mlg.mk-n2 .md.all {
-  width: 15px;
-  padding: 0;
-  justify-content: center;
-  border-radius: 50%;
-}
-.mlg.mk-n2 .md.rest {
-  border: 0;
-  box-shadow: none;
-}
 .fr-r2.mk-n2 .md.all {
   width: 19px !important;
   height: 19px !important;
@@ -4257,25 +4208,6 @@ html[lang='ja'] .calG li {
 .pg2 .sbar {
   margin-bottom: 8px;
 }
-.pg2l {
-  justify-content: flex-end;
-}
-.pg2l .md.all,
-.pg2l .md.part {
-  width: 9px !important;
-  height: 9px !important;
-  min-width: 9px !important;
-  border-radius: 50%;
-  font-size: 0 !important;
-  display: inline-block;
-}
-.pg2l .md.all {
-  background: var(--ink) !important;
-}
-.pg2l .md.part {
-  background: none !important;
-  box-shadow: inset 0 0 0 1px var(--ink) !important;
-}
 /* 한달 칸 안 글씨 위아래 간격 미세하게 줄임: 줄 12→11px, 숫자와 첫 일정 사이 1px 줄임. 밑줄과 글자는 1px 띄움 */
 .fr-r2.gr-pp.bd-u2 .mwk {
   row-gap: 1px !important;
@@ -4356,12 +4288,6 @@ html[lang='ja'] .calG li {
   height: 2px;
   border-radius: 1px;
   background: var(--ink);
-}
-.pg2l .md.all,
-.pg2l .md.part {
-  width: 10px !important;
-  height: 10px !important;
-  min-width: 10px !important;
 }
 /* 일정 옮기기: 잡은 일정은 살짝 떠 보이게, 되돌리기는 밑에 작게 */
 .mbar.lift {
@@ -4466,10 +4392,6 @@ html[lang='ja'] .calG li {
   width: 8px;
   margin-left: -4px;
   height: 1.5px;
-}
-.pg2[class*='pl-'] .mlg {
-  font-size: 10.5px;
-  margin-top: 6px;
 }
 /* a: 원 24 가운데, 주 사이 선 없음, 줄 32 */
 .pg2.pl-a .fr-r2.gr-pp .mwk {
@@ -5234,7 +5156,7 @@ html[lang='en'] .wpop b {
 #mevSheet .mevf2 #mevDel.armed {
   font-weight: 700;
 }
-/* 달력 바로 밑 한 줄(높이 30): 오른쪽 끝에 도장(도장 달력에서는 달력 그림)·영수증, 도장 달력은 왼쪽 끝에 "다 함" 표시.
+/* 달력 바로 밑 한 줄(높이 30): 오른쪽 끝에 도장(도장 달력에서는 달력 그림)·영수증.
    두 그림의 가운데는 36px 떨어지고, 영수증 그림의 오른쪽 끝이 달력 오른쪽 끝과 한 줄. 누르는 자리는 하나에 40×44, 서로 맞닿고 안 겹침. 줄 밑으로 14 내려옴 */
 .mpp .mdr {
   position: relative;
@@ -5243,14 +5165,6 @@ html[lang='en'] .wpop b {
 }
 .mpp:not(.pg2) .mdr {
   margin: -2px 0 0;
-}
-.mpp .mdr .mlg {
-  position: absolute;
-  top: 0;
-  left: 0;
-  min-height: 30px;
-  margin: 0 !important;
-  align-items: center;
 }
 .mpp .mtl {
   position: absolute;
@@ -5380,9 +5294,6 @@ html[lang='en'] .wpop b {
 .mpp.pg2 .sbar {
   margin-bottom: 12px;
 }
-.mpp.pg2 .pg2l {
-  margin-top: 8px;
-}
 .mpp.pg2 .trk {
   margin-top: 16px;
 }
@@ -5481,7 +5392,6 @@ html[lang='en'] .wpop b {
 .mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mc .md { padding: max(0px, var(--my, 1px)) 0 max(0px, calc(-1 * var(--my, 1px))) !important; }
 .mpp.pg2 .tkd .q { padding: max(0px, var(--ky, 0px)) 0 max(0px, calc(-1 * var(--ky, 0px))); }
 .mpp.pg2 .mg.fr-r2.gr-pp .mc.today .mtop::after { bottom: -4px !important; }
-.mpp.pg2 .pg2l { justify-content: flex-end; }
 .mpp.pg2 .tkd .q { border: 0 !important; outline: 0 !important; background: none !important; color: color-mix(in srgb, var(--ink) 32%, transparent) !important; opacity: 1 !important; font-weight: 400 !important; border-radius: 50% !important; position: relative; }
 .mpp.pg2 .tkd .q.fut { color: var(--ink) !important; }
 .mpp.pg2 .tkd .q.all { background: var(--ink) !important; color: var(--paper) !important; font-weight: 600 !important; transform: scale(0.86); }
@@ -5596,7 +5506,7 @@ body.mevhalf {
 .mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mwk .mc.on .md:is(.part, .all, .rest, .fut, .none, :not(.x)) {
   box-shadow: none !important;
 }
-/* 이번 달 많이 한 것 카드: 다 한 날 원은 연한 회색, 숫자는 검정(위 큰 달력·인쇄는 검정 그대로) */
+/* 이번 달 많이 한 것 카드: 다 한 날 원은 연한 회색, 숫자는 검정(인쇄는 검정 그대로) */
 .mpp.pg2 .tkd .q.all {
   background: color-mix(in srgb, var(--ink) 15%, transparent) !important;
   color: var(--ink) !important;
@@ -6625,4 +6535,57 @@ textarea.qfi {
   #bkSheet {
     --mgSegW: 176px;
   }
+}
+/* 도장 달력(한달 둘째 쪽) 다 한 날: 연한 회색 동그라미에 검은 숫자. 이어서 다 한 날은 사이를 같은 색으로 채워 한 덩어리로 보임.
+   이음매는 칸 가운데(동그라미 밑)에서 칸 끝 너머 3px까지. 겹쳐도 색이 같게 비치지 않는 회색 */
+.mpp.pg2 {
+  --did: color-mix(in srgb, var(--ink) 12%, var(--paper));
+}
+.mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mwk .mc .md.all {
+  position: relative;
+  background: var(--did) !important;
+  color: var(--ink) !important;
+  font-weight: 600 !important;
+}
+.mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mwk .mc.today .md.all {
+  font-weight: 800 !important;
+}
+/* 고른 날이 다 한 날이면 네모를 안 겹치고 그 동그라미만 진하게 */
+.mpp.pg2 .mg.fr-r2.gr-pp .mwk .mc.on.c-all {
+  background: none !important;
+}
+.mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mwk .mc.on .md.all {
+  background: color-mix(in srgb, var(--ink) 24%, var(--paper)) !important;
+}
+.mpp.pg2 .mc:is(.jl, .jr) .mtop::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  height: 22px;
+  left: 50%;
+  right: 50%;
+  background: var(--did);
+}
+.mpp.pg2 .mc.jl .mtop::before {
+  left: -3px;
+}
+.mpp.pg2 .mc.jr .mtop::before {
+  right: -3px;
+}
+/* 도장 달력 윗줄 오른쪽 끝: 동그라미 뜻. 글자 끝이 달력 오른쪽 끝에 맞음 */
+.mpp.pg2 .sbar .sact {
+  margin-right: 0;
+}
+.mpp.pg2 .mal {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+.mpp.pg2 .mal i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--did);
 }

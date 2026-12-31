@@ -264,7 +264,7 @@ function rcLines(vv, fm = 'rc') {
       push({ k: 'pcal', weeks });
     } else all.forEach(o => push({ k: 'ev', tm: md(o.s), l: o.t, r: o.e > o.s ? '~' + md(o.e) : '', dt: 1 }));
   } else {
-    /* 한달: 달력 한 장(다 한 날만 검정 원, 화면과 같은 규칙) + 합계. 범례 없음 */
+    /* 한달: 달력 한 장(다 한 날만 검정 원, 화면과 같은 날. 화면은 회색) + 합계. 범례 없음 */
     const y = d.getFullYear(),
       m = d.getMonth(),
       nd = new Date(y, m + 1, 0).getDate(),
