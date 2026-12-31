@@ -1,7 +1,7 @@
-/* semsem — 2027년 새해 첫날 포춘쿠키
-   2027년 1월 1일 하루(기기 날짜) 오늘의 하루 화면에서만 영수증 왼쪽에 고리 선 단추가 하나 더 보임(fcBtn, views.js memoBar가 부름). 누르면 과자 창(#fcSheet)이 뜨고,
+/* semsem — 2027년 새해 포춘쿠키
+   2026년 12월 31일과 2027년 1월 1일 이틀(기기 날짜) 오늘의 하루 화면에서만 영수증 왼쪽에 고리 선 단추가 하나 더 보임(fcBtn, views.js memoBar가 부름). 누르면 과자 창(#fcSheet)이 뜨고,
    과자를 누르면 바삭 깨지며 문구 하나가 나옴. 그 창의 인쇄하기를 누르면 영수증 창(print.js)에 고리 선과 문구만 있는 작은 종이.
-   그날이 지나면 단추가 없어지고, 켜 둔 두 창도 닫힘(fcEnd, main.js가 부름). 기록·백업에는 아무것도 안 더함
+   이틀이 지나면 단추가 없어지고, 켜 둔 두 창도 닫힘(fcEnd, main.js가 부름). 기록·백업에는 아무것도 안 더함
    파일 지도·저장 모양·시험하는 법은 DEVELOP.md */
 const FC_LINE =
   'M-150 57C-115 69 -75 75 -50 59C-30 46 -19 26 -19 9C-19 -9 -32 -18 -48 -18C-68 -18 -78 -1 -78 21C-78 61 -40 101 0 101C40 101 78 61 78 21C78 -1 68 -18 48 -18C32 -18 19 -9 19 9C19 26 30 46 50 59C75 75 115 69 150 57';
@@ -57,12 +57,12 @@ const FC_SAY = [
   '27년은 좋은 결과로 돌아와요'
 ];
 const FC_HI = 'Happy New Year!'; /* 모든 문구 밑에 같이 나오는 한 줄(어느 언어에서나 같음) */
-const FC_DAY = '2027-01-01'; /* 이날 하루만. 다음 해 1월 1일에는 안 나옴 */
+const FC_DAYS = ['2026-12-31', '2027-01-01']; /* 이 이틀만. 다음 해에는 안 나옴 */
 const FC_KEY = 'semsem.fc'; /* 나온 문구가 몇 번째인지 */
 let rcFc = false /* 영수증 창이 지금 포춘쿠키 종이인지 */,
   fcMem = null; /* 저장이 막힌 브라우저에서도 켜 둔 동안은 같은 문구 */
-/* 화면의 오늘(T)과 기기 날짜가 둘 다 그날일 때만. 자정이 지나면 화면이 새로 그려지기 전이라도 바로 꺼짐 */
-const fcOn = () => T === FC_DAY && ymd(new Date()) === FC_DAY;
+/* 화면의 오늘(T)과 기기 날짜가 둘 다 그 이틀 안일 때만. 1월 2일 0시가 되면 화면이 새로 그려지기 전이라도 바로 꺼짐 */
+const fcOn = () => FC_DAYS.includes(T) && FC_DAYS.includes(ymd(new Date()));
 const fcBtn = () =>
   fcOn() && sel === T
     ? `<button type="button" class="fcb" aria-haspopup="dialog" aria-label="${_t('포춘쿠키')}"><svg viewBox="0 0 18 14" aria-hidden="true"><path d="${FC_LINE}" transform="translate(9 7) scale(.0535) translate(0 -41.5)" fill="none" stroke="currentColor" stroke-width="18.69" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`
@@ -75,8 +75,9 @@ function fcPick() {
   setPref(FC_KEY, fcMem);
   return FC_SAY[+fcMem];
 }
-/* 날이 바뀌면: 열려 있는 두 창(과자, 종이)을 닫음 */
+/* 날이 바뀌면: 이틀이 끝났을 때만 열려 있는 두 창(과자, 종이)을 닫음. 12월 31일에서 1월 1일로 넘어갈 때는 그대로 둠 */
 const fcEnd = () => {
+  if (fcOn()) return;
   if ($('fcSheet').open) $('fcSheet').close();
   if (rcFc && $('rcSheet').open) $('rcSheet').close();
   rcFc = false;
@@ -157,9 +158,9 @@ function fcBreak() {
 document.addEventListener('click', e => {
   if (!e.target.closest('.fcb')) return;
   if (fcOn()) fcOpen();
-  else renderSum(); /* 자정이 막 지남: 단추만 없앰 */
+  else renderSum(); /* 1월 2일 0시가 막 지남: 단추만 없앰 */
 });
-/* 자정이 지났으면 두 창에서 무엇을 눌러도 닫기만 함(인쇄·저장도 안 됨) */
+/* 1월 2일이 됐으면 두 창에서 무엇을 눌러도 닫기만 함(인쇄·저장도 안 됨) */
 ['fcSheet', 'rcSheet'].forEach(id =>
   $(id).addEventListener(
     'click',

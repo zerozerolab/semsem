@@ -2972,7 +2972,7 @@ html[lang='ja'] .calG li {
   width: 22px;
   height: 22px;
 }
-/* 새해 첫날 포춘쿠키 단추: 고리 선. 자리와 선 굵기는 영수증 버튼과 같음 */
+/* 새해 포춘쿠키 단추: 고리 선. 자리와 선 굵기는 영수증 버튼과 같음 */
 .fcb {
   display: grid;
   place-items: center;

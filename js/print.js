@@ -36,7 +36,7 @@ function rcLines(vv, fm = 'rc') {
     push({ k: 'mm', l: _t('메모'), t });
   };
   const v = vv || (rcFc ? 'fc' : rcYear ? 'year' : view);
-  if (v === 'fc') return [{ k: 'fc', ls: _t(fcPick()).split('\n'), hi: FC_HI }]; /* 새해 첫날 포춘쿠키(fortune.js): 고리 선과 문구, 새해 인사뿐 */
+  if (v === 'fc') return [{ k: 'fc', ls: _t(fcPick()).split('\n'), hi: FC_HI }]; /* 새해 포춘쿠키(fortune.js): 고리 선과 문구, 새해 인사뿐 */
   if (v === 'year') {
     /* 한 해(쿼터 캘린더) 목록: 시작한 날 순서로 날짜·이름·~마감, 반복은 다음 날짜들, 메모는 이름 밑. 그림은 yearH */
     const all = qcList(),

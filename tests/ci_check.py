@@ -2519,9 +2519,9 @@ def t_paper(b, url):
         a.close()
 
 
-# ---------- 14-2-0. 새해 첫날 포춘쿠키 ----------
+# ---------- 14-2-0. 새해 포춘쿠키 ----------
 def t_fortune(b, url):
-    print('[새해 첫날 포춘쿠키: 2027년 1월 1일 하루만]')
+    print('[새해 포춘쿠키: 2026년 12월 31일과 2027년 1월 1일만]')
     fast = "{const si=setInterval;window.setInterval=(f,t)=>si(f,t===20000?150:t)}"  # 20초마다 보는 날짜 바뀜을 빨리
     at = lambda a, t: a.pg.clock.set_fixed_time(t + '+09:00')
     n = "document.querySelectorAll('.fcb').length"
@@ -2533,23 +2533,23 @@ def t_fortune(b, url):
     a.views()
     a.pg.click('[data-v=day]')
     r = [a.ev(n), a.ev(fc), a.ev("document.querySelector('#dsum .sact').children.length")]
-    for d in ('2026-12-31T23:59:50', '2027-01-02T00:00:10', '2027-02-01T09:00:00', '2027-11-01T09:00:00', '2028-01-01T00:00:10', '2029-01-01T09:00:00', '2026-01-01T09:00:00'):
+    for d in ('2026-12-30T23:59:50', '2027-01-02T00:00:10', '2027-02-01T09:00:00', '2027-11-01T09:00:00', '2028-01-01T00:00:10', '2029-01-01T09:00:00', '2026-01-01T09:00:00', '2025-12-31T09:00:00', '2027-12-31T09:00:00'):
         at(a, d)
         a.pg.wait_for_timeout(400)
         a.ev("$('today')?.click();sel=T;render()")
         r.append(a.ev(n))
-    check('2027년 1월 1일이 아니면 단추도 저장한 것도 없음(12/31 밤, 1/2 0시, 2/1, 11/1, 2028·2029·2026년 1/1)', r == [0, None, 1] + [0] * 7 and a.ev(fc) is None, str(r))
+    check('그 이틀이 아니면 단추도 저장한 것도 없음(12/30 밤, 1/2 0시, 2/1, 11/1, 2028·2029·2026년 1/1, 2025·2027년 12/31)', r == [0, None, 1] + [0] * 9 and a.ev(fc) is None, str(r))
     a.close()
 
-    # 켜 둔 채 12/31 → 1/1 → 1/2
+    # 켜 둔 채 12/30 → 12/31 → 1/1 → 1/2
     a = App(b, url, {'items': [item(1, '2027-01-01')]}, before=fast + "try{localStorage.getItem('daytl.rcz2')||localStorage.setItem('daytl.rcz2','53')}catch(e){}")
-    at(a, '2026-12-31T23:59:59')
+    at(a, '2026-12-30T23:59:59')
     a.pg.wait_for_timeout(400)
     a.ev("sel=T;render()")
     r = [a.ev(n)]
-    at(a, '2027-01-01T00:00:00')
+    at(a, '2026-12-31T00:00:00')
     a.pg.wait_for_timeout(400)
-    r.append(a.ev(n))  # 아직 12/31을 보고 있음
+    r.append(a.ev(n))  # 아직 12/30을 보고 있음
     a.ev("sel=T;render()")
     r.append(a.ev(n))
     for v in ('clock', 'week', 'month'):
@@ -2557,10 +2557,10 @@ def t_fortune(b, url):
         a.pg.wait_for_timeout(100)
         r.append(a.ev("[...document.querySelectorAll('section:not([hidden]) .fcb')].length"))
     a.pg.click('[data-v=day]')
-    a.ev("sel='2027-01-02';render()")
+    a.ev("sel='2027-01-01';render()")
     r.append(a.ev(n))
     a.ev("sel=T;render()")
-    check('켜 둔 채 1월 1일이 되면 오늘의 하루 화면에만 나옴(12/31·1/2를 볼 때, 시계·주간·한달에는 없음)', r == [0, 0, 1, 0, 0, 0, 0], str(r))
+    check('켜 둔 채 12월 31일이 되면 오늘의 하루 화면에만 나옴(12/30·1/1을 볼 때, 시계·주간·한달에는 없음)', r == [0, 0, 1, 0, 0, 0, 0], str(r))
     before = a.ev(f"localStorage.getItem('{KEY}')")
     def crack(a):
         a.pg.click('.fcb')
@@ -2572,6 +2572,35 @@ def t_fortune(b, url):
         crack(a)
         a.pg.click('#fcPrint')
         a.pg.wait_for_timeout(300)
+
+    # 켜 둔 채 12/31 → 1/1: 창과 문구가 그대로, 1/1에도 같은 문구
+    over = []
+    for win in ('fcSheet', 'rcSheet'):
+        for k in (0, 1):  # 화면이 새로 그려지기 전(0)과 뒤(1)
+            at(a, '2026-12-31T23:59:59')
+            a.pg.wait_for_timeout(400)
+            a.ev("sel=T;render()")
+            (crack if win == 'fcSheet' else paper)(a)
+            w0 = a.ev("$('fcSay').textContent")
+            at(a, '2027-01-01T00:00:00')
+            if k:
+                a.pg.wait_for_timeout(400)
+            over.append(a.ev(f"[$('{win}').open,$('fcSay').textContent,T]") == [True, w0, '2027-01-01'] if k else a.ev(f"$('{win}').open"))
+            if win == 'fcSheet':
+                a.pg.click('#fcPrint')
+                a.pg.wait_for_timeout(300)
+            over.append(a.ev("[$('rcSheet').open,$('rcw').querySelector('img').alt]") == [True, w0 + ' Happy New Year!'])
+            a.pg.keyboard.press('Escape')
+            a.pg.wait_for_timeout(400)
+            a.ev("sel=T;render()")
+            crack(a)
+            over.append(a.ev("[T,$('fcSay').textContent]") == ['2027-01-01', w0])
+            a.pg.keyboard.press('Escape')
+    check('12월 31일에서 1월 1일로 넘어가도 켜 둔 창이 안 닫히고, 이어서 인쇄되고, 1월 1일에도 같은 문구', over == [True] * 12 and not a.errs, f'{over} {a.errs}')
+    a.ev("localStorage.removeItem(FC_KEY);fcMem=null")
+    a.pg.reload()
+    a.pg.wait_for_timeout(400)
+    a.ev("sel=T;render()")
 
     a.pg.click('.fcb')
     a.pg.wait_for_timeout(300)
@@ -2683,7 +2712,7 @@ def t_fortune(b, url):
     a.ev("T=ymd(new Date());sel=T;render()")
     paper(a)
     at(a, '2027-01-02T00:00:01')
-    a.ev("window.__p=0;window.print=()=>__p++")
+    a.ev("window.__p=0;window.print=()=>__p++;0")
     a.pg.click('#rcPrint')
     now = "[__p,$('rcSheet').open||$('fcSheet').open,document.querySelectorAll('.fcb').length]"
     st = [a.ev(now)]
