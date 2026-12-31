@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=60">
+<link rel="stylesheet" href="styles.css?v=62">
 </head>
 <body>
 <div class="app">
@@ -44,11 +44,9 @@
 <dialog class="sheet" id="sheet" aria-labelledby="shT">
  <form id="form" class="fold" method="dialog">
   <div class="grab" aria-hidden="true"></div>
-  <div class="sh-head"><h2 id="shT" tabindex="-1" autofocus>추가</h2><button type="button" class="lk" id="cc">닫기</button></div>
-  <span class="lbl">종류</span>
-  <div class="seg" id="kind"><button type="button" class="chip" data-k="ev">일정</button><button type="button" class="chip" data-k="td">할 일</button></div>
+  <div class="sh-head"><h2 class="vh" id="shT" tabindex="-1" autofocus>추가</h2><div class="seg" id="kind"><button type="button" class="chip" data-k="ev">일정</button><button type="button" class="chip" data-k="td">할 일</button></div><button type="button" class="lk" id="cc">닫기</button></div>
   <label class="lbl" for="fT">제목</label>
-  <div class="trow"><input class="fld" id="fT" autocomplete="off" placeholder="무엇을 할까요?"><button type="button" class="stb" id="fStar" aria-pressed="false" aria-label="중요 표시">★ 중요</button></div>
+  <div class="trow"><input class="fld" id="fT" autocomplete="off" placeholder="무엇을 할까요?"><button type="button" class="stb" id="fStar" aria-pressed="false" aria-label="중요 표시"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 6 6.5.7-4.9 4.4 1.4 6.4-5.7-3.3-5.7 3.3 1.4-6.4L2.8 9.7l6.5-.7z"/></svg></button></div>
   <button type="button" class="frow" id="dRow" data-dpf="fD"><span class="k">날짜</span><span class="v"><span id="dTx"></span><i aria-hidden="true">›</i></span></button><input type="hidden" id="fD" aria-label="날짜">
   <button type="button" class="frow" id="tRow" aria-expanded="false" aria-controls="tmW"><span class="k">시간</span><span class="v"><span id="tTx"></span><i aria-hidden="true">›</i></span></button>
   <div class="tm2" id="tmW" hidden>
@@ -59,12 +57,16 @@
     <div class="fld tin" id="fE" role="group" aria-label="종료 시각"><input inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="00" aria-label="종료 시"><span>:</span><input inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="00" aria-label="종료 분"></div>
    </div>
   </div>
+  <div class="reprow">
+  <div class="repbox">
   <button type="button" class="frow" id="rRow" aria-expanded="false" aria-controls="repW"><span class="k">반복</span><span class="v"><span id="rTx"></span><i aria-hidden="true">›</i></span></button>
-  <div class="fpan" id="repW" hidden>
-  <div class="seg rep" id="rep"><button type="button" class="chip" data-r="">안 함</button><button type="button" class="chip" data-r="d">매일</button><button type="button" class="chip" data-r="wd">평일</button><button type="button" class="chip" data-r="we">주말</button><button type="button" class="chip" data-r="w">요일</button></div>
-  <div class="wpop" id="repD" role="group" aria-label="반복할 요일" hidden></div>
-  <div class="repTo" id="repToW" hidden><span class="lbl">반복 기간</span><div class="repToR"><div class="seg" id="repEnd"><button type="button" class="chip" data-e="">계속</button><button type="button" class="chip" data-e="d">날짜까지</button></div><span class="dpf" id="repToF" hidden><button type="button" id="fRepToB" data-dpf="fRepTo" aria-label="반복 끝나는 날"></button><input class="fld" id="fRepTo" type="date" aria-label="반복 끝나는 날" tabindex="-1" inert></span></div></div>
-  <button type="button" class="lk endrep" id="endRep" hidden>이날부터 반복 끝내기</button>
+  <div class="rpp" id="repW" role="group" aria-label="반복" hidden>
+   <div class="rpd" id="repD" role="group" aria-label="반복할 요일"></div>
+   <div class="rpq" id="rep"><button type="button" data-r="d">매일</button><button type="button" data-r="wd">평일</button><button type="button" data-r="we">주말</button></div>
+   <div class="rpq rpe"><button type="button" id="fRepToB" aria-haspopup="dialog"><span id="reTx"></span></button><input type="hidden" id="fRepTo"><button type="button" id="repOk">완료</button></div>
+  </div>
+  </div>
+  <button type="button" class="endrep" id="endRep" hidden>이날부터 반복 끝내기</button>
   </div>
   <div class="morow" id="moW"><span class="lbl">한달에 표시</span><button type="button" class="tgl" id="fMo" role="switch" aria-checked="false" aria-label="한달에 표시"></button></div>
   <button type="button" class="frow" id="sRow" aria-expanded="false" aria-controls="subP"><span class="k">세부 할 일</span><span class="v"><span id="sTx"></span><i aria-hidden="true">›</i></span></button>
@@ -216,16 +218,16 @@
  <div class="mgsh" style="margin-bottom:16px"><div class="mgr"><label for="slpBed2" id="slpBedL">취침</label><input type="time" id="slpBed2" step="900"></div><div class="mgr" id="slpWakeR"><label for="slpWake2" id="slpWakeL">기상</label><input type="time" id="slpWake2" step="900"></div></div>
  <button type="button" class="btn pri" id="slpSave" style="width:100%;min-height:46px"><span class="m" style="font-size:15px">저장</span></button>
 </dialog>
-<script src="js/i18n.js?v=60"></script>
-<script src="js/core.js?v=60"></script>
-<script src="js/views.js?v=60"></script>
-<script src="js/datepick.js?v=60"></script>
-<script src="js/quarter.js?v=60"></script>
-<script src="js/edit.js?v=60"></script>
-<script src="js/print.js?v=60"></script>
-<script src="js/manage.js?v=60"></script>
-<script src="js/ics.js?v=60"></script>
-<script src="js/calin.js?v=60"></script>
-<script src="js/main.js?v=60"></script>
+<script src="js/i18n.js?v=62"></script>
+<script src="js/core.js?v=62"></script>
+<script src="js/views.js?v=62"></script>
+<script src="js/datepick.js?v=62"></script>
+<script src="js/quarter.js?v=62"></script>
+<script src="js/edit.js?v=62"></script>
+<script src="js/print.js?v=62"></script>
+<script src="js/manage.js?v=62"></script>
+<script src="js/ics.js?v=62"></script>
+<script src="js/calin.js?v=62"></script>
+<script src="js/main.js?v=62"></script>
 </body>
 </html>

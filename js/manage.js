@@ -565,7 +565,6 @@ addEventListener('resize', () => {
 /* 중요 표시 모양: 관리에서 고름 */
 const impUI = () => {
   document.querySelectorAll('#impMode [data-im]').forEach(b => b.setAttribute('aria-pressed', b.dataset.im === impMk));
-  $('fStar').textContent = impC() + ' ' + _t('중요'); /* 입력 창 버튼 글자도 고른 모양 */
 };
 impUI();
 $('impMode').addEventListener('click', e => {

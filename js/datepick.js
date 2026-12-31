@@ -12,6 +12,7 @@ let dpO = null /* { at 누른 칸, v 고른 날, min, max, on 고르면 부를 �
   dpMs = false; /* 달 고르기인지 */
 const dpAdd = (ym, n) => ymd(new Date(+ym.slice(0, 4), +ym.slice(5) - 1 + n, 1)).slice(0, 7);
 /* o = { v 고른 날(없으면 ''), from 비었을 때 보여 줄 날, min·max 고를 수 있는 끝(없으면 1900~2199년), label 이름, on(날짜) }
+   over 덮을 상자(밑과 폭을 거기에 맞춤), none 날짜를 안 정하는 버튼 이름(제목 줄에 놓임. 누르면 on(''))
    여러 날 고르기: many 고른 날들, top 한 해에 고를 수 있는 개수. 누를 때마다 on(날들), 달력은 완료나 밖을 눌러야 닫히고 그때 end() */
 const dpOpen = (at, o) => kbDown(at.closest('dialog'), () => dpOpen2(at, o));
 /* 자판이 떠 있으면 내리고, 창이 제자리로 내려온 뒤에 함 */
@@ -75,16 +76,16 @@ function dpDraw() {
       })
       .join('')}</div>`;
   }
-  dpD.innerHTML = `<div class="dph"><button type="button" class="dpt" aria-expanded="${dpMs}">${D_.ym(y, m - 1)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>${ar(-k, dpMs ? '이전 해' : '이전 달', 'M15 5l-7 7 7 7')}${ar(k, dpMs ? '다음 해' : '다음 달', 'M9 5l7 7-7 7')}</div>${g}${
+  dpD.innerHTML = `<div class="dph"><button type="button" class="dpt" aria-expanded="${dpMs}">${dpO.none && LANG === 'en' ? `${MON_EN[m - 1]} ${y}` : D_.ym(y, m - 1)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>${dpO.none && !dpMs ? `<button type="button" class="dpn" data-none aria-pressed="${!v}">${dpO.none}</button>` : ''}${ar(-k, dpMs ? '이전 해' : '이전 달', 'M15 5l-7 7 7 7')}${ar(k, dpMs ? '다음 해' : '다음 달', 'M9 5l7 7-7 7')}</div>${g}${
     many ? `<div class="dpe"><span role="status">${many.length ? _t('{0}개 고름', many.length) : _t('날짜를 여러 개 누르기')}</span><button type="button" data-ok>${_t('완료')}</button></div>` : ''
   }`;
 }
 /* 자리: 누른 칸이 있는 줄과 같은 왼쪽·폭으로 그 위에. 위가 모자라면 날짜 줄을 좁히고, 그래도 모자라면 더 넓은 쪽(밑)에 */
-const DP_ROW = '.qfd, .mevdl, .repToR, .tm2'; /* 칸이 둘이거나 옆에 다른 것이 있는 줄. 없으면 누른 칸이 곧 한 줄 */
+const DP_ROW = '.qfd, .mevdl, .tm2'; /* 칸이 둘이거나 옆에 다른 것이 있는 줄. 없으면 누른 칸이 곧 한 줄 */
 function dpPut() {
   if (!dpD.open) return;
-  const r = (dpO.at.closest(DP_ROW) || dpO.at.closest('.qfc') || dpO.at).getBoundingClientRect(),
-    a = dpO.at.getBoundingClientRect(),
+  const r = (dpO.over || dpO.at.closest(DP_ROW) || dpO.at.closest('.qfc') || dpO.at).getBoundingClientRect(),
+    a = dpO.over ? { top: r.bottom + 8, bottom: r.bottom + 8 } : dpO.at.getBoundingClientRect(),
     up = a.top - 16,
     dn = innerHeight - a.bottom - 16,
     h = dpO.many ? 138 : 90 /* 날짜 줄 말고 나머지 높이 */,
@@ -136,10 +137,10 @@ dpD.addEventListener('click', e => {
     dpPut();
     return key && dpD.querySelector(`[data-dd="${d}"]`).focus();
   }
-  if (b.dataset.dd) {
+  if (b.dataset.dd || 'none' in b.dataset) {
     const on = dpO.on;
     dpD.close();
-    return on(b.dataset.dd);
+    return on(b.dataset.dd || '');
   }
   const was = b.className.split(' ')[0] === 'dpa' ? `[data-n="${b.dataset.n}"]` : '.dpt',
     kb = b.matches(':focus-visible');

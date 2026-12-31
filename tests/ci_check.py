@@ -696,9 +696,13 @@ def t_quarter(b, url):
     a.close()
 
 
+# 날짜 칸 i를 여는 버튼. 반복 끝나는 날은 반복 팝업 안의 버튼
+DPF = lambda i: '#fRepToB' if i == 'fRepTo' else f'[data-dpf={i}]'
+
+
 def dpick(a, i, d):
     """날짜 칸 i를 눌러 흰 달력에서 날짜 d를 고름"""
-    a.pg.locator(f'[data-dpf={i}]').tap()
+    a.pg.locator(DPF(i)).tap()
     a.pg.locator('#dpBox[open]').wait_for()
     if a.ev('dpM') != d[:7]:
         a.pg.tap('.dpt')
@@ -713,10 +717,10 @@ def t_datefields(b, url):
     src = {f: open(os.path.join(ROOT, f), encoding='utf-8').read() for f in ['index.html', *('js/' + x for x in os.listdir(os.path.join(ROOT, 'js')))]}
     raw = [(f, m) for f, s in src.items() for m in re.findall(r'<input[^>]*type="date"[^>]*>', s) if ' inert' not in m or f'data-dpf="{re.search(r'id="(\w+)"', m)[1]}"' not in s]
     check('기기 기본 달력이 뜨는 날짜 칸이 없음', not raw, str(raw))
-    AT = """i=>{const r=e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.right,b.bottom]},f=r(document.querySelector(`[data-dpf=${i}]`)),c=r(dpD);
-      return{open:dpD.open,bg:getComputedStyle(dpD).backgroundColor,in:c[0]>=0&&c[1]>=7.9&&c[2]<=innerWidth&&c[3]<=innerHeight,over:!(c[3]<=f[1]||c[1]>=f[3]),up:c[3]<=f[1],box:c,f,on:dpD.querySelector('.dpg [aria-pressed]')?.dataset.dd||'',nat:document.activeElement.type==='date'}}"""
+    AT = """i=>{const r=e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.right,b.bottom]},f=r(document.querySelector(i==='fRepTo'?'#fRepToB':`[data-dpf=${i}]`)),c=r(dpD);
+      return{open:dpD.open,bg:getComputedStyle(dpD).backgroundColor,in:c[0]>=0&&c[1]>=7.9&&c[2]<=innerWidth&&c[3]<=innerHeight,over:i==='fRepTo'?Math.abs(c[3]-document.getElementById('repW').getBoundingClientRect().bottom)>.6:!(c[3]<=f[1]||c[1]>=f[3]),up:c[3]<=f[1],box:c,f,on:dpD.querySelector('.dpg [aria-pressed]')?.dataset.dd||'',nat:document.activeElement.type==='date'}}"""
     W = [('일정 적는 창 날짜', "openSheet(null,{date:'2026-11-30',start:600,end:660})", ['fD']),
-         ('반복 끝나는 날', "openSheet(null,{date:'2026-11-30',start:600,end:660}),openPan('repW',true),setRep('d'),setRepEnd('d')", ['fRepTo']),
+         ('반복 끝나는 날', "openSheet(null,{date:'2026-11-30',start:600,end:660}),repPop(true),setRep('d'),$('fRepTo').value='2026-12-29',setRepEnd('d')", ['fRepTo']),
          ('한달 그날 창', "openMev('2026-11-30')", ['mevS', 'mevE']),
          ('캘린더로 보내기', "$('calOpen').onclick(),document.querySelector('[data-cr=x]').click()", ['calA', 'calB']),
          ('캘린더에서 가져오기', "$('cinOpen').onclick(),cinSet('2026-12-03 10:00 | 2026-12-03 11:00 | 장보기')", ['cinA', 'cinB'])]
@@ -730,35 +734,35 @@ def t_datefields(b, url):
             bad = []
             for i in F:
                 v = a.ev(f"$('{i}').value")
-                a.pg.locator(f'[data-dpf={i}]').tap()
+                a.pg.locator(DPF(i)).tap()
                 a.pg.wait_for_timeout(250)
                 r = a.pg.evaluate(AT, i)
                 if not (r['open'] and r['bg'] == 'rgb(255, 255, 255)' and r['in'] and not r['over'] and r['on'] == v and not r['nat']):
                     bad.append((i, v, r))
                 a.pg.keyboard.press('Escape')
                 a.pg.wait_for_timeout(80)
-                if a.ev(f"[dpD.open,document.querySelector('[data-dpf={i}]').closest('dialog').open]") != [False, True]:
+                if a.ev(f"[dpD.open,document.querySelector('{DPF(i)}').closest('dialog').open]") != [False, True]:
                     bad.append((i, 'Esc'))
             check(f'{w}: {n}: 누르면 흰 달력이 화면 안에, 누른 칸을 안 가리고 뜸. Esc는 달력만 닫음', not bad, str(bad))
         if w == 320:
             a.close()
             continue
         shut = "document.querySelectorAll('dialog[open]').forEach(d=>HTMLDialogElement.prototype.close.call(d)),"
-        a.ev(f"{shut}openSheet(null,{{date:'2026-11-30',start:600,end:660}}),openPan('repW',true),setRep('w')")
+        a.ev(f"{shut}openSheet(null,{{date:'2026-11-30',start:600,end:660}}),setRep('w'),setDays([3])")
         a.pg.wait_for_timeout(400)
         dpick(a, 'fD', '2026-12-02')
         r = a.ev("[$('dTx').textContent,repDays,$('rTx').textContent]")
-        check('날짜를 고르면 날짜 줄과 반복 요일이 따라감', r == ['12월 2일 수', [3], '매주 수'], str(r))
-        a.ev("setRepEnd('d')")
+        check('날짜를 골라도 고른 요일은 그대로', r == ['12월 2일 수', [3], '매주 수'], str(r))
+        a.ev("repPop(true)")
         dpick(a, 'fRepTo', '2027-01-20')
         a.pg.fill('#fT', '수영')
         r = [a.ev("$('rTx').textContent")]
         a.ev("$('form').requestSubmit()")
         L = sorted(i['date'] for i in a.saved()['items'])
         check('반복 끝나는 날은 해를 넘겨도 그날까지만 저장', r == ['매주 수 · 1월 20일까지'] and L[0] == '2026-12-02' and L[-1] == '2027-01-20', f'{r} {L}')
-        a.ev(f"{shut}openSheet(null,{{date:'2026-11-30',start:600,end:660}}),openPan('repW',true),setRep('d'),setRepEnd('d'),$('fRepTo').value='',updMore()")
+        a.ev(f"{shut}openSheet(null,{{date:'2026-11-30',start:600,end:660}}),repPop(true),setRep('d')")
         a.pg.wait_for_timeout(400)
-        a.pg.locator('[data-dpf=fRepTo]').tap()
+        a.pg.locator('#fRepToB').tap()
         a.pg.locator('#dpBox[open]').wait_for()
         r = a.pg.evaluate(AT, 'fRepTo')
         check('빈 날짜 칸은 고른 날 없이 뜸', r['open'] and r['on'] == '', str(r))
@@ -1916,12 +1920,13 @@ def t_focus(b, url):
     r.append(['날짜', *end.evaluate(box)])
     a.ev("$('tRow').click();setT('fS',630);" + own)
     r.append(['시간', *end.evaluate(box)])
-    a.ev("$('rRow').click();document.querySelector('#rep [data-r=w]').click();document.querySelector('#repD button').click();" + own)
+    a.ev("$('rRow').click();document.querySelector('#repD button').click();" + own)
     r.append(['요일', *end.evaluate(box)])
-    a.ev("setRepEnd('d');" + own + ";document.querySelector('[data-dpf=fRepTo]').click()")
+    a.ev("$('fRepToB').click()")
     a.pg.locator('#dpBox[open]').wait_for()
     a.ev("dpD.querySelector('.dpg button:not([disabled])').click()")
     a.pg.wait_for_timeout(100)
+    a.ev("repPop(false);" + own)
     r.append(['반복 끝나는 날', *end.evaluate(box)])
     check('날짜·시간·반복을 고르고 돌아온 수정 창 둘레에 선이 없음', [x[1:] for x in r] == [[True, 'none']] * 4, str(r))
     a.pg.reload()
@@ -4841,6 +4846,218 @@ def t_update(b, url):
     shutil.rmtree(tmp)
 
 
+# ---------- 반복 고르는 팝업 ----------
+def t_repeat_pop(b, url):
+    print('[반복 고르는 팝업]')
+    NEW = "openSheet(null,{type:'%s',date:'2026-12-02',start:600,end:660,cat:'c1',parent:null})"
+    up = "!$('repW').hidden"
+    tx = "$('rTx').textContent"
+    on = "[...document.querySelectorAll('#repD [aria-pressed=true]')].map(b=>b.textContent).join('')"
+    qk = "[...document.querySelectorAll('#rep [aria-pressed=true]')].map(b=>b.textContent).join('')"
+    day = lambda *k: [a.pg.click(f'#repD [data-w="{x}"]') for x in k]
+    a = App(b, url)
+    a.ev(NEW % 'td')
+    a.pg.wait_for_timeout(300)
+    h = a.ev("$('sheet').offsetHeight")
+    r = [a.ev(up)]
+    a.pg.click('#rRow')
+    r += [a.ev(up), a.ev(on), a.ev(qk), a.ev(tx), a.ev("$('reTx').textContent"), a.ev("$('repD').textContent"), a.ev("$('sheet').offsetHeight") == h]
+    check('반복 줄을 누르면 팝업이 뜨고 창 높이는 그대로. 처음에는 아무것도 안 켜짐', r == [False, True, '', '', '안 함', '계속', '월화수목금토일', True], str(r))
+    r = []
+    for k in ((1, 3), (3, 1), (1, 2, 3, 4, 5), (6, 0), (6,), (0,), (1, 2, 3, 4, 5, 6, 0)):
+        day(*k)
+        r.append([a.ev(on), a.ev(qk), a.ev(tx)])
+    check('요일을 켜고 끄면 매일·평일·주말도 같이 켜지고, 다 끄면 안 함', r == [['월수', '', '매주 월·수'], ['', '', '안 함'], ['월화수목금', '평일', '평일'], ['월화수목금토일', '매일', '매일'],
+          ['월화수목금일', '', '매주 월·화·수·목·금·일'], ['월화수목금', '평일', '평일'], ['토일', '주말', '주말']], str(r))
+    r = []
+    for q in ('we', 'd', 'wd', 'wd'):
+        a.pg.click(f'#rep [data-r="{q}"]')
+        r.append([a.ev(on), a.ev(tx)])
+    check('켜진 매일·평일·주말을 다시 누르면 안 함', r == [['', '안 함'], ['월화수목금토일', '매일'], ['월화수목금', '평일'], ['', '안 함']], str(r))
+    a.ev('repPop(false)')
+    a.pg.click('#tRow')
+    a.pg.locator('#fS input').first.fill('08')
+    a.pg.click('#rRow')
+    r = a.ev(f"[{up},$('tmW').hidden,$('tTx').textContent]")
+    check('펼친 시간 칸은 접히고 적은 시각은 그대로', r == [True, True, '08:00'], str(r))
+    # 저장하는 규칙: 요일을 하나씩 다 켜도 요일마다(w), 매일·평일·주말을 누르면 그것. 껐다 켜서 돌아오면 전 그대로
+    r = []
+    for js in ("repPick([1,2,3,4,5])", "document.querySelector('#rep [data-r=wd]').click()", "repDraw()"):
+        a.ev("repPick([]);repQ='';" + js)
+        r.append(a.ev('repSel'))
+        day(5)
+        r.append(a.ev('repSel'))
+        day(5)
+        r.append(a.ev('repSel'))
+        a.ev("repPick([])")
+    check('요일을 하나씩 다 켠 것과 평일을 누른 것이 전처럼 저장되고, 껐다 켜면 전 그대로', r == ['w', 'w', 'w', 'wd', 'w', 'wd', '', 'w', ''], str(r))
+    # 끝나는 날
+    day(1, 3)
+    a.pg.click('#fRepToB')
+    a.pg.wait_for_timeout(250)
+    D = "[dpD.open,dpM,dpD.querySelector('.dpn').getAttribute('aria-pressed'),dpD.querySelector('.dpg [aria-pressed]')?.dataset.dd||'',dpD.querySelector('[data-dd]:not([disabled])')?.dataset.dd]"
+    r = [a.ev(D)]
+    a.pg.click('.dpa[data-n="-1"]') if a.ev('dpM') == '2027-01' else None
+    r.append(a.ev(D))
+    a.pg.click('[data-dd="2026-12-23"]')
+    r.append([a.ev('dpD.open'), a.ev(up), a.ev("$('reTx').textContent"), a.ev(tx)])
+    a.pg.click('#fRepToB')
+    r.append(a.ev(D))
+    a.pg.keyboard.press('Escape')
+    a.pg.wait_for_timeout(100)
+    r.append(a.ev(f"[dpD.open,{up},$('sheet').open]"))
+    a.pg.keyboard.press('Escape')
+    a.pg.wait_for_timeout(100)
+    r.append(a.ev(f"[{up},$('sheet').open,{tx},document.activeElement.id]"))
+    check('끝나는 날: 시작 날짜 전은 못 고르고, 고르면 팝업으로 돌아와 "…까지". esc는 달력, 팝업 차례로 닫음', r == [[True, '2026-12', 'true', '', '2026-12-02'], [True, '2026-12', 'true', '', '2026-12-02'],
+          [False, True, '12월 23일까지', '매주 월·수'], [True, '2026-12', 'false', '2026-12-23', '2026-12-02'], [False, True, True], [False, True, '매주 월·수 · 12월 23일까지', 'rRow']], str(r))
+    a.pg.click('#rRow')
+    a.pg.click('#fRepToB')
+    a.pg.click('.dpn')
+    r = [a.ev(f"[dpD.open,{up},$('reTx').textContent,repEnd,$('fRepTo').value]")]
+    a.ev("$('fRepTo').value='2028-01-05';setRepEnd('d')")
+    r.append(a.ev("$('reTx').textContent"))
+    a.ev("$('fRepTo').value='2027-03-05';setRepEnd('d')")
+    r.append(a.ev("$('reTx').textContent"))
+    day(1, 3)
+    r.append(a.ev(f"[{tx},repEnd,$('reTx').textContent]"))
+    check('계속을 누르면 끝나는 날이 없어지고, 해가 바뀌는 먼 날은 해도 보임. 요일을 다 끄면 끝나는 날도 없어짐', r == [[False, True, '계속', '', ''], '2028년 1월 5일까지', '3월 5일까지', ['안 함', '', '계속']], str(r))
+    # 달력 높이
+    a.pg.click('#fRepToB')
+    a.pg.wait_for_timeout(250)
+    H = set()
+    for _ in range(14):
+        H.add(tuple(a.ev("(()=>{const r=dpD.getBoundingClientRect();return[r.top,r.height]})()")))
+        a.pg.click('.dpa[data-n="1"]')
+    check('달을 넘겨도(여섯 줄인 달 포함) 달력 높이와 자리가 그대로', len(H) == 1, str(H))
+    a.pg.keyboard.press('Escape')
+    # 닫기
+    r = []
+    for do in (lambda: a.pg.mouse.click(200, 5), lambda: a.pg.keyboard.press('Escape'), lambda: a.pg.click('#fT'), lambda: a.pg.click('#repOk'), lambda: a.pg.click('.grab')):
+        a.ev('repPop(true)')
+        do()
+        a.pg.wait_for_timeout(100)
+        r.append(a.ev(f"[{up},$('sheet').open]"))
+    check('창 밖·esc·적는 칸·완료·빈 곳을 누르면 팝업만 닫힘', r == [[False, True]] * 5, str(r))
+    a.ev('repPop(true)')
+    day(3)
+    a.pg.fill('#fT', '수영')
+    a.ev('repPop(true)')
+    a.pg.click('#form .pri')
+    a.pg.wait_for_timeout(150)
+    s = a.saved()['series']
+    check('팝업이 떠 있어도 한 번에 저장됨. 저장 모양은 전과 같음', not a.ev("$('sheet').open") and [(x['r'], x['from']) for x in s] == [('w', '2026-12-02')] and set(s[0]) <= {'sid', 'type', 'title', 'start', 'end', 'cat', 'star', 'r', 'from', 'skip', 'until'}, str(s))
+    a.ev(NEW % 'td')
+    a.pg.fill('#fT', '걷기')
+    a.ev("repPop(true);repPick([1]);$('fRepTo').value='2026-11-30';setRepEnd('d');repPop(false);$('form').requestSubmit()")
+    r = a.ev(f"[{up},$('sheet').open,$('err').hidden]")
+    a.ev('closeSheet()')
+    a.ev(NEW % 'td')
+    r += a.ev(f"[{up},{tx},$('fRepTo').value]")
+    check('끝나는 날이 시작보다 빠르면 팝업을 열어 알림. 닫았다 열면 처음 상태', r == [True, True, False, False, '안 함', ''] and not a.errs, f'{r} {a.errs}')
+    a.ev('closeSheet()')
+    # 고치는 창
+    a.ev("openSheet(items.find(i=>i.title==='수영'&&i.date==='2026-12-09'))")
+    a.pg.wait_for_timeout(300)
+    vis = "$('endRep').offsetHeight>0"
+    r = [a.ev(vis)]
+    a.pg.click('#rRow')
+    r += [a.ev(vis), a.ev(on)]
+    a.pg.click('#endRep')
+    r += [a.ev(up), a.ev("$('endRep').textContent")]
+    a.pg.click('#endRep')
+    a.pg.wait_for_timeout(150)
+    check('고치는 창: 반복을 열면 "이날부터 반복 끝내기"가 있고 두 번 눌러 끝냄', r == [False, True, '수', True, '한 번 더 누르면 이날부터 모두 지워요'] and [i['date'] for i in a.saved()['items']] == ['2026-12-02'] and not a.errs, f"{r} {a.errs}")
+    a.close()
+    # 자판만으로, 화면 낭독기
+    a = App(b, url)
+    a.ev(NEW % 'td')
+    a.pg.wait_for_timeout(300)
+    ae = "(e=>e.id||e.dataset.w||e.dataset.r)(document.activeElement)"
+    a.ev("$('rRow').focus()")
+    a.pg.keyboard.press('Enter')
+    L = []
+    for _ in range(12):
+        a.pg.keyboard.press('Tab')
+        L.append(a.ev(ae))
+    a.pg.keyboard.press('Shift+Tab')
+    a.pg.keyboard.press('Enter')
+    a.pg.locator('#dpBox[open]').wait_for()
+    a.pg.keyboard.press('Escape')
+    a.pg.wait_for_timeout(100)
+    r = [L, a.ev(ae)]
+    for _ in range(3):
+        a.pg.keyboard.press('Shift+Tab')
+    a.pg.keyboard.press('Space')
+    r += [a.ev(on), a.ev("getComputedStyle(document.activeElement).outlineStyle") != 'none']
+    for _ in range(5):
+        a.pg.keyboard.press('Tab')
+    r += [a.ev(up)]
+    a.ev("repPop(true);$('repOk').focus()")
+    a.pg.keyboard.press('Enter')
+    r += [a.ev(up), a.ev(ae), a.ev("$('sheet').open")]
+    check('자판만으로 열고, 옮기고, 고르고, 지나가거나 완료를 누르면 닫힘', r == [['1', '2', '3', '4', '5', '6', '0', 'd', 'wd', 'we', 'fRepToB', 'repOk'], 'fRepToB', '월화수목금토일', True, False, False, 'rRow', True], str(r))
+    a.ev("setRepEnd('')")
+    r = a.ev("""[$('rRow').getAttribute('aria-expanded'),(repPop(true),$('rRow').getAttribute('aria-expanded')),$('rRow').getAttribute('aria-controls'),$('repW').getAttribute('role'),$('repW').getAttribute('aria-label'),
+      $('repD').getAttribute('aria-label'),$('repD').firstChild.getAttribute('aria-label'),$('repD').firstChild.getAttribute('aria-pressed'),$('fRepToB').getAttribute('aria-label'),$('shT').textContent,$('sheet').getAttribute('aria-labelledby')]""")
+    check('화면 낭독기에 이름과 켜짐이 읽힘. 창 이름은 안 보여도 남아 있음', r == ['false', 'true', 'repW', 'group', '반복', '반복할 요일', '월요일', 'true', '반복 끝나는 날, 계속', '추가', 'shT'] and not a.errs, f'{r} {a.errs}')
+    a.close()
+    # 줄 맞춤
+    BOX = """(()=>{const g=e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom]},t=e=>{const r=document.createRange();r.selectNodeContents(e);return g(r)},q=s=>document.querySelector(s),
+      ink=e=>{const f=getComputedStyle(e),k=mInk(e.textContent.slice(-1),f.fontWeight,f.fontFamily);return t(e.firstChild)[2]-(k.l-2*k.o)*parseFloat(f.fontSize)}; /* 보이는 글자의 오른쪽 끝 */
+      return{form:g($('form')),pop:g($('repW')),row:g($('rRow')),box:g($('repD')),ti:t($('kind').firstChild)[1],title:g($('fT')),ends:[ink($('rep').lastElementChild),ink($('repOk'))],line:g(q('.rpe')),ico:g(q('#fRepToB rect')),end:g($('fRepToB')),ok:g($('repOk')),
+       c:[...document.querySelectorAll('#repD b')].map(e=>[g(e),t(e)]),q:[...$('rep').children].map(g),star:g(q('#fStar path')),chev:['dRow','tRow','rRow','sRow'].map(i=>g($(i).querySelector('i'))[2]),
+       ov:$('sheet').scrollWidth-$('sheet').clientWidth,tab:g($('kind').firstChild),cc:g($('cc'))}})()"""
+    near = lambda x, y, d=.6: abs(x - y) <= d
+    for lang in ('ko', 'en', 'ja'):
+        bad = {}
+        for W in (320, 375, 393, 430):
+            ctx = b.new_context(viewport={'width': W, 'height': 700}, locale='ko-KR', timezone_id='Asia/Seoul', device_scale_factor=3)
+            a = App(b, url, ctx=ctx, before=f"localStorage.setItem('semsem.lang','{lang}');")
+            a.ev(NEW % 'ev')
+            a.pg.wait_for_timeout(350)
+            a.pg.click('#rRow')
+            a.pg.wait_for_timeout(250)
+            q0 = a.ev(BOX)['q']
+            for name, u in (('계속', ''), ('날짜', '2026-12-28'), ('해까지', '2028-12-28')):
+                a.ev(f"setRep('wd');$('fRepTo').value='{u}';setRepEnd('{'d' if u else ''}')")
+                z = a.ev(BOX)
+                c = [x[0] for x in z['c']]
+                gap = [c[i + 1][0] - c[i][2] for i in range(6)]
+                ok = {'폭': near(z['pop'][0], z['form'][0]) and near(z['pop'][2], z['form'][2]), '줄 바닥에서 4': near(z['row'][3] - z['pop'][3], 4), '선은 8 안': near(z['line'][0] - z['box'][0], 8, .1) and near(z['box'][2] - z['line'][2], 8, .1), '제목 안 가림': z['pop'][1] > (z['title'][1] + z['title'][3]) / 2 + 13,
+                      '주말과 완료의 끝': all(near(x, z['line'][2], .5) for x in z['ends']), '달력 그림의 앞': near(z['ico'][0] - .5, z['line'][0], .7), '원 사이': max(gap) - min(gap) < .1 and min(gap) > .9,
+                      '원 둘레': near(c[0][0] - z['box'][0], z['box'][2] - c[6][2]) and near(c[0][1] - z['box'][1], z['box'][3] - c[0][3]), '글자 가운데': all(near(x[0] + x[2], y[0] + y[2], 1) for x, y in z['c']),
+                      '안 겹침': z['q'][0][0] >= z['line'][0] and z['end'][2] <= z['ok'][0] - 12, '안 밀림': all(near(x, y, .1) for m, n in zip(q0, z['q']) for x, y in zip(m, n)),
+                      '별': near(z['star'][2], z['form'][2], 1), '화살표': all(near(x, z['form'][2], .8) for x in z['chev']), '탭과 닫기': near(z['tab'][0], z['form'][0]) and near(sum(z['tab'][1::2]), sum(z['cc'][1::2]), 1), '안 넘침': z['ov'] <= 0}
+                if not all(ok.values()):
+                    bad[W, name] = [k for k, v in ok.items() if not v]
+            a.pg.click('#fRepToB')
+            a.pg.wait_for_timeout(250)
+            z = a.ev("(()=>{const g=e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom]},h=dpD.querySelector('.dph');return{h:h.scrollWidth-h.clientWidth,t:g(dpD.querySelector('.dpt')),n:g(dpD.querySelector('.dpn')),a:g(dpD.querySelector('.dpa')),d:g(dpD),f:g($('form')),p:g($('repW'))}})()")
+            if not (z['h'] <= 0 and z['t'][2] <= z['n'][0] and z['n'][2] <= z['a'][0] + 1 and z['t'][3] - z['t'][1] < 45 and near(sum(z['n'][1::2]), sum(z['a'][1::2]), 1) and near(z['d'][0], z['f'][0]) and near(z['d'][2], z['f'][2]) and near(z['p'][3], z['d'][3], .6) and z['d'][1] <= z['p'][1]):
+                bad[W, '달력'] = z
+            if a.errs:
+                bad[W, '오류'] = a.errs
+            a.close()
+        check(f'{lang}: 폭 네 가지에서 주말과 완료의 끝·달력 그림의 앞·별·화살표가 줄에 맞고 아무것도 안 겹침', not bad, str(bad))
+    # 자판이 떠 있을 때
+    for W, H, K in ((393, 723, 301), (320, 568, 253)):
+        ctx = b.new_context(viewport={'width': W, 'height': H}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
+        a = App(b, url, ctx=ctx)
+        a.ev(NEW % 'ev')
+        a.pg.wait_for_timeout(400)
+        a.ev(f"window.zK={K};Object.defineProperty(visualViewport,'height',{{get:()=>innerHeight-zK}});document.addEventListener('focusout',()=>{{zK=0;setTimeout(()=>visualViewport.dispatchEvent(new Event('resize')),120)}});0")
+        a.pg.tap('#fT')
+        a.ev("visualViewport.dispatchEvent(new Event('resize'))")
+        a.pg.wait_for_timeout(600)
+        was = a.ev("$('sheet').className")
+        a.pg.evaluate("$('rRow').click()")
+        a.pg.wait_for_timeout(1300)
+        r = a.ev(f"(()=>{{const d=$('repW').getBoundingClientRect(),s=$('sheet').getBoundingClientRect(),r=$('rRow').getBoundingClientRect();return[{up},document.activeElement.id,d.top>=s.top&&d.top>=0,r.bottom<=innerHeight,$('sheet').className]}})()")
+        check(f'{W}×{H}: 자판이 떠 있을 때 누르면 자판이 내려간 뒤 팝업이 다 보임', 'kbup' in was and r[:4] == [True, 'sheet', True, True] and 'kbup' not in r[4] and not a.errs, f'{was} {r} {a.errs}')
+        a.close()
+
+
 # ---------- 반복: 요일 여러 개 고르기 ----------
 def t_weekdays(b, url):
     print('[반복: 요일 여러 개 고르기]')
@@ -4848,15 +5065,14 @@ def t_weekdays(b, url):
     END90 = '2027-02-27'  # 오늘(2026-11-29 일요일)부터 90일
 
     def new(a, day, keys=(), title='수영', until=None, typ='td'):
-        """추가 창에서 요일을 누르고 요일(1 = 월 … 0 = 일)을 차례로 누른 뒤 저장"""
+        """추가 창에서 그날의 요일과 keys(1 = 월 … 0 = 일)를 차례로 누른 뒤 저장"""
         a.ev(f"openSheet(null,{{type:'{typ}',date:'{day}',start:600,end:660,cat:'c1',parent:null}})")
         a.pg.fill('#fT', title)
         a.pg.click('#rRow')
-        a.pg.click('#rep [data-r="w"]')
-        for k in keys:
+        for k in (date.fromisoformat(day).isoweekday() % 7, *keys):
             a.pg.click(f'#repD [data-w="{k}"]')
         if until:
-            a.ev(f"setRepEnd('d');$('fRepTo').value='{until}'")
+            a.ev(f"$('fRepTo').value='{until}';setRepEnd('d')")
         save(a)
 
     def save(a):
@@ -4879,92 +5095,6 @@ def t_weekdays(b, url):
         return [str(d) for d in (date.fromisoformat(lo) + timedelta(x) for x in range(n + 1)) if d.weekday() in wd]
     tap = lambda *w: ';'.join(f"document.querySelector('#repD [data-w=\"{x}\"]').click()" for x in w)
     on = "[...document.querySelectorAll('#repD [aria-pressed=true]')].map(b=>b.textContent).join('')"
-
-    # 화면
-    a = App(b, url)
-    a.ev(f"openSheet(null,{{type:'td',date:'2026-12-02',start:600,end:600,cat:'c1',parent:null}})")
-    a.pg.click('#rRow')
-    up = "!$('repD').hidden"
-    w = '#rep [data-r="w"]'
-    val = "getComputedStyle($('rTx')).visibility"
-    r = [a.ev(up)]
-    a.pg.click(w)
-    r += [a.ev(up), a.ev("$('repD').textContent"), a.ev(on), a.ev("$('rTx').textContent")]
-    check('요일을 누르면 말풍선이 뜨고, 처음에는 고른 날짜의 요일만 켜짐', r == [False, True, '월화수목금토일', '수', '매주 수'], str(r))
-    fd = lambda d: a.ev(f"$('fD').value='{d}';$('fD').dispatchEvent(new Event('change'));{on}")
-    r = [fd('2026-12-04')]
-    h = a.ev("$('sheet').offsetHeight")
-    a.pg.click('#repD [data-w="1"]')
-    r += [a.ev(on), a.ev("$('rTx').textContent"), fd('2026-12-05')]
-    check('요일을 직접 누르기 전에는 날짜를 따라가고, 누른 뒤에는 그대로', r == ['금', '월금', '매주 월·금', '월금'], str(r))
-    a.pg.click('#repD [data-w="1"]')
-    a.pg.click('#repD [data-w="5"]')
-    check('여러 번 눌러도 떠 있고 창 높이가 그대로, 마지막 남은 요일은 안 꺼짐', a.ev(on) == '금' and a.ev(up) and h == a.ev("$('sheet').offsetHeight"), a.ev(on))
-    r = [a.ev(val)]
-    a.pg.click('#shT')
-    r += [a.ev(up), a.ev(val), a.ev("$('rTx').textContent"), h == a.ev("$('sheet').offsetHeight")]
-    a.pg.click(w)
-    r += [a.ev(up)]
-    a.pg.click(w)
-    r += [a.ev(up)]
-    check('밖을 누르면 닫히고 반복 줄에 고른 요일이 바로 보임, 이미 요일이어도 다시 누르면 뜸', r == ['hidden', False, 'visible', '매주 금', True, True, False], str(r))
-    r = []
-    for do in (lambda: a.pg.mouse.click(200, 5), lambda: a.pg.keyboard.press('Escape'), lambda: a.pg.click('#fT')):
-        a.pg.click(w)
-        r.append(a.ev(up))
-        do()
-        a.pg.wait_for_timeout(100)
-        r += [a.ev(up), a.ev("$('sheet').open")]
-    check('창 밖·esc·적는 칸을 누르면 말풍선만 닫힘', r == [True, False, True] * 3, str(r))
-    a.pg.click(w)
-    a.pg.click('#rep [data-r="d"]')
-    r = [a.ev(up), a.ev("$('rTx').textContent")]
-    a.pg.click(w)
-    check('다른 반복을 누르면 닫히고, 돌아와도 고른 요일 그대로', r + [a.ev(up), a.ev(on)] == [False, '매일', True, '금'], str(r))
-    a.ev('closeSheet()')
-    a.pg.wait_for_timeout(150)
-    a.ev(f"openSheet(null,{{type:'td',date:'2026-12-02',start:600,end:600,cat:'c1',parent:null}})")
-    check('창을 닫았다 열면 말풍선은 닫혀 있고 처음 상태', a.ev(f"[{up},$('rTx').textContent,$('form').classList.contains('rpop')]") == [False, '안 함', False] and not a.errs, str(a.errs))
-    a.close()
-    BOX = """(()=>{const g=e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]},t=e=>{const r=document.createRange();r.selectNodeContents(e);return g(r)};
- const D=$('repD'),w=$('rep').querySelector('[data-r=w]'),L=[...D.children];
- return {d:g(D),w:g(w),k:t($('rRow').querySelector('.k')),v:g($('rRow')),f:g($('rep').firstElementChild),to:g($('repToW').querySelector('.lbl')),tail:D.getBoundingClientRect().left+parseFloat(getComputedStyle(D,'::before').left)+.5,
-  c:L.map(e=>[g(e.firstChild),t(e.firstChild)]),ov:$('sheet').scrollWidth-$('sheet').clientWidth,t:$('rTx').textContent}})()"""
-    for lang, W, name, t in [('ko', 393, '요일', '매주 월·수·금'), ('en', 393, 'Days', 'Weekly Mon, Wed, Fri'), ('ja', 375, '曜日', '毎週 月・水・金'), ('ko', 320, '요일', '매주 월·수·금'), ('en', 320, 'Days', 'Weekly Mon, Wed, Fri')]:
-        ctx = b.new_context(viewport={'width': W, 'height': 700}, locale='ko-KR', timezone_id='Asia/Seoul')
-        a = App(b, url, ctx=ctx, before=f"localStorage.setItem('semsem.lang','{lang}');")
-        a.ev("openSheet(null,{type:'td',date:'2026-11-30',start:600,end:600,cat:'c1',parent:null})")
-        a.pg.wait_for_timeout(300)
-        a.pg.click('#rRow')
-        a.pg.click(w)
-        a.ev(tap(3, 5))
-        a.pg.wait_for_timeout(300)
-        q = a.ev(BOX)
-        d, c = q['d'], q['c']
-        step = [c[i + 1][0][0] - c[i][0][0] for i in range(6)]
-        mid = lambda r: ((r[0] + r[2]) / 2, (r[1] + r[3]) / 2)
-        ok = {'이름': a.ev(f"document.querySelector('{w}').textContent") == name and q['t'] == t,
-              '칸 사이': max(step) - min(step) < .1 and min(step) >= c[0][0][2] - c[0][0][0] + 1.9 and c[0][0][2] - c[0][0][0] >= 31,
-              '글자 가운데': all(abs(mid(x)[0] - mid(y)[0]) < .5 for x, y in c),
-              '원 둘레': abs((c[0][0][1] - d[1]) - (d[3] - c[0][0][3])) < .6 and abs((c[0][0][0] - d[0]) - (d[2] - c[6][0][2])) < .6,
-              '오른쪽 끝': abs(d[2] - q['v'][2]) < .1, '꼬리': abs(q['tail'] - mid(q['w'])[0]) < .6 and d[0] + 14 < q['tail'] < d[2] - 14,
-              '안 가림': (d[0] >= q['k'][2] + 6 and d[3] < q['f'][1] + 8 if d[1] < q['w'][1] else d[1] >= q['w'][3] and d[0] >= 0), '안 넘침': q['ov'] <= 0 and d[2] <= W}
-        check(f'{lang} {W}: 말풍선 칸·글자·꼬리·끝이 맞고 줄 이름과 다른 반복을 안 가림', all(ok.values()) and not a.errs, f'{[k for k, v in ok.items() if not v]} {q}')
-        a.close()
-    # 자판이 떠 있을 때
-    ctx = b.new_context(viewport={'width': 393, 'height': 723}, locale='ko-KR', timezone_id='Asia/Seoul', has_touch=True, is_mobile=True)
-    a = App(b, url, ctx=ctx)
-    a.ev(f"openSheet(null,{{type:'ev',date:'2026-12-02',start:600,end:660,cat:'c1',parent:null}});openPan('repW',true)")
-    a.pg.wait_for_timeout(400)
-    a.ev("Object.defineProperty(visualViewport,'height',{get:()=>innerHeight-301});visualViewport.dispatchEvent(new Event('resize'))")
-    a.pg.tap('#fT')
-    a.pg.wait_for_timeout(600)
-    a.pg.locator(w).scroll_into_view_if_needed()
-    a.ev(f"document.querySelector('{w}').scrollIntoView({{block:'nearest'}});document.querySelector('{w}').click()")
-    a.pg.wait_for_timeout(250)
-    r = a.ev("(()=>{const d=$('repD').getBoundingClientRect(),s=$('sheet').getBoundingClientRect();return [d.top-s.top,innerHeight-301-d.bottom,$('sheet').className]})()")
-    check('자판이 떠 있어도 말풍선이 창 안, 자판 위에 보임', r[0] >= 0 and r[1] >= 0 and 'kbup' in r[2] and not a.errs, f'{r} {a.errs}')
-    a.close()
 
     # 새로 적기
     a = App(b, url)
@@ -5006,7 +5136,7 @@ def t_weekdays(b, url):
     edit(a, '2026-12-28', "setRep('d')")
     w2 = [d for d in want if d <= '2026-12-28'] + every(range(7), '2026-12-29')
     r = days(a) == w2
-    edit(a, '2027-01-05', f"setRep('w');{tap(6)}")  # 화요일에 연 매일에서 요일을 누르면 화만 켜지고, 토를 더함
+    edit(a, '2027-01-05', tap(0, 1, 3, 4, 5))  # 매일에서 화·토만 남기고 끔
     want = [d for d in w2 if d <= '2027-01-05'] + every({1, 5}, '2027-01-06')
     check('요일 → 매일 → 다른 요일로 바꿔도 빈 날 없이 하나씩만', r and days(a) == want and not a.errs, f'{r} {sorted(set(days(a)) ^ set(want))}')
     a.close()
@@ -5065,7 +5195,7 @@ def t_weekdays(b, url):
     check('전에 적은 매주에 요일을 더함', days(a, title='w') == sorted(skip(every({1}, '2026-11-10')) + every({4}, '2026-12-09')), str(len(days(a, title='w'))))
     # 매일 → 요일: 이미 한 날은 남고, 그날에 또 안 생김
     a.ev("items.find(i=>i.title==='d'&&i.date==='2026-12-16').done=true;items.find(i=>i.title==='d'&&i.date==='2026-12-17').done=true;save()")
-    edit(a, '2026-12-10', f"setRep('w');{tap(3, 4)}", title='d')  # 목요일에 수를 더하고 목을 끔
+    edit(a, '2026-12-10', tap(0, 1, 2, 4, 5, 6), title='d')  # 수만 남기고 끔
     a.pg.reload()
     a.pg.wait_for_timeout(300)
     want = skip(every(range(7), '2026-11-10', '2026-12-10')) + sorted(every({2}, '2026-12-11') + ['2026-12-17'])
@@ -5275,7 +5405,7 @@ def main():
         b = p.chromium.launch(executable_path=chrome, args=ARGS) if chrome else p.chromium.launch(args=ARGS)
         for t in [t_empty, t_many, t_midnight, t_long, t_bad_backup, t_bad_storage, t_save_fail, t_keep, t_roundtrip,
                   t_tabs, t_tabs_race, t_tabs_open, t_restore_fail, t_clear, t_blocked, t_quarter, t_datepick, t_datefields, t_quarter_cross, t_quarter_year, t_quarter_tap, t_quarter_repeat, t_quarter_order, t_quarter_order_new, t_quarter_order_undo, t_quarter_order_tabs, t_quarter_order_merge, t_quarter_days, t_quarter_color, t_focus, t_quarter_data, t_quarter_lang,
-                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_a4_days, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_week_cols, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_weekdays, t_clock, t_clock_list]:
+                  t_stale_view, t_bk_swap, t_month_limit, t_merge_repeat, t_undo, t_paper, t_a4_days, t_receipt_frame, t_day_indent, t_percent_only, t_month_turn, t_month_stamp, t_receipt_align, t_plan_same, t_week_cols, t_quarter_print, t_month_star, t_bk_limit, t_bk_dates, t_bk_broken, t_bk_subs, t_bk_huge, t_kb_sheet, t_kb_more, t_kb_other, t_kb_live, t_kb_first, t_kb_dump, t_kb_steady, t_month_saved, t_month_out, t_no_zoom, t_month_move, t_month_mid, t_month_ring, t_week_icon, t_field_ring, t_week_move, t_sleep_sheet, t_new_subs, t_sub_enter, t_dump_drag, t_update, t_repeat_pop, t_weekdays, t_clock, t_clock_list]:
             k += 1
             if k % n != i % n:
                 continue

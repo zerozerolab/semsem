@@ -1922,22 +1922,6 @@ body.ibdrag .dock {
   transform: translateY(-50%);
   padding: 1px 6px;
 }
-.seg.rep {
-  grid-template-columns: repeat(5, 1fr);
-}
-.seg.rep .chip {
-  font-size: 12.5px;
-  padding: 0;
-}
-.endrep {
-  display: block;
-  margin: 4px 0 10px;
-  font-size: 12.5px;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  color: #d22;
-}
 .tl {
   -webkit-user-select: none;
   user-select: none;
@@ -2545,13 +2529,6 @@ body.dopen .app {
 }
 /* 작은 폰: 영어·일본어 버튼 글자가 칸을 안 넘게 */
 @media (max-width: 360px) {
-  .seg.rep {
-    gap: 4px;
-  }
-  .seg.rep .chip {
-    font-size: 11px;
-    letter-spacing: -0.02em;
-  }
   #rfm button {
     font-size: 11px;
     letter-spacing: -0.03em;
@@ -2995,16 +2972,6 @@ html[lang='ja'] .calG li {
 }
 #cinSheet.got :is(.calSrc, #cinG, .cinF, #cinT, .calTip) {
   display: none !important;
-}
-.repTo[hidden] {
-  display: none;
-}
-.repToR {
-  display: grid;
-  gap: 8px;
-}
-.repToR .dpf[hidden] {
-  display: none;
 }
 
 /* 하루 시간표의 중요 표시(이름 뒤): .imp 그린 작은 점, .imps 별 글자 */
@@ -4609,24 +4576,35 @@ html[lang='ja'] .calG li {
 #form.fold .sh-head {
   margin-bottom: 4px;
 }
-#form.fold .sh-head h2 {
-  font-size: 15px;
-  font-weight: 700;
+/* 눈에는 안 보이고 화면 낭독기만 읽는 창 이름(추가·수정) */
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 #form.fold #kind {
   display: flex;
   gap: 18px;
-  margin: 6px 0 10px;
 }
 #form.fold #kind .chip {
-  min-height: 0;
-  padding: 0 0 3px;
+  position: relative;
+  min-height: 32px;
+  padding: 0;
   border-radius: 0;
   box-shadow: none;
   background: none;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
-  color: color-mix(in srgb, var(--ink) 40%, transparent);
+  color: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+#form.fold #kind .chip::before {
+  content: '';
+  position: absolute;
+  inset: -6px -9px; /* 누르는 자리 44 */
 }
 #form.fold #kind .chip[aria-pressed='true'] {
   color: var(--ink);
@@ -4651,22 +4629,28 @@ html[lang='ja'] .calG li {
 #form.fold #fT:focus {
   box-shadow: none;
 }
+/* 별: 그림의 오른쪽 끝을 밑줄 끝에 맞춤(24칸 그림에서 별은 2.8~21.2) */
 #form.fold #fStar {
-  width: 32px;
-  min-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 44px;
+  margin-right: -1.6px;
   padding: 0;
   box-shadow: none;
   background: none;
   color: var(--ink);
-  font-size: 0;
 }
-#form.fold #fStar::before {
-  content: '☆';
-  font-size: 21px;
-  font-weight: 400;
+#fStar svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
 }
-#form.fold #fStar[aria-pressed='true']::before {
-  content: '★';
+#fStar[aria-pressed='true'] svg {
+  fill: currentColor;
 }
 #form.fold .frow {
   position: relative;
@@ -4698,13 +4682,20 @@ html[lang='ja'] .calG li {
   gap: 6px;
   font-weight: 500;
 }
+/* 화살표: 끝이 줄의 오른쪽 끝에 닿게 */
 #form.fold .frow .v i {
-  font-style: normal;
-  color: color-mix(in srgb, var(--ink) 35%, transparent);
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 1.3px 0 6px;
+  border: solid color-mix(in srgb, var(--ink) 40%, transparent);
+  border-width: 1.5px 1.5px 0 0;
+  font-size: 0;
+  transform: rotate(45deg);
   transition: transform 0.15s;
 }
-#form.fold .frow[aria-expanded='true']:not([data-dpf]) .v i {
-  transform: rotate(90deg);
+#form.fold .frow[aria-expanded='true']:not([data-dpf], #rRow) .v i {
+  transform: rotate(135deg);
 }
 #form.fold #tmW {
   margin: 10px 0 4px;
@@ -4738,64 +4729,9 @@ html[lang='ja'] .calG li {
   background: none;
   font-weight: 700;
 }
-/* 수정 창 "더 보기" 안도 같은 결로: 굵은 상자·검은 버튼 없이 얇은 회색 선, 회색 항목 이름. 고른 반복은 검정 굵은 글자 + 밑줄 */
+/* 수정 창에서 열리는 칸(세부 할 일)도 같은 결로: 굵은 상자·검은 버튼 없이 얇은 회색 선 */
 #form.fold .fpan {
   padding: 2px 0 4px;
-}
-#form.fold .fpan .lbl {
-  margin: 12px 0 6px;
-  font-size: 14px;
-  font-weight: 400;
-  color: color-mix(in srgb, var(--ink) 60%, transparent);
-}
-#form.fold .fpan .seg {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
-}
-#form.fold .fpan .seg .chip {
-  min-height: 34px;
-  padding: 0 0 2px;
-  border-radius: 0;
-  box-shadow: none;
-  background: none;
-  color: color-mix(in srgb, var(--ink) 45%, transparent);
-  font-size: 15px;
-  font-weight: 500;
-}
-#form.fold .fpan .seg .chip[aria-pressed='true'] {
-  color: var(--ink);
-  font-weight: 700;
-  box-shadow: inset 0 -2px 0 var(--ink);
-}
-#form.fold .fpan .repToR {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  flex-wrap: wrap;
-}
-#form.fold .fpan #repEnd {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-#form.fold .fpan #repToF {
-  flex: 1;
-  min-width: 140px;
-}
-#form.fold .fpan #fRepTo {
-  min-height: 38px;
-  padding: 0;
-  border-radius: 0;
-  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--ink) 25%, transparent);
-  background: none;
-  font-size: 15px;
-  font-weight: 500;
-}
-#form.fold .fpan #repToW {
-  padding-bottom: 10px;
-  border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
 }
 #form.fold .fpan .wl li {
   min-height: 42px;
@@ -4855,119 +4791,186 @@ html[lang='ja'] .calG li {
   font-size: 14px;
   font-weight: 700;
 }
-#form.fold .fpan .endrep {
-  margin: 10px 0 2px;
-  font-weight: 500;
-  color: color-mix(in srgb, var(--ink) 60%, transparent);
-}
-/* 줄 목록: 반복·세부 할 일 줄 밑에 열리는 칸. 줄 이름이 있으니 칸 안 제목은 숨김 */
+/* 세부 할 일 줄 밑에 열리는 칸. 줄 이름이 있으니 칸 안 제목은 숨김 */
 #form.fold #subW > .lbl {
   display: none;
-}
-#form.fold #repW .seg.rep {
-  padding-top: 6px;
 }
 #form.fold .fpan {
   border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
 }
-#form.fold .fpan .seg:last-child,
-#form.fold #repW #repToW {
-  border-bottom: 0;
-}
-#form.fold #repW .seg.rep {
-  border-bottom: 0;
-}
-/* 요일 고르는 말풍선(js/edit.js repPop): 바탕·테두리·그림자와 고른 날의 검은 원은 날짜 달력(.dpk)과 같게 */
-#form.fold #repW {
+/* 반복 고르는 팝업(js/edit.js repPop): 반복 줄을 덮고, 줄 바닥에서 4px 위에. 바탕·테두리·그림자는 날짜 달력(.dpk)과 같게 */
+.repbox {
   position: relative;
 }
-.wpop {
+.reprow.on #rTx {
+  white-space: nowrap;
+}
+.rpp {
   position: absolute;
   z-index: 5;
+  right: 0;
+  bottom: 4px;
+  left: 0;
   box-sizing: border-box;
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  height: 54px;
-  padding: 0 5px;
+  padding: 10px 18px 0;
   border: 0.5px solid color-mix(in srgb, var(--ink) 18%, transparent);
   border-radius: 16px;
   background: var(--paper);
   box-shadow: 0 8px 26px rgba(29, 29, 27, 0.13);
-  animation: wpin 0.16s cubic-bezier(0.2, 0.8, 0.3, 1);
+  animation: rppin 0.16s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
-.wpop[hidden] {
+.rpp[hidden],
+.reprow:not(.on) > .endrep {
   display: none;
 }
-/* 꼬리: "요일" 글자 가운데를 가리킴 */
-.wpop::before {
+/* 첫 줄: 월~일을 연한 테두리 하나로 묶음. 원 36, 테두리와 원 사이 위·아래·양옆 3 */
+.rpd {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px;
+  border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+  border-radius: 22px;
+}
+.rpd button {
+  position: relative;
+  flex: 0 1 36px;
+  height: 36px;
+}
+/* 보이는 원보다 넓게 눌림: 위아래로 44 */
+.rpd button::before,
+.rpq button::before {
   content: '';
   position: absolute;
-  left: var(--tx);
-  bottom: -7px;
-  width: 12px;
-  height: 12px;
-  margin-left: -6px;
-  rotate: 45deg;
-  border: solid color-mix(in srgb, var(--ink) 18%, transparent);
-  border-width: 0 0.5px 0.5px 0;
-  border-radius: 0 0 3px;
-  background: var(--paper);
+  inset: -4px 0;
 }
-.wpop.dn::before {
-  top: -7px;
-  bottom: auto;
-  border-width: 0.5px 0 0 0.5px;
-  border-radius: 3px 0 0;
-}
-.wpop button {
-  position: relative;
+.rpd b {
   display: grid;
   place-items: center;
-}
-.wpop b {
-  display: grid;
-  place-items: center;
-  width: min(36px, 100% - 2px); /* 좁은 화면에서 원끼리 안 붙게 */
-  aspect-ratio: 1;
+  width: 36px;
+  height: 36px;
+  margin-left: calc(50% - 18px);
   padding-top: 1px; /* 보이는 글자가 원 한가운데 오게 */
   border-radius: 50%;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
 }
-html[lang='ja'] .wpop b {
+html[lang='ja'] .rpd b {
   padding-top: 0;
 }
-html[lang='en'] .wpop b {
+html[lang='en'] .rpd b {
   font-size: 13px;
 }
-.wpop [aria-pressed='true'] b {
+.rpd [aria-pressed='true'] b {
   background: var(--ink);
   color: var(--on);
   font-weight: 700;
 }
-@keyframes wpin {
+/* 둘째 줄: 매일·평일·주말을 오른쪽에. 셋째 줄: 왼쪽 달력 그림과 끝나는 날, 오른쪽 완료.
+   두 줄과 가운데 선은 요일 테두리보다 양쪽 8px 안(테두리 끝이 둥글어서, 가장 바깥 점에 맞추면 글자가 튀어나와 보임) */
+.rpq,
+#fRepToB {
+  display: flex;
+  align-items: center;
+}
+.rpq {
+  justify-content: flex-end;
+  gap: 18px;
+  height: 40px;
+  margin: 0 8px;
+}
+.rpq.rpe {
+  justify-content: space-between;
+  height: 46px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.rpq button {
+  position: relative;
+  height: 40px;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.rpq #repOk {
+  font-weight: 700;
+}
+#reTx::first-letter {
+  text-transform: uppercase;
+}
+#reTx {
+  display: inline-block;
+}
+#rep button {
+  text-align: right;
+  color: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+#rep button::after {
+  content: attr(data-t); /* 굵을 때의 폭을 늘 차지해서, 골라도 옆 글자가 안 밀림 */
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 700;
+}
+#rep [aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 700;
+}
+#fRepToB svg {
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.05;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+@media (max-width: 374px) {
+  .rpp {
+    padding-inline: 12px;
+  }
+  .rpd b {
+    width: 34px; /* 원끼리 안 붙게 */
+    height: 34px;
+    margin: 1px calc(50% - 17px);
+  }
+}
+/* 제목 밑줄은 팝업 뒤에 있음: 팝업의 둥근 모서리 옆으로 끝이 비져 나오지 않게 */
+#form.fold .trow:has(~ #tmW[hidden] ~ .reprow.on) {
+  border-color: transparent;
+}
+@keyframes rppin {
   from {
     opacity: 0;
     translate: 0 6px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wpop {
+  .rpp {
     animation: none;
   }
 }
-/* 말풍선이 덮은 반복 줄의 값은 숨김(끝이 비져 나오지 않게). 닫으면 바로 보임 */
-#form.rpop #rRow .v {
-  visibility: hidden;
+/* 고치는 창: 팝업이 떠 있는 동안 반복 줄 밑에 */
+.endrep {
+  display: block;
+  width: 100%;
+  height: 44px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: color-mix(in srgb, var(--ink) 60%, transparent);
+}
+.endrep[hidden] {
+  display: none;
 }
 /* 요일을 많이 고르고 끝나는 날까지 있으면 두 줄. 한 줄일 때 줄 높이는 그대로 */
 #form.fold #rTx {
   padding: 6px 0;
   text-align: right;
-}
-#form.fold #repW #repToW {
-  padding-top: 2px;
-  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
 }
 /* 세부 할 일 새로 적는 줄에도 빈 네모: 넣은 줄의 네모와 같은 크기·자리, 누르면 적는 칸으로 */
 .subck {
@@ -6362,6 +6365,17 @@ textarea.qfi {
 }
 .dpt[aria-expanded='true'] svg {
   rotate: 90deg;
+}
+.dpk .dpn {
+  height: 44px;
+  padding: 0 10px;
+  font-size: 15px;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+.dpn[aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 700;
 }
 .dpa {
   display: grid;

@@ -55,12 +55,11 @@ function setKind(k) {
   if ($('tTx')) updRows();
 }
 /* 줄 목록 수정 창: 날짜·시간·반복·한달에 표시·세부 할 일이 한 줄씩 늘 보이고 오른쪽에 지금 값.
-   반복 줄을 누르면 반복 고르기가, 세부 할 일 줄을 누르면 세부 할 일 목록이 그 밑에 열림. 할 일일 때는 한달에 표시·세부 할 일 줄 없음 */
+   반복 줄을 누르면 위에 반복 고르는 팝업이 뜨고, 세부 할 일 줄을 누르면 세부 할 일 목록이 그 밑에 열림. 할 일일 때는 한달에 표시·세부 할 일 줄 없음 */
 function updMore() {
   if (!$('rTx')) return;
-  const rb = repSel === 'w' ? _t('매주') + ' ' + WKO.filter(d => repDays.includes(d)).map(d => WDS[d]).join(_t('·|요일 사이')) : $('rep').querySelector(`.chip[data-r="${repSel}"]`).textContent,
-    u = repSel && repEnd && $('fRepTo').value;
-  $('rTx').textContent = repSel ? rb + (u ? ' · ' + _t('{0}까지', D_.md(+u.slice(5, 7) - 1, +u.slice(8))) : '') : _t('안 함');
+  const u = repSel && $('repW').hidden && repTil() /* 팝업이 떠 있으면 거기 보임 */;
+  $('rTx').textContent = repLab() + (u ? ' · ' + u : '');
   const ev = kind === 'ev',
     n = (editId ? items.filter(i => i.type === 'td' && i.parent === editId) : draftSubs).length;
   $('sRow').hidden = !ev;
@@ -82,12 +81,11 @@ const openTm = o => {
 $('tRow').onclick = () => openTm($('tmW').hidden);
 $('fD').addEventListener('change', updRows);
 ['fS', 'fE'].forEach(id => $(id).addEventListener('input', updRows));
-const PAN = { repW: 'rRow', subP: 'sRow' };
+const PAN = { subP: 'sRow' };
 const openPan = (id, o) => {
   $(id).hidden = !o;
   $(PAN[id]).setAttribute('aria-expanded', o);
 };
-$('rRow').onclick = () => openPan('repW', $('repW').hidden);
 $('sRow').onclick = () => openPan('subP', $('subP').hidden);
 $('fMo').onclick = e => {
   const b = e.currentTarget;
@@ -152,7 +150,7 @@ function openSheet(it, p) {
   $('fT').value = it ? it.title : '';
   $('fStar').setAttribute('aria-pressed', !!(it && it.star));
   $('fMo').setAttribute('aria-checked', !!(it && it.mo));
-  openPan('repW', false);
+  repPop(false);
   openPan('subP', false);
   openTm(false);
   $('fD').value = p.date;
@@ -161,7 +159,6 @@ function openSheet(it, p) {
   const sr0 = srOf(it),
     r0 = repOf(it);
   repDays = r0.repDays;
-  repOwn = repDays.length > 0;
   setRep(r0.repSel);
   $('fRepTo').value = r0.until;
   setRepEnd(r0.until ? 'd' : '');
@@ -179,98 +176,134 @@ function openSheet(it, p) {
 }
 const closeSheet = () => $('sheet').close();
 let repSel = '';
-/* 되풀이할 요일(0 = 일). 요일을 직접 누르기 전에는 고른 날짜의 요일을 따라감(repOwn: 직접 골랐거나 이미 있는 반복) */
-const WKO = [1, 2, 3, 4, 5, 6, 0];
+/* 반복 고르는 팝업(#repW): 반복 줄을 덮고 뜸. 첫 줄은 되풀이할 요일, 둘째 줄은 매일·평일·주말, 셋째 줄은 끝나는 날과 완료(팝업만 닫음. 저장은 밑의 저장).
+   요일을 켜고 끄면 매일·평일·주말도 같이 켜지고 꺼짐. 켜진 것을 다시 누르거나 요일을 다 끄면 "안 함".
+   저장하는 값은 그대로: repSel(''·d·wd·we·w)과 w일 때의 요일 repDays(0 = 일), 끝나는 날 fRepTo(repEnd가 'd'일 때) */
+const WKO = [1, 2, 3, 4, 5, 6, 0],
+  REPS = { d: WKO, wd: [1, 2, 3, 4, 5], we: [6, 0] };
 let repDays = [],
-  repOwn = false;
-$('repD').innerHTML = WKO.map(d => `<button type="button" data-w="${d}"><b>${WDS[d]}</b></button>`).join('');
-const setDays = L => {
-  repDays = repOwn ? L : [wdOf($('fD').value || sel)];
-  [...$('repD').children].forEach(b => b.setAttribute('aria-pressed', repDays.includes(+b.dataset.w)));
+  repQ = ''; /* 마지막에 고른(또는 전에 저장한) 매일·평일·주말 */
+$('repD').innerHTML = WKO.map(d => `<button type="button" data-w="${d}" aria-label="${D_.wdl(new Date(2027, 0, 3 + d))}"><b>${WDS[d]}</b></button>`).join('');
+$('fRepToB').insertAdjacentHTML('afterbegin', `<svg viewBox="1 1 12 12" aria-hidden="true">${CAL}</svg>`);
+$('rep').querySelectorAll('button').forEach(b => (b.dataset.t = _t(b.textContent))); /* 굵어져도 옆 글자가 안 밀리게(styles.css) */
+const repOn = () => REPS[repSel] || (repSel ? repDays : []) /* 켜진 요일 */,
+  repIs = () => Object.keys(REPS).find(k => eqJ([...REPS[k]].sort(), [...new Set(repOn())].sort())) || '' /* 켜진 요일이 매일·평일·주말과 같은지 */,
+  repLab = () => {
+    const q = repIs();
+    return !repSel ? _t('안 함') : q ? $('rep').querySelector(`[data-r="${q}"]`).textContent : _t('매주') + ' ' + WKO.filter(d => repDays.includes(d)).map(d => WDS[d]).join(_t('·|요일 사이'));
+  },
+  /* 끝나는 날: 해가 바뀌고 한 해 가까이 뒤면 해도 */
+  repTil = () => {
+    const u = repEnd && $('fRepTo').value,
+      d = $('fD').value || sel;
+    return u ? _t('{0}까지', u.slice(0, 4) !== d.slice(0, 4) && u > addD(d, 330) ? D_.ymd(pd(u)) : D_.md(+u.slice(5, 7) - 1, +u.slice(8))) : '';
+  };
+function repDraw() {
+  const L = repOn(),
+    q = repIs();
+  [...$('repD').children].forEach(b => b.setAttribute('aria-pressed', L.includes(+b.dataset.w)));
+  $('rep')
+    .querySelectorAll('button')
+    .forEach(b => b.setAttribute('aria-pressed', b.dataset.r === q));
+  $('reTx').textContent = repTil() || _t('계속');
+  $('fRepToB').setAttribute('aria-label', `${_t('반복 끝나는 날')}, ${$('reTx').textContent}`);
   updMore();
+}
+const setDays = L => {
+    repDays = L;
+    repDraw();
+  },
+  setRep = r => {
+    repSel = r;
+    repQ = REPS[r] ? r : '';
+    repDraw();
+  };
+let repEnd = ''; /* '' 계속, 'd' 고른 날짜까지 */
+const setRepEnd = v => {
+  repEnd = v;
+  repDraw();
 };
-$('repD').addEventListener('click', e => {
+/* 켜진 요일을 L로. 하나도 없으면 안 함(끝나는 날도 없앰). q: 매일·평일·주말을 눌렀으면 그것.
+   요일을 하나씩 눌러 다섯이나 일곱이 다 켜지면 화면에는 평일·매일로 보이지만 저장은 전처럼 요일마다(w).
+   껐다 켜서 제자리로 돌아오면 전의 매일·평일·주말 그대로: 안 바꾼 반복이 바뀐 것이 되지 않게 */
+const repPick = (L, q) => {
+  repQ = q || repQ;
+  repDays = WKO.filter(d => L.includes(d));
+  repSel = !L.length ? '' : repQ && eqJ(REPS[repQ], repDays) ? repQ : 'w';
+  if (!repSel) repEnd = $('fRepTo').value = '';
+  repDraw();
+};
+$('repD').onclick = e => {
   const b = e.target.closest('button');
   if (!b) return;
   const d = +b.dataset.w,
-    L = repDays.includes(d) ? repDays.filter(x => x !== d) : [...repDays, d];
-  if (!L.length) return; /* 하나는 남김. 반복을 끄는 것은 안 함 */
-  repOwn = true;
-  setDays(L);
-});
-/* 요일 고르는 말풍선: "요일" 바로 위, 반복 줄 자리에 뜸(밑이면 반복 기간과 자판에 가림). 오른쪽 끝은 다른 줄과 같고 줄 이름은 안 가림.
-   화면이 좁아 "요일"이 둘째 줄로 내려갔으면 첫 줄을 안 가리게 밑에 뜸 */
-const repW1 = $('rep').querySelector('[data-r="w"]');
-function repPut() {
-  if ($('repD').hidden) return;
-  const p = $('repW').getBoundingClientRect(),
-    b = repW1.getBoundingClientRect(),
-    dn = b.top >= $('rep').firstElementChild.getBoundingClientRect().bottom,
-    w = dn ? p.width : Math.min(316, p.right - $('rRow').querySelector('.k').getBoundingClientRect().right - 10),
-    x = p.width - w,
-    s = $('repD').style;
-  $('repD').classList.toggle('dn', dn);
-  $('form').classList.toggle('rpop', !dn);
-  s.width = `${w}px`;
-  s.left = `${x}px`;
-  s.top = `${dn ? b.bottom - p.top + 9 : b.top - p.top - 58}px`;
-  s.setProperty('--tx', `${b.left + b.width / 2 - p.left - x}px`);
-}
-const repPop = o => {
-  $('repD').hidden = !o;
-  repW1.setAttribute('aria-expanded', o);
-  if (o) repPut();
-  else $('form').classList.remove('rpop');
+    L = repOn();
+  repPick(L.includes(d) ? L.filter(x => x !== d) : [...L, d]);
 };
-addEventListener('resize', repPut);
-/* 말풍선 밖을 누르면 닫음. 누른 것은 그대로 됨(저장도 한 번에). 창 밖을 눌렀을 때만 말풍선만 닫고 창은 둠 */
+$('rep').onclick = e => {
+  const b = e.target.closest('button');
+  if (b) b.dataset.r === repIs() ? repPick([]) : repPick(REPS[b.dataset.r], b.dataset.r);
+};
+/* 끝나는 날: 팝업 자리에 흰 달력. 달력 윗줄의 "계속"은 끝나는 날을 없앰 */
+$('fRepToB').onclick = () => {
+  const d = $('fD').value || sel,
+    v = repEnd && $('fRepTo').value;
+  dpOpen($('fRepToB'), {
+    over: $('repW'),
+    v,
+    from: addD(d, 29),
+    min: d,
+    label: _t('반복 끝나는 날'),
+    none: _t('계속'),
+    on: u => {
+      $('fRepTo').value = u;
+      setRepEnd(u && 'd');
+    }
+  });
+};
+/* 자판이 떠 있으면 내린 뒤에 뜸(날짜 달력과 같음) */
+const repPop = o => {
+  const p = $('repW');
+  if (!o === p.hidden) return;
+  if (!o && p.contains(document.activeElement)) $('rRow').focus({ preventScroll: true });
+  p.hidden = !o;
+  $('rRow').setAttribute('aria-expanded', o);
+  p.closest('.reprow').classList.toggle('on', o);
+  updMore();
+  if (!o) return;
+  openTm(false); /* 펼친 시간 칸은 접음(팝업 밑으로 비져 나옴) */
+  /* "주말"과 "완료"의 보이는 끝을 가운데 선의 끝에 맞춤: 끝 글자 오른쪽의 빈칸만큼 밖으로 */
+  [
+    [$('rep').lastElementChild, 500, 700] /* 고르면 굵어져서 가운데로 */,
+    [$('repOk'), 700, 700]
+  ].forEach(([b, ...W]) => {
+    const f = getComputedStyle(b),
+      gap = w => (k => k.l - 2 * k.o)(mInk(b.textContent.slice(-1), w, f.fontFamily));
+    b.style.marginRight = `${(((gap(W[0]) + gap(W[1])) / -2) * parseFloat(f.fontSize)).toFixed(2)}px`;
+  });
+  p.scrollIntoView({ block: 'nearest' });
+};
+$('rRow').onclick = () => ($('repW').hidden ? kbDown($('sheet'), () => repPop(true)) : repPop(false));
+$('repOk').onclick = () => repPop(false);
+/* 팝업 밖을 누르면 닫음. 누른 것은 그대로 됨(저장도 한 번에). 창 밖을 눌렀을 때만 팝업만 닫고 창은 둠 */
 document.addEventListener(
   'click',
   e => {
-    if ($('repD').hidden || $('repD').contains(e.target) || e.target === repW1) return;
+    if ($('repW').hidden || dpD.open || e.target.closest?.('.repbox, .endrep')) return;
+    if (!e.target.isConnected || !$('sheet').open) return;
     repPop(false);
     if (e.target === $('sheet')) e.stopPropagation();
   },
   true
 );
-$('sheet').addEventListener('focusin', e => e.target.matches('input') && repPop(false));
+$('sheet').addEventListener('focusin', e => !$('repW').hidden && e.target !== $('sheet') && !e.target.closest('.repbox, .endrep') && e.target.matches(':focus-visible') && repPop(false));
 $('sheet').addEventListener('cancel', e => {
-  if ($('repD').hidden) return;
+  if ($('repW').hidden) return;
   e.preventDefault();
   repPop(false);
 });
-$('sheet').addEventListener('close', () => repPop(false));
-$('fD').addEventListener('change', () => setDays(repDays));
-const setRep = r => {
-  repSel = r;
-  $('rep')
-    .querySelectorAll('.chip')
-    .forEach(b => b.setAttribute('aria-pressed', b.dataset.r === r));
-  $('repToW').hidden = !r;
-  setDays(repDays);
-};
-/* 반복 기간: 계속 또는 고른 날짜까지 */
-let repEnd = '';
-const setRepEnd = v => {
-  repEnd = v;
-  $('repEnd')
-    .querySelectorAll('.chip')
-    .forEach(b => b.setAttribute('aria-pressed', b.dataset.e === v));
-  $('repToF').hidden = !v;
-  if (v && !$('fRepTo').value) $('fRepTo').value = addD($('fD').value || sel, 29);
-  updMore();
-};
-$('fRepTo').addEventListener('change', updMore);
-$('repEnd').addEventListener('click', e => {
-  const b = e.target.closest('.chip');
-  if (b) setRepEnd(b.dataset.e);
-});
-$('rep').addEventListener('click', e => {
-  const b = e.target.closest('.chip');
-  if (!b) return;
-  setRep(b.dataset.r);
-  repPop(b === repW1 && $('repD').hidden);
-});
+$('sheet').addEventListener('close', () => $('sheet').open || repPop(false));
+$('fD').addEventListener('change', repDraw);
 $('endRep').onclick = e => {
   const b = e.currentTarget;
   if (b.dataset.a !== '1') {
@@ -455,7 +488,7 @@ $('form').addEventListener('submit', e => {
   if (!title) return fail(_t('제목을 입력해 주세요'));
   if (!date || s == null) return openTm(true), fail(_t('날짜와 시각을 정해 주세요'));
   const until = repSel && repEnd ? $('fRepTo').value : '';
-  if (repSel && repEnd && (!until || until < date)) return openPan('repW', true), fail(_t('반복 끝나는 날이 시작 날짜보다 빠름'));
+  if (repSel && repEnd && (!until || until < date)) return repPop(true), fail(_t('반복 끝나는 날이 시작 날짜보다 빠름'));
   if (kind === 'td') en = s;
   else {
     if (en === 0) en = 1440;
