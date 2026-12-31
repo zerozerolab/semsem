@@ -6,10 +6,16 @@ let wevOpen = getPref('daytl.wev') === '1';
 /* 영수증 버튼: 글자 대신 흑백 선 영수증 그림 (네 화면 모두) */
 const RCB = () =>
   `<button class="rcb" aria-label="${_t('영수증')}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5h8v11l-1.33-1-1.34 1-1.33-1-1.33 1-1.34-1L3 12.5z" fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><path d="M5 4.5h4M5 7h4M5 9.5h2" stroke="currentColor" stroke-width="1"/></svg></button>`;
-/* 도장 버튼(한달 달력 밑, 영수증 왼쪽): 일정 달력과 도장 달력(완료 기록)을 바꿈. 둥근 손잡이, 둥근 네모 몸통, 몸통 바닥은 잉크 묻은 검은 띠.
-   영수증 그림과 같은 14칸·선 굵기 1, 맨 위 1.5·밑선 12.5. 손잡이는 몸통 윗선 가운데(7.9)에서 끝나 이음새가 안 보임. 도장 달력일 때는 전부 검게 차고 바닥 띠 위에 흰 줄 하나(줄이 없으면 작은 크기에서 사람 얼굴처럼 보임) */
+/* 도장·달력 버튼(한달 달력 밑, 영수증 왼쪽): 누르면 가는 달력을 그림으로 보여 줌. 일정 달력에서는 도장(→ 도장 달력), 도장 달력에서는 달력(→ 일정 달력).
+   영수증 그림과 같은 14칸·선 굵기 1, 맨 위 1.5·밑선 12.5.
+   도장: 둥근 손잡이, 둥근 네모 몸통, 바닥은 잉크 묻은 검은 띠. 손잡이는 몸통 윗선 가운데(7.9)에서 끝나 이음새가 안 보임.
+   달력: 둥근 네모, 머리 선 하나, 날짜 점 다섯(셋·둘). 점은 네모 */
+const SEAL =
+    '<path d="M5.7 7.9C5.7 6 4.7 5.3 4.7 3.8a2.3 2.3 0 0 1 4.6 0C9.3 5.3 8.3 6 8.3 7.9"/><rect x="2" y="7.9" width="10" height="4.6" rx="1.1"/><path d="M2 10.9h10v.5a1.1 1.1 0 0 1-1.1 1.1H3.1A1.1 1.1 0 0 1 2 11.4z" fill="currentColor" stroke-width=".4"/>',
+  CAL =
+    '<rect x="1.5" y="1.5" width="11" height="11" rx="2.1"/><path d="M1.5 4.9h11"/><path d="M4.05 7.4h.9M6.55 7.4h.9M9.05 7.4h.9M4.05 9.9h.9M6.55 9.9h.9" stroke-width=".9" stroke-linecap="butt"/>';
 const STB = on =>
-  `<button type="button" class="mstp" aria-pressed="${on}" aria-label="${_t('완료 기록')}"><svg viewBox="0 0 14 14" aria-hidden="true" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><path d="M5.7 7.9C5.7 6 4.7 5.3 4.7 3.8a2.3 2.3 0 0 1 4.6 0C9.3 5.3 8.3 6 8.3 7.9"/><rect x="2" y="7.9" width="10" height="4.6" rx="1.1"/>${on ? '<path d="M2.6 10.6h8.8" stroke="var(--paper)" stroke-width=".9"/>' : '<path d="M2 10.9h10v.5a1.1 1.1 0 0 1-1.1 1.1H3.1A1.1 1.1 0 0 1 2 11.4z" fill="currentColor" stroke-width=".4"/>'}</svg></button>`;
+  `<button type="button" class="mstp" aria-pressed="${on}" aria-label="${_t('완료 기록')}"><svg viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round" stroke-linecap="round">${on ? CAL : SEAL}</svg></button>`;
 /* 시계·주간·한달 윗줄: 왼쪽 '항목 값 · 항목 값', 오른쪽 끝 영수증 (하루는 memoBar) */
 /* parts: [이름, 값]. 이름이 빈 글이면 값만 보이고, 셋째는 화면 읽기용 이름 */
 function sumBar(parts, act = '', rcb = true) {

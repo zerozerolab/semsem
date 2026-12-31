@@ -3060,13 +3060,14 @@ def t_month_stamp(b, url):
                 e = a.ev("(()=>{const g=document.querySelector('#vMonth .mg').getBoundingClientRect(),z=document.querySelector('#vMonth .pg2l')?.getBoundingClientRect();return[g.right,g.left,z?z.left:null,mPg,document.querySelector('.mstp').getAttribute('aria-pressed'),document.documentElement.scrollWidth<=innerWidth]})()")
                 g = {'위': round(s[1] - r[1], 2), '밑': round(s[3] - r[3], 2), '오른쪽 끝': round(r[2] - e[0], 2), '사이': round(r[0] - s[2], 2)}
                 L.append([w, lang, pg, g, s[4], r[4]])
+                # 그림은 누르면 가는 달력: 일정 달력에서는 도장(손잡이가 있음), 도장 달력에서는 달력(점 다섯)
+                k = a.ev("(()=>{const s=document.querySelector('.mstp svg'),p=[...s.querySelectorAll('path')].map(p=>p.getAttribute('d'));return[s.querySelectorAll('rect').length,Math.max(...p.map(d=>(d.match(/M/g)||[]).length))]})()")
+                if k != [1, 5 if pg else 1]:
+                    bad.append(f'{w} {lang} {pg} 그림이 다름 {k}')
                 if abs(g['위']) > 0.2 or abs(g['밑']) > 0.2 or abs(g['오른쪽 끝']) > 0.35 or not 17 <= g['사이'] <= 21.5 or e[3:] != [pg, 'true' if pg else 'false', True] or (pg and abs(e[2] - e[1]) > 0.1):
                     bad.append(f'{w} {lang} {pg} {g} {e}')
-            on, off = L[-1][4], L[-2][4]
-            if on < off * 1.35:
-                bad.append(f'{w} {lang} 채운 도장이 안 다름 {off} {on}')
             a.close()
-    check('폭 네 가지·세 언어: 도장과 영수증의 위·밑선이 한 줄, 영수증 오른쪽 끝은 달력 끝, 도장 달력에서는 도장이 채워짐', not bad, '; '.join(bad[:4]) or '')
+    check('폭 네 가지·세 언어: 도장(달력) 그림과 영수증의 위·밑선이 한 줄, 영수증 오른쪽 끝은 달력 끝, 도장 달력에서는 달력 그림으로 바뀜', not bad, '; '.join(bad[:4]) or '')
     print('    잰 값(폭, 언어, 쪽, 차이, 칠한 넓이 도장·영수증):', L[0], L[1])
     a = turn_open(b, url)
     r = [a.ev('[mPg,!!document.querySelector(".mpp.pg2"),document.querySelectorAll("#vMonth .mdots").length]')]
