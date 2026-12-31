@@ -5389,12 +5389,10 @@ html[lang='en'] .rpd b {
 .mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mc .md.rest { color: color-mix(in srgb, var(--ink) 32%, transparent) !important; }
 .mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mc .md.fut { color: var(--ink) !important; }
 .mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mc .md.all { background: var(--ink) !important; color: var(--paper) !important; }
-.mpp.pg2 .mg.fr-r2.gr-pp .mwk .mc.on { background: color-mix(in srgb, var(--ink) 6%, transparent) !important; border-radius: 8px; }
 .mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mc.today .md { font-weight: 800 !important; }
 /* 숫자를 위아래로도 칸(원) 가운데에. 값은 브라우저마다 다르게 재서 넣음(views.js mMidY) */
 .mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mc .md { padding: max(0px, var(--my, 1px)) 0 max(0px, calc(-1 * var(--my, 1px))) !important; }
 .mpp.pg2 .tkd .q { padding: max(0px, var(--ky, 0px)) 0 max(0px, calc(-1 * var(--ky, 0px))); }
-.mpp.pg2 .mg.fr-r2.gr-pp .mc.today .mtop::after { bottom: -4px !important; }
 .mpp.pg2 .tkd .q { border: 0 !important; outline: 0 !important; background: none !important; color: color-mix(in srgb, var(--ink) 32%, transparent) !important; opacity: 1 !important; font-weight: 400 !important; border-radius: 50% !important; position: relative; }
 .mpp.pg2 .tkd .q.fut { color: var(--ink) !important; }
 .mpp.pg2 .tkd .q.all { background: var(--ink) !important; color: var(--paper) !important; font-weight: 600 !important; transform: scale(0.86); }
@@ -5505,7 +5503,7 @@ body.mevhalf {
     animation: none;
   }
 }
-/* 둘째 쪽 고른 날: 원 테두리 없이 연한 회색 네모만(앞의 pl- 규칙이 더 세서 남은 날에 테두리 두 겹이 생기던 것) */
+/* 둘째 쪽 고른 날: 원 테두리 없음(앞의 pl- 규칙이 더 세서 남은 날에 테두리 두 겹이 생기던 것) */
 .mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mwk .mc.on .md:is(.part, .all, .rest, .fut, .none, :not(.x)) {
   box-shadow: none !important;
 }
@@ -6561,15 +6559,33 @@ textarea.qfi {
   color: var(--ink) !important;
   font-weight: 600 !important;
 }
-.mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mwk .mc.today .md.all {
-  font-weight: 800 !important;
-}
-/* 고른 날이 다 한 날이면 네모를 안 겹치고 그 동그라미만 진하게 */
-.mpp.pg2 .mg.fr-r2.gr-pp .mwk .mc.on.c-all {
+/* 도장 달력은 고른 날을 표시하지 않음(날짜를 누르면 일정 달력의 그날로 감) */
+.mpp.pg2 .mg.fr-r2.gr-pp .mwk .mc.on {
   background: none !important;
 }
-.mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mwk .mc.on .md.all {
-  background: color-mix(in srgb, var(--ink) 24%, var(--paper)) !important;
+/* 오늘: 검은 테두리 동그라미. 다 하면 안이 회색으로 참. 검은 선은 연한 회색 면보다 커 보여서, 같은 크기로 보이게 0.5px 안쪽에 그림. CSS 테두리는 화면 점에 맞추느라 폭과 높이가 어긋나 찌그러져서 SVG 원으로(MTD, views.js). 숫자 굵기는 다 한 날과 같음 */
+.mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mwk .mc.today .md {
+  position: relative;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+}
+.mpp.pg2 .mg.fr-r2.mk-n2.gr-pp.bd-u2.dn-no .mwk .mc.today .md:not(.rest) {
+  color: var(--ink) !important;
+}
+.mpp.pg2 .mtd {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+  fill: none;
+  stroke: var(--ink);
+  pointer-events: none;
+}
+.mpp.pg2 .mg.fr-r2.gr-pp .mwk .mc.today .mtop::after {
+  display: none;
 }
 .mpp.pg2 .mc:is(.jl, .jr) .mtop::before {
   content: '';

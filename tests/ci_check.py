@@ -4491,7 +4491,7 @@ def t_month_ring(b, url):
     a = App(b, url, {'items': [item(d, date=f'2026-11-{d:02d}', done=True) for d in range(1, 31)]}, ctx=ctx)
     # 원의 가운데와 그 안 숫자 모양의 가운데가 얼마나 어긋나는지(첫 쪽은 검은 원에 흰 숫자, 둘째 쪽은 연한 회색 원에 검은 숫자). 오늘 할 일을 다 했어도 원이 있어야 함
     js = """async ([png,pg,Z])=>{const im=new Image();im.src='data:image/png;base64,'+png;await im.decode();const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const x=cv.getContext('2d');x.drawImage(im,0,0);
-      return[...document.querySelector('.mpp').querySelectorAll('.mc:not(.x)')].filter(c=>pg||c.classList.contains('today')).map(c=>{const n=c.querySelector('.md'),r=n.getBoundingClientRect(),R=r.width/2-.7,cx=r.left+r.width/2,cy=r.top+r.height/2,X=Math.round(r.left*Z),Y=Math.round(r.top*Z),W=Math.round(r.width*Z);
+      return[...document.querySelector('.mpp').querySelectorAll('.mc:not(.x)')].filter(c=>pg||c.classList.contains('today')).map(c=>{const n=c.querySelector('.md'),r=n.getBoundingClientRect(),R=r.width/2-(pg?2.6:.7),cx=r.left+r.width/2,cy=r.top+r.height/2,X=Math.round(r.left*Z),Y=Math.round(r.top*Z),W=Math.round(r.width*Z);
       const d=x.getImageData(X,Y,W,W).data,a=[1e9,-1,1e9,-1];let k=0,t=0;for(let i=0;i<W*W;i++){const u=(i%W+.5+X)/Z,v=((i/W|0)+.5+Y)/Z;if((u-cx)**2+(v-cy)**2>R*R)continue;t++;const p=d[i*4];if(pg?p>190&&p<240:p<80)k++;if(pg?p<115:p>150)a[0]=Math.min(a[0],u),a[1]=Math.max(a[1],u),a[2]=Math.min(a[2],v),a[3]=Math.max(a[3],v)}
       return[n.textContent,+((a[0]+a[1])/2-cx).toFixed(2),+((a[2]+a[3])/2-cy).toFixed(2),k/t>.5]})}"""
     shot = lambda pg: a.pg.evaluate(js, [base64.b64encode(a.pg.screenshot()).decode(), pg, 3])
@@ -4519,9 +4519,14 @@ def t_month_ring(b, url):
     r = dict(a.pg.evaluate(js, [base64.b64encode(a.pg.screenshot()).decode(), 3]))
     want = {str(d): int(d % 7 != 1 and not {d, d + 1} & {5, 15, 20, 31}) for d in range(2, 31) if d % 7 != 1}
     got = {k: r.get(k) for k in want}
-    # 고른 날이 다 한 날이면 회색 네모 대신 그 동그라미만 진하게
-    r = a.ev("(()=>{const g=q=>{const e=document.querySelector('.mpp.pg2 .mc[data-go=\"2026-11-'+q+'\"]');return[getComputedStyle(e).backgroundColor,getComputedStyle(e.querySelector('.md')).backgroundColor]},on=g('18'),no=g('17');sel='2026-11-20';render();const off=g('20');return[on[0],on[1]!==no[1],off[0]!==on[0]]})()")
-    check('둘째 쪽: 고른 날이 다 한 날이면 동그라미만 진하게, 아니면 회색 네모', r == ['rgba(0, 0, 0, 0)', True, True], str(r))
+    # 고른 날은 둘째 쪽에서 표시하지 않음. 오늘은 검은 테두리 동그라미: 다 한 날 원과 가운데가 같고 1px 작으며, 다 했는지와 상관없이 하나뿐
+    r = a.ev("""(()=>{const c=q=>document.querySelector('.mpp.pg2 .mc[data-go="2026-11-'+q+'"]'),o=[];
+      for(const q of ['18','20','05']){sel='2026-11-'+q;render();const s=getComputedStyle(c(q));o.push(s.backgroundColor)}
+      for(const q of ['01','05','11','18','20']){T='2026-11-'+q;sel=T;render();const n=c(q).querySelector('.md').getBoundingClientRect(),g=c(q).querySelector('.mtd circle'),v=g.getBoundingClientRect(),k=+g.getAttribute('r')*2+parseFloat(getComputedStyle(g).strokeWidth),d=(a,b)=>Math.abs(a-b)<.05;
+        o.push([document.querySelectorAll('.mtd').length,d((n.left+n.right)/2,(v.left+v.right)/2),d((n.top+n.bottom)/2,(v.top+v.bottom)/2),Math.round((n.width-k)*100)/100,getComputedStyle(c(q).querySelector('.mtop'),'::after').display,getComputedStyle(c(q).querySelector('.md')).fontWeight])}
+      return o})()""")
+    a.ev(f"T='{TODAY}';sel='2026-11-18';render()")
+    check('둘째 쪽: 고른 날 상자 없음, 오늘은 다 한 날 원과 가운데가 같은 검은 테두리(지름 1px 작게)', r == ['rgba(0, 0, 0, 0)'] * 3 + [[1, True, True, 1, 'none', '600']] * 5, str(r))
     check('둘째 쪽: 이어서 다 한 날은 틈 없이 한 덩어리, 안 한 날·쉬는 날·주가 바뀌는 곳에서 끊김', got == want and not a.errs, f'{ {k: (got[k], want[k]) for k in want if got[k] != want[k]} } {a.errs}')
     # 글자가 놓이는 높이가 다른 브라우저(아이폰은 숫자가 더 아래)여도 재서 맞춤: 줄 높이를 억지로 밀어 봄. 카드의 작은 원도 같음
     mid = """()=>[['.mc:not(.x) .md'],['.tkd .q:not(.all)']].map(([q])=>{const e=document.querySelector('.pg2 '+q),f=getComputedStyle(e),g=document.createRange();g.selectNodeContents(e.firstChild);const r=e.getBoundingClientRect();

@@ -14,6 +14,8 @@ const SEAL =
     '<path d="M5.7 7.9C5.7 6 4.7 5.3 4.7 3.8a2.3 2.3 0 0 1 4.6 0C9.3 5.3 8.3 6 8.3 7.9"/><rect x="2" y="7.9" width="10" height="4.6" rx="1.1"/><path d="M2 10.9h10v.5a1.1 1.1 0 0 1-1.1 1.1H3.1A1.1 1.1 0 0 1 2 11.4z" fill="currentColor" stroke-width=".4"/>',
   CAL =
     '<rect x="1.5" y="1.5" width="11" height="11" rx="2.1"/><path d="M1.5 4.9h11"/><path d="M4.05 7.4h.9M6.55 7.4h.9M9.05 7.4h.9M4.05 9.9h.9M6.55 9.9h.9" stroke-width=".9" stroke-linecap="butt"/>';
+/* 도장 달력의 오늘: 다 한 날 회색 동그라미(22)와 같은 자리에 얹는 테두리 */
+const MTD = '<svg class="mtd" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10"/></svg>';
 const STB = on =>
   `<button type="button" class="mstp" aria-pressed="${on}" aria-label="${_t('완료 기록')}"><svg viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round" stroke-linecap="round">${on ? CAL : SEAL}</svg></button>`;
 /* 시계·주간·한달 윗줄: 왼쪽 '항목 값 · 항목 값', 오른쪽 끝 영수증 (하루는 memoBar) */
@@ -1147,7 +1149,7 @@ function monthWeeks(y, m, lead, nd, st, on, noRest) {
         tie = i => !noRest && cs === 'all' && days[c + i]?.startsWith(pre) && csOf(days[c + i]) === 'all',
         names = [...(mevs[k] || []), ...moIts(k).map(i => i.title + mImp(i)), ...mrng.filter(r => r.s <= k && r.e >= k).map(r => r.t)];
       const hol = LANG === 'ko' ? HOL[k] : ''; /* 공휴일 이름은 한국어 화면에서만 */
-      h += `<button class="mc${cs ? ' c-' + cs : ''}${k === T ? ' today' : ''}${k === on ? ' on' : ''}${tie(-1) ? ' jl' : ''}${tie(1) ? ' jr' : ''}" style="grid-column:${c + 1}" data-go="${k}" aria-label="${off ? _t('{0} {1} 쉬는 날', D_.md(m, dd), '') : _t('{0} 할 일 {1}/{2}', D_.md(m, dd), q.d, q.n)}${hol ? ' · ' + hol : ''}${names.length ? ' · ' + esc(names.join(', ')) : ''} · ${_t('그날 일정 보기·적기')}"><span class="mtop"><span class="md ${cs}">${dd}</span>${hol ? `<span class="mhol">${hol}</span>` : ''}</span></button>`;
+      h += `<button class="mc${cs ? ' c-' + cs : ''}${k === T ? ' today' : ''}${k === on ? ' on' : ''}${tie(-1) ? ' jl' : ''}${tie(1) ? ' jr' : ''}" style="grid-column:${c + 1}" data-go="${k}" aria-label="${off ? _t('{0} {1} 쉬는 날', D_.md(m, dd), '') : _t('{0} 할 일 {1}/{2}', D_.md(m, dd), q.d, q.n)}${hol ? ' · ' + hol : ''}${names.length ? ' · ' + esc(names.join(', ')) : ''} · ${_t('그날 일정 보기·적기')}"><span class="mtop">${k === T && !noRest ? MTD : ''}<span class="md ${cs}">${dd}</span>${hol ? `<span class="mhol">${hol}</span>` : ''}</span></button>`;
     });
     /* 막대 자리 정하기: 여러 날 먼저(이른 것, 긴 것 순), 그다음 하루짜리 */
     const ev = [];
