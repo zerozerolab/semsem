@@ -4461,7 +4461,7 @@ def t_month_mid(b, url):
                 if r['wk'] != wk or r['rc'] != [40, 44, 40, 44, 0] or not r['hit'] or r['day'] > 38:
                     bad.append(f'{d} {w} {pg + 1}쪽 {r}')
     check('4·5·6주 달, 폭 세 가지: 도장·영수증·그날 제목이 가깝고 누르는 자리가 안 겹침', not bad, '; '.join(bad[:3]))
-    check('도장·영수증은 달력마다 주 수와 상관없이 달력에서 같은 거리(일정 13, 도장 27)', dist == {(0, 13), (1, 27)}, str(dist))
+    check('도장·영수증은 달력마다 주 수와 상관없이 달력에서 같은 거리(일정 15, 도장 27)', dist == {(0, 15), (1, 27)}, str(dist))
     a.ev("mPg=0;sel='2026-05-05';setView('month')")
     a.pg.wait_for_timeout(200)
     r = a.ev("(()=>{const c=document.querySelector('.mpp .mc[data-go=\"2026-05-05\"]'),n=c.querySelector('.md').getBoundingClientRect(),h=c.querySelector('.mhol').getBoundingClientRect(),m=c.closest('.mwk').querySelector('.mbar.m1').getBoundingClientRect(),C=c.getBoundingClientRect();return[Math.round(h.left-n.right),Math.abs(m.left-C.left-4)<2,c.querySelector('.mhol').scrollWidth<=c.querySelector('.mhol').clientWidth+1]})()")
@@ -4504,12 +4504,12 @@ def t_month_ring(b, url):
     a.close()
 
 
-# 도장 달력의 그려진 자리(px): 숫자마다 [글자, 가로(요일 가운데에서), 세로(줄 가운데에서)], 오늘 고리 [가로, 세로, 지름], 큰 숫자 [왼쪽, 위, 밑], 목록 첫 줄 글자 위, 셋째 줄 수 밑, 줄마다 수의 오른쪽 끝
+# 도장 달력의 그려진 자리(px): 숫자마다 [글자, 가로(요일 가운데에서), 세로(줄 가운데에서)], 오늘 고리 [가로, 세로, 지름, 상자로 잰 가로](이 시험의 크롬은 옮긴 그림을 1px 칸에 맞춰 그려 점으로는 반 점까지 어긋남), 큰 숫자 [왼쪽, 위, 밑], 목록 첫 줄 글자 위, 셋째 줄 수 밑, 줄마다 수의 오른쪽 끝
 STAMP_JS = """async ([png,Z])=>{const im=new Image();im.src='data:image/png;base64,'+png;await im.decode();const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const x=cv.getContext('2d');x.drawImage(im,0,0);
 const P=document.querySelector('.mpp.pg2'),B=e=>e.getBoundingClientRect(),ink=(l,t,r,b,lim=150)=>{const X=Math.round(l*Z),Y=Math.round(t*Z),w=Math.round(r*Z)-X,h=Math.round(b*Z)-Y,d=x.getImageData(X,Y,w,h).data,o=[1e9,1e9,-1,-1];for(let i=0;i<w*h;i++)if(d[i*4]<lim){const u=i%w,v=i/w|0;o[0]=Math.min(o[0],u);o[1]=Math.min(o[1],v);o[2]=Math.max(o[2],u+1);o[3]=Math.max(o[3],v+1)}return o.map((v,i)=>(v+(i%2?Y:X))/Z)},n=v=>+v.toFixed(2);
 const H=[...P.querySelectorAll('.mh span')].map(e=>{const r=B(e),k=ink(r.left,r.top,r.right,r.bottom);return(k[0]+k[2])/2}),D=[...P.querySelectorAll('.smd')],o=parseInt(D[0].style.gridColumnStart)-1,g=P.querySelector('.mtd');
 const days=D.map((c,i)=>{const r=B(c),m=(r.top+r.bottom)/2,s=B(c.querySelector('span')),k=ink(Math.max(r.left,s.left-1),m-11,Math.min(r.right,s.right+1),m+11,190);return[c.textContent,c.classList.contains('ok'),n((k[0]+k[2])/2-H[(o+i)%7]),n((k[1]+k[3])/2-m)]});
-let ring=null;if(g){const c=g.closest('.smd'),r=B(c),k=ink(r.left-1,r.top,r.right+1,r.bottom),i=D.indexOf(c);ring=[n((k[0]+k[2])/2-H[(o+i)%7]),n((k[1]+k[3])/2-(r.top+r.bottom)/2),n(k[2]-k[0])]}
+let ring=null;if(g){const c=g.closest('.smd'),r=B(c),k=ink(r.left-1,r.top,r.right+1,r.bottom),i=D.indexOf(c);const v=B(g),h=mHead([...P.querySelectorAll('.mh span')],e=>{const t=document.createRange();t.selectNodeContents(e);return B(t)});ring=[n((k[0]+k[2])/2-H[(o+i)%7]),n((k[1]+k[3])/2-(r.top+r.bottom)/2),n(k[2]-k[0]),n((v.left+v.right)/2-h[(o+i)%7])]}
 const R=[...P.querySelectorAll('.smr')].map(e=>{const a=B(e.firstChild),b=B(e.lastChild);return[ink(a.left-1,a.top,a.right,a.bottom,190),ink(b.left-1,b.top,b.right+1,b.bottom,190)]}),b=B(P.querySelector('.smb svg')),k=ink(b.left-1,b.top-3,b.right+2,b.bottom+3),L=B(P.querySelector('.smg'));
 return{days,ring,big:[n(k[0]-L.left),n(k[1]),n(k[3])],top:n(R[0][0][1]),low:R[2]?n(R[2][1][3]):null,right:R.map(v=>n(L.right-v[1][2])),row:[...P.querySelectorAll('.smr')].map(e=>n(B(e).height)),wide:document.documentElement.scrollWidth<=innerWidth}}"""
 
@@ -4528,10 +4528,11 @@ def t_stamp(b, url):
             a.pg.wait_for_timeout(300)
             r = a.pg.evaluate(STAMP_JS, [base64.b64encode(a.pg.screenshot()).decode(), 6])
             far = [x for x in r['days'] if abs(x[2]) > 1.1 or abs(x[3]) > .35]
-            if far or r['ring'] is None or abs(r['ring'][0]) > .3 or abs(r['ring'][1]) > .3 or abs(r['ring'][2] - 35) > .4 or abs(r['big'][0]) > .4 or abs(r['big'][1] - r['top']) > 2 or abs(r['big'][2] - r['low']) > 1.2 or max(r['right']) > 1.5 or set(r['row']) != {29} or len(r['row']) != 7 or not r['wide'] or a.errs:
-                bad.append(f'{w} {lang} {far[:4]} {({k: v for k, v in r.items() if k != "days"})} {a.errs}')
+            # 큰 숫자 29의 9는 둥근 밑이 밑선보다 0.97 내려감(글꼴 모양). 셋째 줄 24는 밑이 평평함
+            if far or r['ring'] is None or abs(r['ring'][0]) > .55 or abs(r['ring'][1]) > .3 or abs(r['ring'][2] - 35) > .4 or abs(r['ring'][3]) > .05 or abs(r['big'][0]) > .4 or abs(r['big'][1] - r['top']) > 2 or abs(r['big'][2] - .97 - r['low']) > .6 or max(r['right']) > 1.5 or set(r['row']) != {29} or len(r['row']) != 7 or not r['wide'] or a.errs:
+                bad.append(f'{w} {lang} {far[:4]} {r["ring"]} {r["big"]} {r["top"]} {r["low"]} {max(r["right"])} {r["row"]} {r["wide"]} {a.errs}')
             a.close()
-    check('폭 네 가지·세 언어: 숫자는 요일 글자와 줄의 가운데, 오늘 고리도 같은 가운데(지름 35), 큰 숫자의 왼쪽은 달력 끝·위는 첫 줄·밑은 셋째 줄, 수의 오른쪽 끝은 달력 끝, 줄은 29', not bad, '; '.join(bad[:3]))
+    check('폭 네 가지·세 언어: 숫자는 요일 글자와 줄의 가운데, 오늘 고리도 같은 가운데(지름 35), 큰 숫자의 왼쪽은 달력 끝·위는 첫 줄·밑은 셋째 줄, 수의 오른쪽 끝은 달력 끝, 줄은 29', not bad, '; '.join(bad))
     # 누르기
     a = turn_open(b, url, extra={'items': [*L, *[item(900 + d, date=f'2026-10-{d:02d}', title='산책', done=True) for d in range(1, 5)], item(950, date='2026-11-20', title='편지')], 'rest': {'2026-11-05': True}})
     st = "[document.querySelector('.smr[aria-pressed=true]')?.innerText.replace(/\\s+/g,' '),document.querySelectorAll('.smd.ok').length,document.querySelector('.smb')?.querySelectorAll('path').length]"

@@ -6194,15 +6194,17 @@ textarea.qfi {
   user-select: none;
   -webkit-touch-callout: none;
 }
+/* 줄 높이는 짝수: 42의 가운데가 0.5px에 걸리면 옮긴 숫자를 반 점 밀어 그리는 브라우저가 있음 */
 .smd span {
   font-size: 11px;
-  line-height: 1;
+  line-height: 12px;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: color-mix(in srgb, var(--ink) 45%, var(--paper));
 }
 .smd.ok span {
   font-size: 22px;
+  line-height: 22px;
   font-weight: 500;
   color: var(--ink);
 }
